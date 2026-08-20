@@ -1,0 +1,178 @@
+# Deviations from PRD v5.1
+
+<a id="source"></a>Source document: `live-quiz-prd-v5-1.md`. Everything below is a
+place where the implementation differs from the PRD's literal text, with the
+reason. Nothing here changes a product decision — these are all cases where the
+PRD specified a mechanism that the platform cannot express as written, or where
+two sections disagreed.
+
+## Schema
+
+**1. `roster.course_id` is denormalised.** §11 asks for "one roster row per
+(course, email)" and "email NOT IN course_members of the same course", neither of
+which is expressible against `section_id` alone. `sections` carries
+`UNIQUE(id, course_id)` and `roster` a composite foreign key
+`(section_id, course_id)`, so the denormalised column cannot drift from the
+section's course. This buys a real `UNIQUE(course_id, email)` constraint instead
+of a trigger that would race under concurrent upsert.
+
+**2. `roster_section_history` is a new table.** §11 lists only
+`moved_from_section_id`, but §3.4.3 and test 42 require quiz slots to be
+evaluated against the section a student held *on each quiz's date*. One prior
+section id cannot answer that for a semester with two moves. A student who moves
+keeps one roster row — `section_id` is updated — which is what keeps
+`answers.student_id` stable across the move.
+
+**3. `roster.removed_at` added.** §9.1 says removing a student must not delete
+their historical answers, so removal is a soft flag.
+
+**4. `sessions.paused_ms_current_question` added.** §6.1 subtracts `paused_ms`
+from the elapsed time of *that* question; the session-lifetime
+`paused_ms_total` in §11 would over-credit every question after the first pause.
+Both are kept.
+
+**5. `sessions.paused_from_state` added.** §4.1 requires resume to return to the
+prior state; nothing in §11 stored it.
+
+**6. `speed_weight` lives only on `question_banks`.** §6.1 makes it per bank. It
+is deliberately absent from `course_settings` — two places to configure one
+scoring input is how the live path and a recompute come to disagree.
+
+**7. `bank_access_log` added.** Backs §3.2's "the bank detail view lists every
+member who has had access, with dates".
+
+## Constraints the PRD states as CHECKs but Postgres cannot express that way
+
+**8. "Exactly one `is_correct` per question" (§5.4, §11).** A row-level CHECK
+cannot count siblings. Implemented as a partial unique index
+`(question_id) WHERE is_correct` for at-most-one, plus a DEFERRED constraint
+trigger for exactly-one so an author can move the correct flag from option A to
+option B inside a single transaction. Publish-time validation checks it a third
+time (test 30).
+
+**9. "email NOT IN course_members of the same course" (§3.2, §11).** A pair of
+constraint triggers, enforced from both directions. Because approval writes
+`roster.email` through the same INSERT/UPDATE path, the approval case (test 16)
+is covered by the same trigger rather than a separate check.
+
+## Enforcement mechanics
+
+**10. "students: NO grants (revoke all)" on `questions` / `question_options`
+(§3.7).** Students and staff share the `authenticated` Postgres role, so this
+cannot be a GRANT — a revoke would lock staff out too. Implemented as policies
+whose `USING` clause requires `has_capability(...)`, so a student JWT gets zero
+rows from both tables. §3.7's own acceptance criterion accepts "denied or empty",
+and empty is what this produces.
+
+**10b. Table privileges are stated explicitly, and new tables are private by
+default.** §3.7 describes the posture but the migrations originally inherited it
+from the project's ambient default ACL, which differs by project age: older
+Supabase projects grant `arwdDxtm` on new tables to `anon`, `authenticated` and
+`service_role`, newer ones grant only `Dxtm`. That made every server-side path
+work on an older project and fail on a newer one. Migration 0011 now grants
+`service_role` explicitly (it is the trusted server-side identity and already
+carries `BYPASSRLS`) and sets `ALTER DEFAULT PRIVILEGES … REVOKE ALL … FROM anon,
+authenticated`, so a future table is unreadable until a migration deliberately
+grants it. A table readable by `authenticated` until somebody remembers to revoke
+it is how an answer key ships to the client.
+
+**11. Students need a real SELECT policy on `sessions`, not just
+`v_session_public`.** §3.7 routes students through the view, but Realtime
+`postgres_changes` evaluates RLS against the *base table*, so a view-only grant
+would leave phones with no live updates (§12). The policy is scoped to the
+student's own section, and nothing confidential may ever be added to that row —
+`reveal_payload` is written only after a question closes.
+
+**12. The all-answered close is a flag, not a transition (§4.3).** An
+`AFTER INSERT` trigger cannot perform the transition without becoming a second
+implementation of the state machine. It sets
+`session_questions.close_requested_at`; `advance_session` remains the only
+transition authority.
+
+**13. `pg_cron` at a 2-second cadence (§4.3) — confirmed working.** Sub-minute
+schedules need pg_cron ≥ 1.5; Supabase ships 1.6.4, and `'2 seconds'` schedules
+directly, so the PRD's cadence is met exactly rather than approximated. The
+one-minute fallback remains in migration 0012 for an older server.
+
+Both `pg_cron` and `pg_net` must be enabled, and migration 0012 does so from SQL.
+Until they were, the watchdog was not scheduled at all and `cron.job` did not
+exist — auto-close was proposed only by the runner's dashboard, with nothing
+independently guaranteeing it. Verified end to end: a question left past its
+deadline gets `close_requested_at` set within ~4s with no client involved.
+
+**13b. The `pg_net` call in the watchdog was wrong in two ways.** It named
+`extensions.http_post`, but pg_net installs into schema `net`; and it passed
+headers as the third POSITIONAL argument, which is `params` — the query string.
+Had the schema been right, the watchdog would have appended the shared secret to
+the URL, where every proxy in the path logs it. The call now uses named
+arguments.
+
+**20. Twelve foreign keys needed explicit `ON DELETE` actions (§10).** They were
+left at the default `NO ACTION`, which is checked immediately unless the
+constraint is declared `DEFERRABLE`. A course delete reaches `sections` and
+`quizzes` in an unspecified sibling order, so `delete from courses` aborted on
+`sessions.section_id` whenever sections went first — meaning "course deletion
+cascades" did not work. Migration 0013 sets `CASCADE` where the child cannot
+exist without the parent and `SET NULL` for the three reference columns
+(`sessions.current_question_id`, `roster.moved_from_section_id`,
+`access_requests.bound_roster_id` — declined requests are retained for audit).
+This is hard deletion only; the normal path remains the soft delete of §10 and
+`roster.removed_at`.
+
+## Client contract
+
+**14. `shuffleSeed` removed from the `get_active_question` payload.** §5.1
+returns a seed while §5.2 derives the order from `hash(student_id, question_id)`.
+Shipping both would be two sources of truth for one ordering; the client derives
+it.
+
+**15. `get_own_session_standing()` added.** §4.1 shows the student their own rank
+*and percentile*, which is uncomputable from an own-row-only table. This is the
+smallest addition that makes the screen possible without widening RLS.
+
+**16. `uuid_generate_v7()` exists in SQL as well as TypeScript.** §2.4 generates
+keys in application code, but `submit_answer` inserts `answers` rows from SQL.
+Both paths now produce time-sortable ids.
+
+## Interpretation calls
+
+**17. Ranks are competition-style; `display_name` orders ties for display
+only.** §6.2 ends its tiebreak chain with `display_name`, which would make every
+rank unique — but §8.4 asks for "all students tied at rank 10" and §6.5 for "all
+students tied at the cutoff", which only mean something if genuine ties share a
+rank. So rank is computed over the score keys, and the name settles presentation
+order within a tie. This is the reading that keeps a contested bonus boundary
+defensible.
+
+**18. `is_correct` is still recorded on a voided question; only points go to
+zero.** Correctness remains a true fact about the answer, and voids are
+reversible (§6.6) — an un-void has to restore the original numbers by recompute.
+Exclusion happens at aggregation time, where the void also leaves the
+denominator (§6.3, test 32).
+
+**19. A mid-semester admit's zeros.** §6.4 says they hold zeros for quizzes that
+ran before admission. Since their section history does not cover those dates,
+`sectionAt()` falls back to their earliest section, producing a synthetic zero
+rather than no slot at all.
+
+## Open, tracked
+
+**`[OPEN-1]` — BITS ID category → email prefix.** Two categories are confirmed
+and implemented:
+
+| Category | Example ID | Derived email | Status |
+|---|---|---|---|
+| `H` — higher degree | `2023H1230987G` | `h20230987@…` | confirmed |
+| `A` — first degree | `2023A7PS0987G` | `f20230987@…` | confirmed 2026-08-21 |
+| `B` — dual degree | `2023B3A79876G` | `f20239876@…` | confirmed 2026-08-21 |
+
+Dual degree carries two degree codes — the higher degree (`B3`) and the first
+degree (`A7`) — and still resolves to the first-degree `f` prefix.
+
+PhD is deliberately **not** implemented. Those rows reject with
+`NO_PATTERN_MATCH` and come in via the mandatory-email CSV column or the
+access-request path.
+
+A wrong pattern here does not fail loudly — it derives a plausible email for the
+wrong person, and the first symptom is a graded quiz attributed to somebody else.
+So no pattern is added from an inferred shape.
