@@ -137,8 +137,12 @@ export interface ResultRow {
   studentId: string
   studentName: string
   displayName: string
+  bitsId: string | null
+  email: string
+  sectionName: string
   correctCount: number
   totalPoints: number
+  totalTimeMs: number
   sessionRank: number | null
   sessionMarks: number | null
   cells: ResultCell[]
@@ -166,7 +170,11 @@ export async function getSessionResults(sessionId: string): Promise<SessionResul
 
   const participants = await supabase
     .from('session_participants')
-    .select('student_id, display_name, correct_count, total_points, session_rank, session_marks, roster(student_name)')
+    // Identity is embedded rather than fetched separately: a second query keyed
+    // on 400 student ids is ~15 KB of URL and answers 414 (PRD §13 scale).
+    .select(
+      'student_id, display_name, correct_count, total_points, total_time_ms, session_rank, session_marks, roster(student_name, bits_id, email, sections!roster_section_id_course_id_fkey(name))',
+    )
     .eq('session_id', sessionId)
   if (participants.error) throw new Error(`getSessionResults.participants: ${participants.error.message}`)
 
@@ -193,7 +201,13 @@ export async function getSessionResults(sessionId: string): Promise<SessionResul
 
   const rows: ResultRow[] = (participants.data ?? []).map((p) => {
     const mine = byStudent.get(p.student_id as string) ?? new Map()
-    const roster = p.roster as unknown as { student_name: string } | null
+    const roster = p.roster as unknown as {
+      student_name: string
+      bits_id: string | null
+      email: string
+      sections: { name: string } | Array<{ name: string }> | null
+    } | null
+    const section = Array.isArray(roster?.sections) ? roster?.sections[0] : roster?.sections
 
     return {
       studentId: p.student_id,
@@ -201,8 +215,12 @@ export async function getSessionResults(sessionId: string): Promise<SessionResul
       // display name is only for boards students see (§8.4).
       studentName: roster?.student_name ?? p.display_name,
       displayName: p.display_name,
+      bitsId: roster?.bits_id ?? null,
+      email: roster?.email ?? '',
+      sectionName: section?.name ?? '',
       correctCount: p.correct_count,
       totalPoints: p.total_points,
+      totalTimeMs: p.total_time_ms,
       sessionRank: p.session_rank,
       sessionMarks: p.session_marks,
       cells: questionList.map((q) => {

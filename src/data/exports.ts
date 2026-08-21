@@ -58,45 +58,28 @@ export async function exportSessionCsv(sessionId: string): Promise<ExportFile> {
 
   await requireExportCapability(quiz.course_id)
 
+  // Identity travels with the grid, which embeds the roster row. A separate
+  // query keyed on 400 student ids is ~15 KB of URL and answers 414.
   const grid = await getSessionResults(sessionId)
 
-  // Identity columns come from the roster, which is authoritative in exports
-  // (§8.4) — never the public display name.
-  const roster = await supabase
-    .from('roster')
-    .select('id, student_name, bits_id, email, sections!roster_section_id_course_id_fkey(name)')
-    .in('id', grid.rows.map((r) => r.studentId))
-  if (roster.error) throw new Error(`exportSessionCsv.roster: ${roster.error.message}`)
-
-  const byId = new Map(
-    (roster.data ?? []).map((r) => [
-      r.id as string,
-      {
-        studentName: r.student_name as string,
-        bitsId: r.bits_id as string | null,
-        email: r.email as string,
-        section: ((r.sections as unknown as { name: string } | null)?.name ?? section.name) as string,
-      },
-    ]),
-  )
-
   const rows: SessionExportRow[] = grid.rows.map((row) => {
-    const identity = byId.get(row.studentId)
     const counted = row.cells.filter((c) => c.state !== 'voided')
     const attempted = counted.filter((c) => c.state === 'correct' || c.state === 'incorrect').length
 
     return {
-      studentName: identity?.studentName ?? row.studentName,
-      bitsId: identity?.bitsId ?? null,
-      email: identity?.email ?? '',
-      section: identity?.section ?? section.name,
+      // The roster name is authoritative in exports, never the public display
+      // name (§8.4).
+      studentName: row.studentName,
+      bitsId: row.bitsId,
+      email: row.email,
+      section: row.sectionName || section.name,
       correctCount: row.correctCount,
       attemptedCount: attempted,
       accuracyPct:
         counted.length > 0 ? Math.round((row.correctCount / counted.length) * 1000) / 10 : null,
       sessionMarks: row.sessionMarks,
       totalPoints: row.totalPoints,
-      totalTimeMs: 0,
+      totalTimeMs: row.totalTimeMs,
       sessionRank: row.sessionRank,
       perQuestion: row.cells.map((c) => ({
         result: c.state,
@@ -105,18 +88,6 @@ export async function exportSessionCsv(sessionId: string): Promise<ExportFile> {
       })),
     }
   })
-
-  // total_time_ms is stored per participant rather than derivable from the grid.
-  const times = await supabase
-    .from('session_participants')
-    .select('student_id, total_time_ms')
-    .eq('session_id', sessionId)
-  const timeById = new Map(
-    (times.data ?? []).map((t) => [t.student_id as string, t.total_time_ms as number]),
-  )
-  for (const [i, row] of grid.rows.entries()) {
-    rows[i]!.totalTimeMs = timeById.get(row.studentId) ?? 0
-  }
 
   const content = buildSessionCsv(
     grid.questions.map((q) => ({

@@ -18,7 +18,10 @@
     "db:push": "supabase db push",
     "db:diff": "supabase db diff",
     "db:reset": "supabase db reset --linked",
-    "verify": "npm run lint && npm run typecheck && npm run test"
+    "verify": "npm run lint && npm run typecheck && npm run test",
+    "test:load": "node scripts/load-test.mjs",
+    "test:scale": "node scripts/standings-scale.mjs",
+    "test:hosted": "node scripts/test-hosted.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",

@@ -140,10 +140,14 @@ export async function loadStandingsInputs(
     .is('removed_at', null)
   if (roster.error) throw new Error(`loadStandings.roster: ${roster.error.message}`)
 
+  // Scoped by an inner join on the course rather than by a list of roster ids.
+  // Passing 400 identifiers through a query string is ~15 KB of URL, which
+  // PostgREST answers with 414 URI Too Long — found by the Phase 5 load test,
+  // and invisible at pilot scale.
   const history = await service
     .from('roster_section_history')
-    .select('roster_id, section_id, from_at, to_at')
-    .in('roster_id', (roster.data ?? []).map((r) => r.id as string))
+    .select('roster_id, section_id, from_at, to_at, roster!inner(course_id)')
+    .eq('roster.course_id', courseId)
   if (history.error) throw new Error(`loadStandings.history: ${history.error.message}`)
 
   const historyByStudent = new Map<string, SectionMembership[]>()
@@ -270,17 +274,12 @@ export async function writeStandings(
     computed_at: computedAt,
   }))
 
-  // Students who are no longer on the roster must not keep a stale standing.
-  const keep = rows.map((r) => r.studentId)
-  if (keep.length > 0) {
-    await service
-      .from('course_standings')
-      .delete()
-      .eq('course_id', courseId)
-      .not('student_id', 'in', `(${keep.join(',')})`)
-  } else {
-    await service.from('course_standings').delete().eq('course_id', courseId)
-  }
+  // Students no longer on the roster must not keep a stale standing. Done by
+  // RPC rather than a not-in filter: the id list would be the same 15 KB of URL
+  // that broke the history read, and the database can determine staleness
+  // itself from the roster.
+  const pruned = await service.rpc('prune_course_standings', { p_course_id: courseId })
+  if (pruned.error) throw new Error(`writeStandings.prune: ${pruned.error.message}`)
 
   for (let i = 0; i < payload.length; i += 200) {
     const chunk = payload.slice(i, i + 200)

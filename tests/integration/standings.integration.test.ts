@@ -547,6 +547,45 @@ describe('7.4. visibility modes', () => {
   })
 })
 
+describe('scale: identifier lists must not travel in a URL', () => {
+  it('recomputes a course with a large roster', async () => {
+    // Regression for a bug the four-student fixture above could never catch.
+    // loadStandingsInputs read section history with .in('roster_id', [...]) and
+    // writeStandings deleted stale rows with .not('student_id','in','(...)').
+    // At 400 students that is ~15 KB of query string and PostgREST answers
+    // 414 URI Too Long; at 60 it works fine, which is why a pilot-sized test
+    // would have missed it. Found by the Phase 5 load test.
+    //
+    // 300 rows is enough to exceed the URL limit while staying quick to seed.
+    const extra = Array.from({ length: 300 }, (_, i) => ({
+      course_id: fx.courseId,
+      section_id: fx.sectionA,
+      student_name: `Bulk ${i}`,
+      email: `stbulk${i}.${Date.now().toString().slice(-6)}@${DOMAIN}`,
+      display_name: `Bulk ${i}`,
+      added_via: 'csv' as const,
+    }))
+    for (let i = 0; i < extra.length; i += 150) {
+      await one(admin.from('roster').insert(extra.slice(i, i + 150)).select('id'), 'bulk roster')
+    }
+
+    const result = await standings('recompute')
+    expect(result.ok, JSON.stringify(result)).toBe(true)
+    // The original four plus the bulk rows.
+    expect(result.students).toBe(304)
+
+    // And a read of the same size must work too, since the standings screen
+    // goes through the same loader.
+    const view = await standings('read')
+    expect(view.ok, JSON.stringify(view)).toBe(true)
+    expect((view.rows as unknown[]).length).toBe(304)
+
+    // Clean up so the deletion tests below start from the known four.
+    await admin.from('roster').delete().eq('course_id', fx.courseId).like('student_name', 'Bulk %')
+    await standings('recompute')
+  }, 60_000)
+})
+
 describe('46. deleting a quiz recomputes standings and reports the impact', () => {
   it('previews how many students shift and how many cross the cutoff', async () => {
     const preview = await deleteEntity({

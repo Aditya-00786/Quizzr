@@ -255,6 +255,33 @@ async function restore(caller: Caller, courseId: string, payload: Payload): Prom
  * Appendix A.3's migration runbook asks for — so this doubles as the export step
  * of a future port rather than being a one-purpose tool.
  */
+/**
+ * Reads rows matching any of `values`, in chunks.
+ *
+ * A course can hold 10 sections x 20 quizzes = 200 sessions, and 400 roster
+ * rows. Either list in a single URL risks 414, so the query is split — the
+ * archive is not latency-sensitive and correctness at scale matters more than
+ * round trips.
+ */
+async function selectInChunks(
+  caller: Caller,
+  table: string,
+  column: string,
+  values: string[],
+  size = 50,
+): Promise<{ rows: unknown[]; error: string | null }> {
+  const rows: unknown[] = []
+  for (let i = 0; i < values.length; i += size) {
+    const { data, error } = await caller.asService
+      .from(table)
+      .select('*')
+      .in(column, values.slice(i, i + size))
+    if (error) return { rows, error: error.message }
+    rows.push(...(data ?? []))
+  }
+  return { rows, error: null }
+}
+
 async function exportArchive(caller: Caller, courseId: string): Promise<Response> {
   const tables = [
     'courses',
@@ -278,7 +305,34 @@ async function exportArchive(caller: Caller, courseId: string): Promise<Response
 
   const archive: Record<string, unknown[]> = {}
 
+  // Resolved once: every id list the chunked reads below need.
+  const rosterIds = ((await caller.asService.from('roster').select('id').eq('course_id', courseId)).data ?? []).map((r) => r.id as string)
+  const bankIds = ((await caller.asService.from('question_banks').select('id').eq('course_id', courseId)).data ?? []).map((b) => b.id as string)
+  const quizIds = ((await caller.asService.from('quizzes').select('id').eq('course_id', courseId)).data ?? []).map((q) => q.id as string)
+  const sessionIds: string[] = []
+  for (let i = 0; i < quizIds.length; i += 50) {
+    const { data } = await caller.asService.from('sessions').select('id').in('quiz_id', quizIds.slice(i, i + 50))
+    sessionIds.push(...((data ?? []).map((s) => s.id as string)))
+  }
+
+  const chunked: Record<string, { column: string; values: string[] }> = {
+    roster_section_history: { column: 'roster_id', values: rosterIds },
+    bank_versions: { column: 'bank_id', values: bankIds },
+    sessions: { column: 'quiz_id', values: quizIds },
+    session_questions: { column: 'session_id', values: sessionIds },
+    session_participants: { column: 'session_id', values: sessionIds },
+    answers: { column: 'session_id', values: sessionIds },
+  }
+
   for (const table of tables) {
+    const chunk = chunked[table]
+    if (chunk) {
+      const { rows, error } = await selectInChunks(caller, table, chunk.column, chunk.values)
+      if (error) return fail('ERR_EXPORT_FAILED', `${table}: ${error}`, 500)
+      archive[table] = rows
+      continue
+    }
+
     let query = caller.asService.from(table).select('*')
 
     // Each table reaches the course by a different path; spelling them out is
@@ -299,35 +353,6 @@ async function exportArchive(caller: Caller, courseId: string): Promise<Response
       case 'audit_log':
         query = query.eq('course_id', courseId)
         break
-      case 'roster_section_history': {
-        const roster = await caller.asService.from('roster').select('id').eq('course_id', courseId)
-        query = query.in('roster_id', (roster.data ?? []).map((r) => r.id as string))
-        break
-      }
-      case 'bank_versions': {
-        const banks = await caller.asService
-          .from('question_banks')
-          .select('id')
-          .eq('course_id', courseId)
-        query = query.in('bank_id', (banks.data ?? []).map((b) => b.id as string))
-        break
-      }
-      case 'sessions': {
-        const quizzes = await caller.asService.from('quizzes').select('id').eq('course_id', courseId)
-        query = query.in('quiz_id', (quizzes.data ?? []).map((q) => q.id as string))
-        break
-      }
-      case 'session_questions':
-      case 'session_participants':
-      case 'answers': {
-        const quizzes = await caller.asService.from('quizzes').select('id').eq('course_id', courseId)
-        const sessions = await caller.asService
-          .from('sessions')
-          .select('id')
-          .in('quiz_id', (quizzes.data ?? []).map((q) => q.id as string))
-        query = query.in('session_id', (sessions.data ?? []).map((s) => s.id as string))
-        break
-      }
     }
 
     const { data, error } = await query
