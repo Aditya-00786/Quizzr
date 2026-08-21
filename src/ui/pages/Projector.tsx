@@ -29,7 +29,7 @@ import {
   type SessionQuestion,
 } from '@data/liveSession.ts'
 import { useCountdown, useServerClock, formatSeconds } from '../hooks/useServerClock.ts'
-import { MarkdownMath } from '../components/MarkdownMath.tsx'
+import { MarkdownMath, preloadMathFonts } from '../components/MarkdownMath.tsx'
 import { Spinner } from '../components/primitives.tsx'
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
@@ -55,6 +55,9 @@ export function Projector() {
   }, [sessionId, questions.length])
 
   useEffect(() => {
+    // The projector renders maths at 48px, where a font swap is visible from the
+    // back of the room.
+    preloadMathFonts()
     void refresh()
     return watchSessionRow(sessionId, () => void refresh())
   }, [sessionId, refresh])

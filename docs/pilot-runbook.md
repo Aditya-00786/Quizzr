@@ -140,10 +140,19 @@ whether the database holds under the arrival rate, which it does with a wide
 margin. They do not measure campus Wi-Fi with sixty contending clients. The
 pilot is the first real measurement of that, and it is the number to write down.
 
-**The bundle passes on JS and CSS and exceeds 250 KB once KaTeX fonts are
-counted.** A text-only quiz stays around 135 KB if KaTeX is made lazy; a maths
-quiz lands near 270 KB as it stands. If the inclusive reading is the one that
-matters, the levers are subsetting the KaTeX fonts or loading KaTeX only for
-questions that contain maths — both are real work and neither should be done
-speculatively before the pilot tells you whether time-to-interactive is actually
-a problem on the phones your students have.
+**The bundle is 221 KB of JS and CSS, plus 47 KB of KaTeX fonts, so 268 KB
+total on first load.** That passes §13's 250 KB on the JS-and-CSS reading and
+exceeds it slightly once fonts count. The 250 KB figure is a proxy for the
+target that actually matters — time to interactive under 3 s on an old Android —
+so 18 KB either way is not the thing to optimise.
+
+What was worth fixing is WHEN those bytes arrive. The fonts are now warmed on the
+join screen (measured: they start loading at 81 ms), so the first question
+renders from cache instead of fetching 47 KB with a countdown already running.
+Same total, moved into idle time.
+
+If the pilot shows time to interactive is genuinely a problem, the remaining
+levers are subsetting the KaTeX fonts, or loading KaTeX only for questions that
+contain maths. Note also that 730 KB of DECODED JavaScript has to be parsed,
+which on a slow CPU may cost more than the download — in which case the answer is
+less JavaScript rather than smaller JavaScript. Measure before choosing.

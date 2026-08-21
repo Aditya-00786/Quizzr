@@ -20,6 +20,7 @@ import { myRequestStatus, requestAccess, watchMyRequest, type MyRequestStatus } 
 import { ALLOWED_EMAIL_DOMAIN } from '@data/client.ts'
 import { signInWithGoogle } from '@data/auth.ts'
 import { Badge, Button, Field, Input, Notice, Spinner, Textarea } from '../components/primitives.tsx'
+import { preloadMathFonts } from '../components/MarkdownMath.tsx'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { StudentSession } from './StudentSession.tsx'
 import { DomainRejected, LoadingScreen } from '../auth/AuthProvider.tsx'
@@ -43,6 +44,15 @@ export function StudentJoin() {
   useEffect(() => {
     if (identity?.domainOk) void attemptJoin()
   }, [identity?.domainOk, attemptJoin])
+
+  // Warm the KaTeX fonts the moment the join link is opened, which is the
+  // earliest idle moment there is: signing in, waiting in the lobby, and the
+  // countdown between questions are all free, and the first question render is
+  // not. Placing this in StudentSession was too late — that component only
+  // mounts after a successful join.
+  useEffect(() => {
+    preloadMathFonts()
+  }, [])
 
   if (loading) return <LoadingScreen />
 

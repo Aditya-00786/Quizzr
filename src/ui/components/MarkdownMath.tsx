@@ -137,6 +137,46 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
   return nodes
 }
 
+/**
+ * Warm the KaTeX font files before the first question needs them.
+ *
+ * KaTeX's JS and CSS are already fetched on the join screen, because
+ * StudentJoin imports StudentSession statically. The FONTS are not: @font-face
+ * is lazy, so the browser waits until a glyph is actually drawn — which is the
+ * first question render, with a countdown running and the student watching. The
+ * same bytes cost nothing during the lobby and are conspicuous at question one.
+ *
+ * document.fonts.load() rather than <link rel=preload>: the font URLs are
+ * content-hashed at build time, and reading them back out of the stylesheet to
+ * preload them would couple this to Vite's output naming.
+ *
+ * Only the three faces that carry ordinary mathematics are warmed. The rest
+ * (Fraktur, Script, Typewriter, the larger Size variants) stay lazy, because
+ * preloading everything would move ~99 KB for the sake of glyphs most questions
+ * never use.
+ */
+const CORE_MATH_FACES = [
+  'normal 16px KaTeX_Main',   // upright letters, digits, operators
+  'italic 16px KaTeX_Math',   // variables
+  'normal 16px KaTeX_Size1',  // brackets and sum/integral signs
+]
+
+let fontsRequested = false
+
+export function preloadMathFonts(): void {
+  // Once per page: the browser caches them, and a second call would be a no-op
+  // that still costs a promise per face.
+  if (fontsRequested) return
+  if (typeof document === 'undefined' || !('fonts' in document)) return
+  fontsRequested = true
+
+  for (const face of CORE_MATH_FACES) {
+    // A rejected load is not worth surfacing: the font falls back, the question
+    // still renders, and the next render fetches it normally.
+    void document.fonts.load(face).catch(() => undefined)
+  }
+}
+
 export function MarkdownMath({
   source,
   className,

@@ -27,7 +27,7 @@ import {
 } from '@data/student.ts'
 import { getLeaderboardTop, getOwnStanding, type LeaderboardRow, type OwnStanding } from '@data/liveSession.ts'
 import { Badge, Notice, Spinner } from '../components/primitives.tsx'
-import { MarkdownMath } from '../components/MarkdownMath.tsx'
+import { MarkdownMath, preloadMathFonts } from '../components/MarkdownMath.tsx'
 import { useCountdown, useServerClock, formatSeconds } from '../hooks/useServerClock.ts'
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
@@ -51,6 +51,13 @@ export function StudentSession({ sessionId, studentId, displayName, joinCode }: 
   const [pendingOptionId, setPendingOptionId] = useState<string | null>(null)
   const [acknowledged, setAcknowledged] = useState<Record<string, boolean>>({})
   const [submitError, setSubmitError] = useState<string | null>(null)
+
+  // Warmed on mount rather than only in LOBBY: a student admitted mid-quiz
+  // arrives with a question already open, and they are the one person who cannot
+  // afford to wait for a font.
+  useEffect(() => {
+    preloadMathFonts()
+  }, [])
 
   const refresh = useCallback(async () => {
     const next = await getSessionState(sessionId)
