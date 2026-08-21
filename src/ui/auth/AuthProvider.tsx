@@ -20,7 +20,7 @@ import { useLocation } from 'react-router-dom'
 import { getSession, onAuthChange, signOut, toIdentity, type Identity } from '@data/auth.ts'
 import { ALLOWED_EMAIL_DOMAIN } from '@data/client.ts'
 import { Button, Notice, Spinner } from '../components/primitives.tsx'
-import { SignInPanel } from './SignInPanel.tsx'
+import { AuthScreen, SignInPanel } from './SignInPanel.tsx'
 
 interface AuthState {
   identity: Identity | null
@@ -91,7 +91,7 @@ export function LoadingScreen({ label = 'Loading' }: { label?: string }) {
  */
 export function DomainRejected({ email, onSignOut }: { email: string; onSignOut: () => void }) {
   return (
-    <div className="mx-auto max-w-md px-6 py-20">
+    <AuthScreen>
       <Notice tone="bad" title="This account cannot be used here">
         <p>
           <span className="font-mono">{email}</span> is not a <code>@{ALLOWED_EMAIL_DOMAIN}</code>{' '}
@@ -104,7 +104,7 @@ export function DomainRejected({ email, onSignOut }: { email: string; onSignOut:
       <Button className="mt-4 w-full" onClick={onSignOut}>
         Sign out
       </Button>
-    </div>
+    </AuthScreen>
   )
 }
 
@@ -137,14 +137,11 @@ export function RequireAuth({
   if (!identity) {
     const here = `${location.pathname}${location.search}`
     return (
-      <div className="mx-auto max-w-md px-6 py-20">
-        <div className="mb-8">
-          <h1 className="text-2xl font-semibold tracking-tight">Quizzr</h1>
-        </div>
+      <AuthScreen>
         <div className="card p-5">
           <SignInPanel audience={audience} redirectTo={here} />
         </div>
-      </div>
+      </AuthScreen>
     )
   }
 

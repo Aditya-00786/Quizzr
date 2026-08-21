@@ -13,10 +13,31 @@
  * because capability comes from course_members, not from which page they used.
  */
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { devSignIn, signInWithGoogle } from '@data/auth.ts'
 import { ALLOWED_EMAIL_DOMAIN } from '@data/client.ts'
 import { Button, Field, Input, Notice } from '../components/primitives.tsx'
+
+/**
+ * The layout every pre-auth screen shares: vertically centred, phone-width, with
+ * the product name and what it is.
+ *
+ * Extracted rather than repeated because these screens are reached from
+ * different routes — `/`, `/admin`, and the domain rejection — and duplicated
+ * class lists drift. They did: the staff sign-in was top-aligned and missing the
+ * tagline while the student page was centred and had it.
+ */
+export function AuthScreen({ children }: { children: ReactNode }) {
+  return (
+    <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-16">
+      <div className="mb-10">
+        <h1 className="text-2xl font-semibold tracking-tight">Quizzr</h1>
+        <p className="mt-1 text-sm text-ink-muted">Live quizzing for BITS Pilani Goa.</p>
+      </div>
+      {children}
+    </div>
+  )
+}
 
 export function SignInPanel({
   audience,

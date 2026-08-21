@@ -18,7 +18,7 @@ import { useNavigate } from 'react-router-dom'
 import { isValidJoinCode } from '@core/ids.ts'
 import { Button, Field, Input } from '../components/primitives.tsx'
 import { DomainRejected, LoadingScreen, useAuth } from '../auth/AuthProvider.tsx'
-import { SignInPanel } from '../auth/SignInPanel.tsx'
+import { AuthScreen, SignInPanel } from '../auth/SignInPanel.tsx'
 
 export function SignIn() {
   const navigate = useNavigate()
@@ -26,20 +26,18 @@ export function SignIn() {
 
   if (loading) return <LoadingScreen />
 
-  return (
-    <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-16">
-      <div className="mb-10">
-        <h1 className="text-2xl font-semibold tracking-tight">Quizzr</h1>
-        <p className="mt-1 text-sm text-ink-muted">Live quizzing for BITS Pilani Goa.</p>
-      </div>
+  // The domain gate renders its own screen, before anything else and with no way
+  // forward (§8.1).
+  if (identity && !identity.domainOk) {
+    return <DomainRejected email={identity.email} onSignOut={() => void signOut()} />
+  }
 
+  return (
+    <AuthScreen>
       {!identity ? (
         <div className="card p-5">
           <SignInPanel audience="student" redirectTo="/" />
         </div>
-      ) : !identity.domainOk ? (
-        // The domain gate, before anything else, and with no way forward (§8.1).
-        <DomainRejected email={identity.email} onSignOut={() => void signOut()} />
       ) : (
         <JoinByCode
           email={identity.email}
@@ -47,7 +45,7 @@ export function SignIn() {
           onJoin={(code) => navigate(`/join/${code}`)}
         />
       )}
-    </div>
+    </AuthScreen>
   )
 }
 
