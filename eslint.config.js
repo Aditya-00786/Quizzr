@@ -63,4 +63,16 @@ export default tseslint.config(
     files: ['tests/integration/**/*.ts'],
     rules: { 'no-restricted-imports': 'off' },
   },
+  {
+    // Repo tooling: plain Node scripts, never bundled into the app. They need
+    // the Node globals that browser code must not touch.
+    files: ['scripts/**/*.{js,mjs}'],
+    languageOptions: {
+      globals: {
+        console: 'readonly',
+        process: 'readonly',
+        URL: 'readonly',
+      },
+    },
+  },
 )
