@@ -1,0 +1,333 @@
+/**
+ * The projector view (PRD §3.6, §4.1, §13).
+ *
+ * Read-only public state ONLY. No controls, no roster, no answer key before
+ * SHOWING_STATS, no other sessions, and no access requests — that last one
+ * matters because the pending queue carries student emails, and this screen is
+ * pointed at a lecture theatre.
+ *
+ * It runs under the running staff member's own session: no separate token, no
+ * second identity (§3.6). Kiosk mode means no navigation is rendered; the only
+ * way out is closing the window.
+ *
+ * Type sizes are set for 1920×1080 legible at 15 m — question ≥ 44px, options
+ * ≥ 32px (§13). Those are the `projector-q` and `projector-o` scales.
+ */
+
+import { useCallback, useEffect, useState } from 'react'
+import { useParams } from 'react-router-dom'
+import { QRCodeSVG } from 'qrcode.react'
+import {
+  getLeaderboardTop,
+  getLiveSession,
+  getProgress,
+  listParticipants,
+  listSessionQuestions,
+  watchSessionRow,
+  type LeaderboardRow,
+  type LiveSession,
+  type SessionQuestion,
+} from '@data/liveSession.ts'
+import { useCountdown, useServerClock, formatSeconds } from '../hooks/useServerClock.ts'
+import { MarkdownMath } from '../components/MarkdownMath.tsx'
+import { Spinner } from '../components/primitives.tsx'
+
+const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
+const IDLE_LOCK_MS = 30 * 60 * 1000
+
+export function Projector() {
+  const { sessionId = '' } = useParams()
+  const { clock } = useServerClock()
+  const [session, setSession] = useState<LiveSession | null>(null)
+  const [questions, setQuestions] = useState<SessionQuestion[]>([])
+  const [names, setNames] = useState<string[]>([])
+  const [answered, setAnswered] = useState({ answered: 0, participants: 0 })
+  const [leaders, setLeaders] = useState<LeaderboardRow[]>([])
+  const [locked, setLocked] = useState(false)
+
+  const refresh = useCallback(async () => {
+    const next = await getLiveSession(sessionId)
+    setSession(next)
+    if (questions.length === 0) setQuestions(await listSessionQuestions(sessionId))
+    if (next.state === 'LEADERBOARD' || next.state === 'ENDED') {
+      setLeaders(await getLeaderboardTop(sessionId))
+    }
+  }, [sessionId, questions.length])
+
+  useEffect(() => {
+    void refresh()
+    return watchSessionRow(sessionId, () => void refresh())
+  }, [sessionId, refresh])
+
+  // The lobby roll and the answered counter are the only polling this screen
+  // does, and each is scoped to the state that shows it (§12).
+  useEffect(() => {
+    if (!session) return
+    if (session.state === 'LOBBY') {
+      const tick = () => void listParticipants(sessionId).then((p) => setNames(p.map((x) => x.displayName)))
+      tick()
+      const timer = window.setInterval(tick, 2000)
+      return () => window.clearInterval(timer)
+    }
+    if (session.state === 'QUESTION_ACTIVE') {
+      const tick = () => void getProgress(sessionId).then(setAnswered)
+      tick()
+      const timer = window.setInterval(tick, 1000)
+      return () => window.clearInterval(timer)
+    }
+    return undefined
+  }, [session?.state, sessionId])
+
+  // §3.6 — idle auto-lock after 30 minutes in a terminal state, so a finished
+  // quiz is not left on a screen in an empty room.
+  useEffect(() => {
+    if (!session) return
+    if (session.state !== 'ENDED' && session.state !== 'ABANDONED') {
+      setLocked(false)
+      return
+    }
+    const timer = window.setTimeout(() => setLocked(true), IDLE_LOCK_MS)
+    return () => window.clearTimeout(timer)
+  }, [session?.state])
+
+  const { remainingMs } = useCountdown(session?.deadlineAt ?? null, clock)
+  const transition = useCountdown(session?.nextQuestionStartAt ?? null, clock)
+
+  if (!session) {
+    return (
+      <Stage>
+        <span className="flex items-center gap-4 text-3xl text-ink-muted">
+          <Spinner className="h-8 w-8" /> Connecting
+        </span>
+      </Stage>
+    )
+  }
+
+  if (locked) {
+    return (
+      <Stage>
+        <div className="text-center">
+          <p className="text-5xl font-semibold">Session closed</p>
+          <p className="mt-4 text-2xl text-ink-muted">Reload to show it again.</p>
+        </div>
+      </Stage>
+    )
+  }
+
+  const current = session.currentIndex !== null ? questions[session.currentIndex] : undefined
+
+  switch (session.state) {
+    case 'LOBBY':
+      return <Lobby session={session} names={names} />
+
+    case 'QUESTION_ACTIVE':
+      if (!current) return <Stage><p className="text-4xl">Loading…</p></Stage>
+      return (
+        <Stage>
+          <Header
+            left={`Question ${(session.currentIndex ?? 0) + 1} of ${questions.length}`}
+            right={
+              <span className="tabular text-6xl font-bold">{formatSeconds(remainingMs)}</span>
+            }
+          />
+          <div className="text-projector-q font-semibold">
+            <MarkdownMath source={current.snapshot.textMd} block />
+          </div>
+          <ul className="mt-12 space-y-6">
+            {current.snapshot.options.map((option, i) => (
+              <li key={option.optionId} className="flex items-start gap-6 text-projector-o">
+                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border-2 border-line-strong font-bold">
+                  {OPTION_LETTERS[i]}
+                </span>
+                <span className="pt-2">
+                  <MarkdownMath source={option.textMd} />
+                </span>
+              </li>
+            ))}
+          </ul>
+          {/* Answered count only — never the distribution while the question is
+              open, which would tell the room what to pick (§4.1). */}
+          <Footer>
+            <span className="tabular text-3xl">
+              {answered.answered} of {answered.participants} answered
+            </span>
+          </Footer>
+        </Stage>
+      )
+
+    case 'SHOWING_STATS': {
+      if (!current) return <Stage><p className="text-4xl">Loading…</p></Stage>
+      const payload = session.revealPayload
+      const total = Math.max(1, ...Object.values(payload?.distribution ?? { x: 1 }))
+      return (
+        <Stage>
+          <Header left={`Question ${(session.currentIndex ?? 0) + 1}`} right={null} />
+          {payload?.voided ? (
+            <p className="text-projector-q font-semibold text-warn">Question voided</p>
+          ) : (
+            <>
+              <div className="text-4xl font-medium leading-tight">
+                <MarkdownMath source={current.snapshot.textMd} block />
+              </div>
+              <ul className="mt-10 space-y-5">
+                {current.snapshot.options.map((option, i) => {
+                  const count = payload?.distribution[option.optionId] ?? 0
+                  const isCorrect = payload?.correctOptionIds.includes(option.optionId) ?? false
+                  return (
+                    <li key={option.optionId} className="flex items-center gap-6">
+                      <span
+                        className={[
+                          'flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border-2 text-projector-o font-bold',
+                          isCorrect ? 'border-good bg-good text-white' : 'border-line-strong',
+                        ].join(' ')}
+                      >
+                        {OPTION_LETTERS[i]}
+                      </span>
+                      <span className="h-14 flex-1 overflow-hidden rounded-lg bg-surface-sunken">
+                        <span
+                          className={`flex h-full items-center justify-end px-4 ${isCorrect ? 'bg-good' : 'bg-line-strong'}`}
+                          style={{ width: `${Math.max(6, (count / total) * 100)}%` }}
+                        >
+                          <span className="tabular text-2xl font-bold text-white">{count}</span>
+                        </span>
+                      </span>
+                      {isCorrect && <span className="shrink-0 text-4xl text-good">✓</span>}
+                    </li>
+                  )
+                })}
+              </ul>
+            </>
+          )}
+          <Footer>
+            <span className="text-2xl text-ink-muted">
+              {payload?.answered ?? 0} of {payload?.participants ?? 0} answered
+            </span>
+          </Footer>
+        </Stage>
+      )
+    }
+
+    case 'TRANSITION_COUNTDOWN':
+      return (
+        <Stage>
+          <div className="flex h-full flex-col items-center justify-center">
+            <p className="text-4xl text-ink-muted">Next question in</p>
+            <p className="tabular mt-6 text-[10rem] font-bold leading-none">
+              {formatSeconds(transition.remainingMs)}
+            </p>
+          </div>
+        </Stage>
+      )
+
+    case 'LEADERBOARD':
+    case 'ENDED':
+      return (
+        <Stage>
+          <Header
+            left={session.state === 'ENDED' ? 'Final standings' : 'Leaderboard'}
+            right={null}
+          />
+          <ol className="mt-4 space-y-3">
+            {leaders.map((row, i) => (
+              <li
+                key={`${row.rank}-${row.displayName}-${i}`}
+                className="flex items-center gap-8 border-b border-line pb-3 text-4xl"
+              >
+                <span className="tabular w-16 shrink-0 font-bold text-ink-faint">{row.rank}</span>
+                <span className="min-w-0 flex-1 truncate font-medium">{row.displayName}</span>
+                <span className="tabular shrink-0 font-bold">{row.totalPoints}</span>
+              </li>
+            ))}
+          </ol>
+          {/* Stated on the projector deliberately: without it a student
+              screenshots a board that later changes (§6.6). */}
+          <Footer>
+            <span className="text-2xl text-ink-faint">
+              Provisional — the published standing is the authoritative one
+            </span>
+          </Footer>
+        </Stage>
+      )
+
+    case 'PAUSED':
+      return (
+        <Stage>
+          <div className="flex h-full items-center justify-center">
+            <p className="text-[8rem] font-bold text-ink-faint">Paused</p>
+          </div>
+        </Stage>
+      )
+
+    default:
+      return (
+        <Stage>
+          <p className="text-5xl">Session {session.state.toLowerCase()}</p>
+        </Stage>
+      )
+  }
+}
+
+function Lobby({ session, names }: { session: LiveSession; names: string[] }) {
+  const joinUrl = `${window.location.origin}/join/${session.joinCode}`
+
+  return (
+    <Stage>
+      <div className="grid h-full grid-cols-[1fr,auto] gap-16">
+        <div className="flex flex-col">
+          <p className="text-3xl text-ink-muted">{session.quizTitle}</p>
+          <h1 className="mt-2 text-6xl font-bold">{session.sectionName}</h1>
+
+          <p className="mt-16 text-3xl text-ink-muted">Join code</p>
+          <p className="tabular mt-2 font-mono text-[9rem] font-bold leading-none tracking-[0.1em]">
+            {session.joinCode}
+          </p>
+
+          <p className="mt-auto text-4xl">
+            <span className="tabular font-bold">{names.length}</span>
+            <span className="text-ink-muted"> joined</span>
+          </p>
+        </div>
+
+        <div className="flex flex-col items-center justify-center">
+          <div className="rounded-2xl border-4 border-ink p-6">
+            <QRCodeSVG value={joinUrl} size={340} level="M" />
+          </div>
+          <p className="mt-6 max-w-sm text-center text-2xl text-ink-muted">
+            Scan, or go to {window.location.host} and enter the code
+          </p>
+        </div>
+      </div>
+
+      {names.length > 0 && (
+        <Footer>
+          <div className="flex flex-wrap gap-x-6 gap-y-2 text-2xl text-ink-muted">
+            {names.slice(-24).map((name, i) => (
+              <span key={`${name}-${i}`}>{name}</span>
+            ))}
+          </div>
+        </Footer>
+      )}
+    </Stage>
+  )
+}
+
+function Stage({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex h-screen w-screen flex-col bg-surface p-16 text-ink">
+      <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+    </div>
+  )
+}
+
+function Header({ left, right }: { left: string; right: React.ReactNode }) {
+  return (
+    <div className="mb-10 flex items-baseline justify-between">
+      <span className="text-3xl font-medium uppercase tracking-wide text-ink-faint">{left}</span>
+      {right}
+    </div>
+  )
+}
+
+function Footer({ children }: { children: React.ReactNode }) {
+  return <div className="mt-auto pt-10">{children}</div>
+}

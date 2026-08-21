@@ -1,0 +1,255 @@
+/**
+ * The live session lifecycle through advance_session (PRD §4, §5, §6).
+ *
+ * Covers acceptance tests 11, 28, 31, 39 and 44 against the real function, plus
+ * the reveal payload contract of §5.5 and the marks denominator of §6.3.
+ *
+ * These run the state machine end to end rather than in isolation: the unit
+ * tests already prove the reducer, and what can still go wrong is the wiring
+ * between it, the snapshots, and the scoring writes.
+ */
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { adminClient, seed, teardown } from './harness.ts'
+import type { Fixture } from './harness.ts'
+import type { SessionState, TransitionAction } from '../../src/core/types.ts'
+
+let fx: Fixture
+const admin = adminClient()
+
+beforeAll(async () => {
+  fx = await seed()
+}, 60_000)
+
+afterAll(async () => {
+  if (fx) await teardown(fx)
+}, 60_000)
+
+/** Drives the session as the owner, the way the control panel does. */
+async function advance(
+  action: TransitionAction,
+  expectedFromState: SessionState,
+  persona: 'owner' | 'ta' | 'studentA' = 'owner',
+): Promise<Record<string, unknown>> {
+  const client = fx.personas[persona].client
+  const { data, error } = await client.functions.invoke('advance_session', {
+    body: { sessionId: fx.sessionBId, expectedFromState, action },
+  })
+  if (error) {
+    const context = (error as { context?: Response }).context
+    if (context) {
+      try {
+        return (await context.json()) as Record<string, unknown>
+      } catch {
+        return { ok: false, error: error.message }
+      }
+    }
+    return { ok: false, error: error.message }
+  }
+  return data as Record<string, unknown>
+}
+
+async function sessionRow() {
+  const { data } = await admin.from('sessions').select('*').eq('id', fx.sessionBId).single()
+  return data as Record<string, unknown>
+}
+
+describe('who may drive a session', () => {
+  it('11. a student calling advance_session is refused', async () => {
+    const result = await advance('START', 'LOBBY', 'studentA')
+    expect(result.ok).toBe(false)
+    expect(result.error).toBe('ERR_FORBIDDEN')
+
+    // And nothing moved.
+    expect((await sessionRow()).state).toBe('LOBBY')
+  })
+
+  it('a TA may run the session (§3.1)', async () => {
+    // Section B's session is in LOBBY from the harness seed.
+    const result = await advance('START', 'LOBBY', 'ta')
+    expect(result.ok, JSON.stringify(result)).toBe(true)
+    expect(result.state).toBe('QUESTION_ACTIVE')
+  })
+})
+
+describe('opening a question', () => {
+  it('sets an absolute deadline from the frozen snapshot, not the live bank', async () => {
+    const row = await sessionRow()
+    expect(row.state).toBe('QUESTION_ACTIVE')
+    expect(row.current_index).toBe(0)
+    expect(row.current_question_id).toBe(fx.questionIds[0])
+
+    // The harness snapshots carry a 45s limit.
+    const span = Date.parse(row.deadline_at as string) - Date.parse(row.question_started_at as string)
+    expect(span).toBe(45_000)
+  })
+
+  it('marks the question as started, which is what makes it count in the denominator', async () => {
+    const { data } = await admin
+      .from('session_questions')
+      .select('started_at')
+      .eq('session_id', fx.sessionBId)
+      .eq('question_id', fx.questionIds[0])
+      .single()
+    expect(data!.started_at).not.toBeNull()
+  })
+})
+
+describe('44. optimistic concurrency', () => {
+  it('a second identical transition gets ERR_STALE_STATE, and nothing is skipped', async () => {
+    // The double-clicked "Start": the caller still believes it is in LOBBY.
+    const result = await advance('START', 'LOBBY')
+    expect(result.ok).toBe(false)
+    expect(result.error).toBe('ERR_STALE_STATE')
+
+    const row = await sessionRow()
+    expect(row.current_index).toBe(0) // still question 1, not skipped to 2
+  })
+
+  it('rejects an action the current state does not allow', async () => {
+    const result = await advance('RESUME', 'QUESTION_ACTIVE')
+    expect(result.ok).toBe(false)
+    expect(result.error).toBe('ERR_ILLEGAL_TRANSITION')
+  })
+})
+
+describe('closing a question', () => {
+  it('scores the answers on close, never at submit time', async () => {
+    // One correct answer, submitted through the real RPC.
+    const submitted = await fx.personas.studentB.client.rpc('submit_answer', {
+      p_session_id: fx.sessionBId,
+      p_question_id: fx.questionIds[0],
+      p_option_id: fx.correctOptionIds[0],
+    })
+    expect(submitted.data.accepted).toBe(true)
+
+    // Before the close, the scoring columns are NULL (§11).
+    const before = await admin
+      .from('answers')
+      .select('is_correct, points_awarded')
+      .eq('session_id', fx.sessionBId)
+      .eq('question_id', fx.questionIds[0])
+      .eq('student_id', fx.studentBRosterId)
+      .single()
+    expect(before.data).toEqual({ is_correct: null, points_awarded: null })
+
+    const result = await advance('FORCE_CLOSE', 'QUESTION_ACTIVE')
+    expect(result.ok, JSON.stringify(result)).toBe(true)
+    expect(result.state).toBe('SHOWING_STATS')
+
+    const after = await admin
+      .from('answers')
+      .select('is_correct, points_awarded, elapsed_ms, scored_at')
+      .eq('session_id', fx.sessionBId)
+      .eq('question_id', fx.questionIds[0])
+      .eq('student_id', fx.studentBRosterId)
+      .single()
+
+    expect(after.data!.is_correct).toBe(true)
+    expect(after.data!.scored_at).not.toBeNull()
+    // Answered promptly against a 45s limit, so close to the full 1000.
+    expect(after.data!.points_awarded).toBeGreaterThan(900)
+    expect(after.data!.points_awarded).toBeLessThanOrEqual(1000)
+  })
+
+  it('writes a reveal payload that names no student (§5.5)', async () => {
+    const row = await sessionRow()
+    const payload = row.reveal_payload as Record<string, unknown>
+
+    expect(payload).toBeTruthy()
+    expect(payload.questionId).toBe(fx.questionIds[0])
+    expect(payload.correctOptionIds).toEqual([fx.correctOptionIds[0]])
+    expect(payload.answered).toBe(1)
+    expect(payload.voided).toBe(false)
+
+    // The distribution counts options, not people. No identifier of any student
+    // may appear anywhere in it.
+    const serialised = JSON.stringify(payload)
+    expect(serialised).not.toContain(fx.studentBRosterId)
+    expect(serialised).not.toContain(fx.personas.studentB.email)
+    expect(Object.keys(payload).sort()).toEqual(
+      ['answered', 'correctOptionIds', 'distribution', 'participants', 'questionId', 'voided'].sort(),
+    )
+  })
+
+  it('is idempotent: a watchdog close racing the dashboard is not an error', async () => {
+    // Both propose the close; the loser must be told "already done", not "failed".
+    const result = await advance('FORCE_CLOSE', 'SHOWING_STATS')
+    expect(result.ok).toBe(true)
+    expect(result.idempotent).toBe(true)
+  })
+
+  it('ranks the session, counting time over correct answers only (§6.2)', async () => {
+    const { data } = await admin
+      .from('session_participants')
+      .select('display_name, correct_count, total_points, total_time_ms, session_rank')
+      .eq('session_id', fx.sessionBId)
+      .order('session_rank')
+
+    const answered = data!.find((p) => p.correct_count === 1)!
+    expect(answered.total_points).toBeGreaterThan(900)
+    expect(answered.total_time_ms).toBeGreaterThan(0)
+    expect(answered.session_rank).toBe(1)
+  })
+})
+
+describe('39 / §6.3 — the marks denominator', () => {
+  it('counts only questions actually delivered, not every question loaded', async () => {
+    // The session holds three questions; exactly one has been delivered. Ending
+    // here must mark out of 1, not out of 3 — otherwise a session ended early
+    // scores students on questions nobody was asked.
+    await admin
+      .from('course_settings')
+      .update({ per_quiz_marks_enabled: true, per_quiz_max_marks: 10 })
+      .eq('course_id', fx.courseId)
+
+    const ended = await advance('END', 'SHOWING_STATS')
+    expect(ended.ok, JSON.stringify(ended)).toBe(true)
+    expect(ended.state).toBe('ENDED')
+
+    const { data } = await admin
+      .from('session_participants')
+      .select('correct_count, session_marks')
+      .eq('session_id', fx.sessionBId)
+      .eq('student_id', fx.studentBRosterId)
+      .single()
+
+    expect(data!.correct_count).toBe(1)
+    // 1 of 1 delivered × 10 = 10. Were the denominator 3, this would be 3.33.
+    expect(Number(data!.session_marks)).toBe(10)
+  })
+
+  it('marks ignore speed entirely', async () => {
+    // Everyone with the same correct count gets the same marks regardless of
+    // points, which differ by speed.
+    const { data } = await admin
+      .from('session_participants')
+      .select('correct_count, total_points, session_marks')
+      .eq('session_id', fx.sessionBId)
+
+    const groups = new Map<number, Set<number>>()
+    for (const p of data ?? []) {
+      const set = groups.get(p.correct_count) ?? new Set<number>()
+      set.add(Number(p.session_marks))
+      groups.set(p.correct_count, set)
+    }
+    for (const [correct, marks] of groups) {
+      expect(marks.size, `correct_count ${correct} produced ${marks.size} different marks`).toBe(1)
+    }
+  })
+})
+
+describe('ending a session', () => {
+  it('is terminal — nothing further applies', async () => {
+    const result = await advance('NEXT', 'ENDED')
+    expect(result.ok).toBe(false)
+    expect(result.error).toBe('ERR_ILLEGAL_TRANSITION')
+  })
+
+  it('marks the quiz in_progress while another section is still open (§7.2)', async () => {
+    // Section A's session is still QUESTION_ACTIVE from the harness seed, so the
+    // quiz must not be complete yet.
+    const { data } = await admin.from('quizzes').select('state').eq('id', fx.quizId).single()
+    expect(data!.state).toBe('in_progress')
+  })
+})

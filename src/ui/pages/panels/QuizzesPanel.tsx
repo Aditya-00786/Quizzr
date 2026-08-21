@@ -12,6 +12,7 @@
  */
 
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { listSections } from '@data/courses.ts'
 import { listPublishedVersions } from '@data/banks.ts'
@@ -132,18 +133,29 @@ export function QuizzesPanel({
                   </div>
 
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {quiz.sessions.map((session) => (
-                      <span
-                        key={session.id}
-                        className="flex items-center gap-2 rounded-md border border-line px-3 py-1.5 text-sm"
-                      >
-                        <span className="font-medium">{session.sectionName}</span>
-                        <code className="tabular rounded bg-surface-sunken px-1.5 py-0.5 font-mono text-xs tracking-widest">
-                          {session.joinCode}
-                        </code>
-                        <span className="text-xs text-ink-faint">{session.state}</span>
-                      </span>
-                    ))}
+                    {quiz.sessions.map((session) => {
+                      const finished = session.state === 'ENDED' || session.state === 'ABANDONED'
+                      return (
+                        <Link
+                          key={session.id}
+                          to={`/admin/sessions/${session.id}`}
+                          className={[
+                            'flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm transition-colors',
+                            finished
+                              ? 'border-line text-ink-muted hover:bg-surface-sunken'
+                              : 'border-accent/40 bg-accent-wash text-accent hover:bg-accent-wash/70',
+                          ].join(' ')}
+                        >
+                          <span className="font-medium">{session.sectionName}</span>
+                          <code className="tabular rounded bg-surface px-1.5 py-0.5 font-mono text-xs tracking-widest">
+                            {session.joinCode}
+                          </code>
+                          <span className="text-xs opacity-70">
+                            {session.state.replace(/_/g, ' ').toLowerCase()}
+                          </span>
+                        </Link>
+                      )
+                    })}
 
                     {canRun &&
                       missing.map((section) => (

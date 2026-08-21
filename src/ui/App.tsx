@@ -19,6 +19,14 @@ const CourseDetail = lazy(() =>
 const BankEditor = lazy(() =>
   import('./pages/BankEditor.tsx').then((m) => ({ default: m.BankEditor })),
 )
+const LiveControl = lazy(() =>
+  import('./pages/LiveControl.tsx').then((m) => ({ default: m.LiveControl })),
+)
+// The projector is its own chunk: it runs on a shared display for an hour at a
+// time and shares almost nothing with the admin screens.
+const Projector = lazy(() =>
+  import('./pages/Projector.tsx').then((m) => ({ default: m.Projector })),
+)
 
 export function App() {
   return (
@@ -43,6 +51,28 @@ export function App() {
             <RequireAuth>
               <Suspense fallback={<LoadingScreen />}>
                 <CourseDetail />
+              </Suspense>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/admin/sessions/:sessionId"
+          element={
+            <RequireAuth>
+              <Suspense fallback={<LoadingScreen />}>
+                <LiveControl />
+              </Suspense>
+            </RequireAuth>
+          }
+        />
+        {/* §3.6 — under the running staff member's own session. No separate
+            token, no second identity, and leaving the route re-authenticates. */}
+        <Route
+          path="/project/:sessionId"
+          element={
+            <RequireAuth>
+              <Suspense fallback={<LoadingScreen />}>
+                <Projector />
               </Suspense>
             </RequireAuth>
           }

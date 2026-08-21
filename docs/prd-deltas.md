@@ -155,6 +155,28 @@ ran before admission. Since their section history does not cover those dates,
 `sectionAt()` falls back to their earliest section, producing a synthetic zero
 rather than no slot at all.
 
+**21. The marks denominator counts questions DELIVERED, not questions loaded
+(§6.3).** §6.3 defines `session_marks` over `non_voided_question_count` without
+saying whether an undelivered question counts. Taken literally, a session ended
+after question 2 of 3 marks everyone out of 3 — so the best possible score
+becomes 2/3 for a question nobody was asked. Observed live during the Phase 2
+run-through: four students each with 1 correct out of 2 delivered scored 1.67/5
+instead of 2.5/5.
+
+`advance_session` now builds the denominator from questions with
+`started_at IS NOT NULL`, excluding voids as before. For a session that runs to
+the end the two readings are identical; they differ only when a session is cut
+short, which is exactly when the literal reading is indefensible. "You got 7 of
+10 right" only means something if the 10 were put to the room.
+
+**22. The live control panel is gated on `run_sessions`, not just on being
+signed in.** The route guard only checks authentication, so anyone holding a
+session URL previously got a control panel shell whose buttons were all refused
+by the database. Correct, but it implies otherwise. The panel now reads
+`my_capabilities()` and shows the no-capability state instead. Found by
+accident: a student session in the same browser rendered the panel and every
+action returned `ERR_FORBIDDEN`.
+
 ## Open, tracked
 
 **`[OPEN-1]` — BITS ID category → email prefix.** Two categories are confirmed

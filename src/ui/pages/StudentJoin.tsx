@@ -21,6 +21,7 @@ import { ALLOWED_EMAIL_DOMAIN } from '@data/client.ts'
 import { signInWithGoogle } from '@data/auth.ts'
 import { Badge, Button, Field, Input, Notice, Spinner, Textarea } from '../components/primitives.tsx'
 import { useAuth } from '../auth/AuthProvider.tsx'
+import { StudentSession } from './StudentSession.tsx'
 import { DomainRejected, LoadingScreen } from '../auth/AuthProvider.tsx'
 
 export function StudentJoin() {
@@ -72,26 +73,16 @@ export function StudentJoin() {
     return <LoadingScreen label="Checking your enrolment" />
   }
 
+  // Joined: hand over to the live session renderer, which follows the one
+  // session row from the lobby through to the final card.
   if (result.ok) {
     return (
-      <Shell code={joinCode}>
-        <Notice tone="good" title="You're in">
-          Waiting for the instructor to start.
-        </Notice>
-        <dl className="mt-4 space-y-2 text-sm">
-          <div className="flex justify-between">
-            <dt className="text-ink-muted">Signed in as</dt>
-            <dd className="font-mono text-xs">{identity.email}</dd>
-          </div>
-          <div className="flex justify-between">
-            <dt className="text-ink-muted">Shown on the board as</dt>
-            <dd className="font-medium">{result.displayName}</dd>
-          </div>
-        </dl>
-        <p className="mt-6 text-xs text-ink-faint">
-          Keep this page open. The question appears here when the instructor starts.
-        </p>
-      </Shell>
+      <StudentSession
+        sessionId={result.sessionId}
+        studentId={result.studentId}
+        displayName={result.displayName}
+        joinCode={joinCode}
+      />
     )
   }
 

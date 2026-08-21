@@ -23,7 +23,8 @@ export default defineConfig({
           // makes its cost visible in the build output.
           if (id.includes('katex')) return 'katex'
           // Everything admin-only stays out of the student's critical path.
-          if (id.includes('papaparse')) return 'admin-vendor'
+          // qrcode.react is used only by the projector, which no phone loads.
+          if (id.includes('papaparse') || id.includes('qrcode')) return 'admin-vendor'
           if (id.includes('node_modules')) return 'vendor'
           return undefined
         },
