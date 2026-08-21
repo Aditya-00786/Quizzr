@@ -1,0 +1,53 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-surface text-ink font-sans antialiased;
+  }
+
+  /* Scores, counts and countdowns must not jitter as digits change. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* A visible focus ring everywhere, never removed (WCAG 2.1 AA, §13). */
+  :focus-visible {
+    @apply outline-none ring-2 ring-accent ring-offset-2 ring-offset-surface;
+  }
+
+  /* KaTeX defaults to a slightly larger optical size than surrounding text. */
+  .katex {
+    font-size: 1.05em;
+  }
+}
+
+@layer components {
+  .field-label {
+    @apply block text-sm font-medium text-ink-muted mb-1.5;
+  }
+
+  .input {
+    @apply w-full rounded-md border border-line bg-surface px-3 py-2 text-[15px]
+           placeholder:text-ink-faint
+           focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent;
+  }
+
+  .card {
+    @apply rounded-card border border-line bg-surface;
+  }
+
+  /* Row hover is the only decoration tables get. */
+  .data-row {
+    @apply border-t border-line hover:bg-surface-sunken;
+  }
+}

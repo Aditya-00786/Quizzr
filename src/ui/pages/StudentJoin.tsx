@@ -1,0 +1,372 @@
+/**
+ * Student join, and the access-request escape hatch (PRD §8.1, §3.5.1).
+ *
+ * Four failures, four screens, because they need four different responses:
+ *
+ *   ERR_DOMAIN         outsider      → error, sign out, NO request path
+ *   ERR_NOT_ENROLLED   campus acct   → error + "Request instructor access"
+ *   ERR_WRONG_SECTION  wrong room    → name their section; not an identity problem
+ *   ERR_SESSION_CLOSED too late      → plain statement
+ *
+ * P3: no student is ever permanently locked out by an automated rule. Every
+ * identity failure has a human path to resolution, reachable from the phone,
+ * during class.
+ */
+
+import { useCallback, useEffect, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { joinSession, type JoinResult } from '@data/student.ts'
+import { myRequestStatus, requestAccess, watchMyRequest, type MyRequestStatus } from '@data/accessRequests.ts'
+import { ALLOWED_EMAIL_DOMAIN } from '@data/client.ts'
+import { signInWithGoogle } from '@data/auth.ts'
+import { Badge, Button, Field, Input, Notice, Spinner, Textarea } from '../components/primitives.tsx'
+import { useAuth } from '../auth/AuthProvider.tsx'
+import { DomainRejected, LoadingScreen } from '../auth/AuthProvider.tsx'
+
+export function StudentJoin() {
+  const { joinCode = '' } = useParams()
+  const navigate = useNavigate()
+  const { identity, loading, signOut } = useAuth()
+  const [result, setResult] = useState<JoinResult | null>(null)
+  const [joining, setJoining] = useState(false)
+
+  const attemptJoin = useCallback(async () => {
+    setJoining(true)
+    try {
+      setResult(await joinSession(joinCode))
+    } finally {
+      setJoining(false)
+    }
+  }, [joinCode])
+
+  useEffect(() => {
+    if (identity?.domainOk) void attemptJoin()
+  }, [identity?.domainOk, attemptJoin])
+
+  if (loading) return <LoadingScreen />
+
+  if (!identity) {
+    return (
+      <Shell code={joinCode}>
+        <p className="text-sm text-ink-muted">
+          Sign in with your campus account to join.
+        </p>
+        <Button
+          variant="primary"
+          className="mt-4 w-full"
+          onClick={() => void signInWithGoogle(`/join/${joinCode}`)}
+        >
+          Sign in with Google
+        </Button>
+        <p className="mt-3 text-xs text-ink-faint">Campus accounts only (@{ALLOWED_EMAIL_DOMAIN}).</p>
+      </Shell>
+    )
+  }
+
+  // The domain gate comes before everything else, and offers no way forward.
+  if (!identity.domainOk) {
+    return <DomainRejected email={identity.email} onSignOut={() => void signOut()} />
+  }
+
+  if (joining || !result) {
+    return <LoadingScreen label="Checking your enrolment" />
+  }
+
+  if (result.ok) {
+    return (
+      <Shell code={joinCode}>
+        <Notice tone="good" title="You're in">
+          Waiting for the instructor to start.
+        </Notice>
+        <dl className="mt-4 space-y-2 text-sm">
+          <div className="flex justify-between">
+            <dt className="text-ink-muted">Signed in as</dt>
+            <dd className="font-mono text-xs">{identity.email}</dd>
+          </div>
+          <div className="flex justify-between">
+            <dt className="text-ink-muted">Shown on the board as</dt>
+            <dd className="font-medium">{result.displayName}</dd>
+          </div>
+        </dl>
+        <p className="mt-6 text-xs text-ink-faint">
+          Keep this page open. The question appears here when the instructor starts.
+        </p>
+      </Shell>
+    )
+  }
+
+  switch (result.error) {
+    case 'ERR_NOT_ENROLLED':
+      return (
+        <RequestAccess
+          joinCode={joinCode}
+          courseId={result.courseId!}
+          email={identity.email}
+          displayName={identity.displayName}
+          onAdmitted={() => void attemptJoin()}
+        />
+      )
+
+    case 'ERR_WRONG_SECTION':
+      return (
+        <Shell code={joinCode}>
+          {/* A wrong-room mistake, not an identity problem — so name the room
+              rather than offering a request path. */}
+          <Notice tone="warn" title="Wrong section">
+            <p>
+              This code is for another section. You are enrolled in{' '}
+              <strong>{result.yourSection}</strong>.
+            </p>
+            <p className="mt-2">
+              Ask for your own section's code. Error code{' '}
+              <span className="font-mono">ERR_WRONG_SECTION</span>.
+            </p>
+          </Notice>
+          <Button className="mt-4 w-full" onClick={() => navigate('/')}>
+            Try another code
+          </Button>
+        </Shell>
+      )
+
+    case 'ERR_SESSION_CLOSED':
+      return (
+        <Shell code={joinCode}>
+          <Notice tone="neutral" title="This quiz has finished">
+            Results appear in your history once the instructor publishes them.
+          </Notice>
+          <Button className="mt-4 w-full" onClick={() => navigate('/')}>
+            Back
+          </Button>
+        </Shell>
+      )
+
+    default:
+      return (
+        <Shell code={joinCode}>
+          <Notice tone="bad" title="No quiz with that code">
+            Check the code on the screen and try again. Error code{' '}
+            <span className="font-mono">{result.error}</span>.
+          </Notice>
+          <Button className="mt-4 w-full" onClick={() => navigate('/')}>
+            Try another code
+          </Button>
+        </Shell>
+      )
+  }
+}
+
+// ---------------------------------------------------------------------------
+
+/**
+ * §3.5.1 — nothing is queued until the student presses the button. An access
+ * request is a deliberate act, not a side effect of a failed sign-in.
+ */
+function RequestAccess({
+  joinCode,
+  courseId,
+  email,
+  displayName,
+  onAdmitted,
+}: {
+  joinCode: string
+  courseId: string
+  email: string
+  displayName: string | null
+  onAdmitted: () => void
+}) {
+  const [status, setStatus] = useState<MyRequestStatus | null>(null)
+  const [showForm, setShowForm] = useState(false)
+  const [bitsId, setBitsId] = useState('')
+  const [note, setNote] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    void myRequestStatus(courseId).then(setStatus)
+  }, [courseId])
+
+  // On approval the client re-bootstraps automatically and drops them into the
+  // live session — no re-scan, no re-login (§3.5.1). §13 budgets 3s for this.
+  useEffect(() => {
+    if (!status?.exists || status.status !== 'pending') return
+    return watchMyRequest(courseId, email, (next) => {
+      setStatus(next)
+      if (next.admitted) onAdmitted()
+    })
+  }, [courseId, email, status?.exists, status?.status, onAdmitted])
+
+  if (status === null) return <LoadingScreen label="Checking for an existing request" />
+
+  if (status.exists && status.status === 'pending') {
+    return (
+      <Shell code={joinCode}>
+        <div className="flex items-center gap-2">
+          <Spinner />
+          <Badge tone="warn">Pending</Badge>
+        </div>
+        <h2 className="mt-3 text-[15px] font-semibold">Waiting for your instructor</h2>
+        <p className="mt-1 text-sm text-ink-muted">
+          They can see your request on their screen. When they approve it, this page moves you
+          straight into the quiz — no need to re-enter the code.
+        </p>
+        <p className="mt-4 text-xs text-ink-faint">
+          Requested {new Date(status.createdAt!).toLocaleTimeString()} · keep this page open.
+        </p>
+      </Shell>
+    )
+  }
+
+  if (status.exists && status.status === 'declined') {
+    return (
+      <Shell code={joinCode}>
+        <Notice tone="bad" title="Request declined">
+          {status.declineReason ? (
+            <p>{status.declineReason}</p>
+          ) : (
+            <p>Speak to your instructor if you think this is a mistake.</p>
+          )}
+        </Notice>
+        <Button className="mt-4 w-full" onClick={() => setShowForm(true)}>
+          Request again
+        </Button>
+      </Shell>
+    )
+  }
+
+  if (status.exists && status.status === 'blocked') {
+    return (
+      <Shell code={joinCode}>
+        <Notice tone="bad" title="Requests are closed for this course">
+          Speak to your instructor directly.
+        </Notice>
+      </Shell>
+    )
+  }
+
+  if (!showForm) {
+    return (
+      <Shell code={joinCode}>
+        <Notice tone="warn" title="You're not on this course's roster">
+          <p>
+            Signed in as <span className="font-mono">{email}</span>. Your account is a valid campus
+            account, but it doesn't match a student on this roster.
+          </p>
+          <p className="mt-2">
+            Error code <span className="font-mono">ERR_NOT_ENROLLED</span>.
+          </p>
+        </Notice>
+        <Button variant="primary" className="mt-4 w-full" onClick={() => setShowForm(true)}>
+          Request instructor access
+        </Button>
+        <p className="mt-3 text-xs text-ink-faint">
+          Your instructor sees the request immediately and can admit you mid-quiz.
+        </p>
+      </Shell>
+    )
+  }
+
+  return (
+    <Shell code={joinCode}>
+      <h2 className="text-[15px] font-semibold">Request access</h2>
+      <p className="mt-0.5 text-sm text-ink-muted">
+        This goes to your instructor with your name and email.
+      </p>
+
+      <div className="mt-4 space-y-3">
+        <Field
+          label="Your BITS ID"
+          hint={
+            emailHint(email) ??
+            (displayName ? `Your Google name is "${displayName}"` : undefined)
+          }
+        >
+          <Input
+            value={bitsId}
+            onChange={(e) => setBitsId(e.target.value.toUpperCase())}
+            placeholder="2023A7PS0987G"
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck={false}
+          />
+        </Field>
+        <Field label="Anything they should know (optional)" error={error}>
+          <Textarea
+            rows={2}
+            maxLength={280}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Added to this section last week"
+          />
+        </Field>
+        <Button
+          variant="primary"
+          className="w-full"
+          busy={busy}
+          onClick={() => {
+            setBusy(true)
+            setError(null)
+            void requestAccess({ joinCode, bitsId: bitsId || undefined, note: note || undefined })
+              .then((response) => {
+                if (response.ok) {
+                  return myRequestStatus(courseId).then(setStatus)
+                }
+                setError(explainRequestError(response.error))
+                return undefined
+              })
+              .catch((e: Error) => setError(e.message))
+              .finally(() => setBusy(false))
+          }}
+        >
+          Send request
+        </Button>
+      </div>
+    </Shell>
+  )
+}
+
+function explainRequestError(code?: string): string {
+  switch (code) {
+    case 'ERR_RATE_LIMITED':
+      // §3.5.1 — three per day across all courses, so a stuck student stays
+      // unblocked while the queue does not fill with noise.
+      return 'You have sent the maximum number of requests for today. Speak to your instructor directly.'
+    case 'ERR_BLOCKED':
+      return 'Requests are closed for this course.'
+    case 'ERR_ALREADY_ENROLLED':
+      return 'You are already on this roster — try joining again.'
+    case 'ERR_DOMAIN':
+      return 'This account is not a campus account.'
+    default:
+      return `Could not send the request (${code ?? 'unknown error'}).`
+  }
+}
+
+/**
+ * §3.5.1 says the BITS ID is "pre-filled if derivable from their email". It is
+ * not, in general: the ID carries a programme code that the email does not
+ * (h20230987 could be 2023H120…, 2023H230…, and so on). Filling in a plausible
+ * but wrong ID would be worse than an empty field — the instructor is matching
+ * against a roster, and a confident-looking wrong ID is exactly what produces a
+ * mis-binding.
+ *
+ * So the field starts empty and we show what the email genuinely does tell us,
+ * which is enough for the instructor to recognise the student.
+ */
+function emailHint(email: string): string | null {
+  const local = email.split('@')[0] ?? ''
+  const match = /^[a-z](\d{4})(\d{4})$/.exec(local)
+  if (!match) return null
+  return `Your email suggests ${match[1]} intake, serial ${match[2]}`
+}
+
+function Shell({ code, children }: { code: string; children: React.ReactNode }) {
+  return (
+    <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
+      <div className="mb-6 flex items-baseline justify-between">
+        <span className="text-sm font-semibold">Quizzr</span>
+        <span className="font-mono text-xs uppercase tracking-widest text-ink-faint">{code}</span>
+      </div>
+      <div className="card p-5">{children}</div>
+    </div>
+  )
+}
