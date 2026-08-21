@@ -27,6 +27,9 @@ const LiveControl = lazy(() =>
 const Projector = lazy(() =>
   import('./pages/Projector.tsx').then((m) => ({ default: m.Projector })),
 )
+const SessionResults = lazy(() =>
+  import('./pages/SessionResults.tsx').then((m) => ({ default: m.SessionResults })),
+)
 
 export function App() {
   return (
@@ -51,6 +54,16 @@ export function App() {
             <RequireAuth>
               <Suspense fallback={<LoadingScreen />}>
                 <CourseDetail />
+              </Suspense>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/admin/sessions/:sessionId/results"
+          element={
+            <RequireAuth>
+              <Suspense fallback={<LoadingScreen />}>
+                <SessionResults />
               </Suspense>
             </RequireAuth>
           }

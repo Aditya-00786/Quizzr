@@ -25,6 +25,8 @@ import { supabase } from '@data/client.ts'
 import type { SessionState, TransitionAction } from '@core/types.ts'
 import { Badge, Button, Card, Notice, Table } from '../components/primitives.tsx'
 import { MarkdownMath } from '../components/MarkdownMath.tsx'
+import { VoidQuestion } from '../components/VoidQuestion.tsx'
+import { VoidNotices } from '../components/VoidNotices.tsx'
 import { AdminShell, NoCapability } from '../components/AdminShell.tsx'
 import { LoadingScreen } from '../auth/AuthProvider.tsx'
 import { useCountdown, useServerClock, formatSeconds } from '../hooks/useServerClock.ts'
@@ -190,6 +192,12 @@ export function LiveControl() {
               access {pending.data === 1 ? 'request' : 'requests'}
             </Link>
           )}
+          <Link
+            to={`/admin/sessions/${sessionId}/results`}
+            className="inline-flex h-10 items-center rounded-md border border-line-strong px-4 text-[15px] font-medium hover:bg-surface-sunken"
+          >
+            Results
+          </Link>
           <Button
             onClick={() =>
               window.open(`/project/${sessionId}`, 'quizzr-projector', 'width=1920,height=1080')
@@ -199,6 +207,8 @@ export function LiveControl() {
           </Button>
         </div>
       </div>
+
+      {capabilities.data?.has('manage_course') && <VoidNotices courseId={live.courseId} />}
 
       {lastError && (
         <Notice tone="warn" title="That action did not apply" className="mb-4">
@@ -285,10 +295,29 @@ export function LiveControl() {
 
                   {current.voidedAt && (
                     <Notice tone="warn" title="This question is voided" className="mt-4">
-                      It contributes nothing to any score, and leaves the denominator.
+                      It contributes nothing to any score, and it leaves the number of questions
+                      marks are out of.
                       {current.voidReason && <p className="mt-1">Reason: {current.voidReason}</p>}
                     </Notice>
                   )}
+
+                  {/* Void is available live and retroactively (§6.6), so it sits
+                      with the question rather than in the transition controls. */}
+                  <div className="mt-4 flex">
+                    <VoidQuestion
+                      sessionId={sessionId}
+                      quizId={live.quizId}
+                      questionId={current.questionId}
+                      questionNumber={(live.currentIndex ?? 0) + 1}
+                      isVoided={current.voidedAt !== null}
+                      canReverse={capabilities.data?.has('manage_course') ?? false}
+                      onDone={() => {
+                        void queryClient.invalidateQueries({ queryKey: ['session-questions', sessionId] })
+                        void queryClient.invalidateQueries({ queryKey: ['live-session', sessionId] })
+                        void queryClient.invalidateQueries({ queryKey: ['participants', sessionId] })
+                      }}
+                    />
+                  </div>
                 </div>
               )}
 

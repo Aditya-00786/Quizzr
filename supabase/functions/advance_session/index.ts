@@ -29,15 +29,14 @@ import {
 } from '../_shared/context.ts'
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2'
 import { advance, type SessionSnapshot, type SideEffect } from '../../../src/core/stateMachine.ts'
-import { computeSessionResults, scoreQuestion } from '../../../src/core/scoring.ts'
-import type {
-  AnswerRecord,
-  ParticipantInput,
-  QuestionScoringContext,
-  ScoredAnswer,
-  SessionQuestionSnapshot,
-  TransitionAction,
-} from '../../../src/core/types.ts'
+import {
+  buildRevealPayload,
+  rankSession,
+  scoreOneQuestion,
+  scoringParamsForQuiz,
+  type SessionQuestionRow,
+} from '../_shared/sessionScoring.ts'
+import type { SessionQuestionSnapshot, TransitionAction } from '../../../src/core/types.ts'
 
 interface Payload {
   sessionId: string
@@ -151,7 +150,7 @@ async function run(
     .order('order_index')
 
   if (questions.error) return fail('ERR_QUERY', questions.error.message, 500)
-  const questionRows = questions.data ?? []
+  const questionRows = (questions.data ?? []) as SessionQuestionRow[]
 
   const snapshot: SessionSnapshot = {
     state: row.state as SessionSnapshot['state'],
@@ -294,280 +293,51 @@ function nextIndexFor(snapshot: SessionSnapshot, action: TransitionAction): numb
 
 // ---------------------------------------------------------------------------
 
-type QuestionRow = {
-  question_id: string
-  order_index: number
-  snapshot: SessionQuestionSnapshot
-  voided_at: string | null
-  /** NULL until the question is actually opened to the room. */
-  started_at: string | null
-}
-
 async function applyEffect(
   service: SupabaseClient,
   sessionId: string,
   sessionRow: Record<string, unknown>,
-  questionRows: Array<Record<string, unknown>>,
+  questionRows: SessionQuestionRow[],
   effect: SideEffect,
 ): Promise<Record<string, unknown> | Response> {
-  switch (effect.kind) {
-    case 'SCORE_QUESTION':
-      return await scoreOneQuestion(service, sessionId, sessionRow, questionRows, effect.questionIndex)
-    case 'WRITE_REVEAL_PAYLOAD':
-      return await buildRevealPayload(service, sessionId, questionRows, effect.questionIndex)
-    case 'RANK_SESSION':
-      return await rankSession(service, sessionId, questionRows)
-    case 'RECOMPUTE_STANDINGS':
-      // Standings are Phase 4. Recording the intent keeps the trigger point
-      // correct now, so wiring the recompute later is one call site.
-      return { standingsRecomputeQueued: true }
-  }
-}
+  const question = (index: number) => questionRows.find((q) => q.order_index === index)
 
-/**
- * §6.1 — correctness and points are written HERE, on close, never at submit
- * time. This is what lets submit_answer answer a phone without leaking whether
- * it was right.
- */
-async function scoreOneQuestion(
-  service: SupabaseClient,
-  sessionId: string,
-  sessionRow: Record<string, unknown>,
-  questionRows: Array<Record<string, unknown>>,
-  questionIndex: number,
-): Promise<Record<string, unknown> | Response> {
-  const question = questionRows.find((q) => q.order_index === questionIndex) as
-    | QuestionRow
-    | undefined
-  if (!question) return { scored: 0 }
+  try {
+    switch (effect.kind) {
+      case 'SCORE_QUESTION': {
+        const q = question(effect.questionIndex)
+        if (!q) return { scored: 0 }
+        const params = await scoringParamsForQuiz(service, sessionRow.quiz_id as string)
+        const scored = await scoreOneQuestion(
+          service,
+          sessionId,
+          q,
+          {
+            questionStartedAt: sessionRow.question_started_at as string,
+            // Only the pause time attributable to THIS question (§6.1).
+            pausedMs: (sessionRow.paused_ms_current_question ?? 0) as number,
+          },
+          params,
+        )
+        return { scored }
+      }
 
-  const params = await scoringParams(service, sessionRow.quiz_id as string)
-  if (!params) return fail('ERR_NO_BANK', 'Could not read the bank scoring parameters', 500)
+      case 'WRITE_REVEAL_PAYLOAD': {
+        const q = question(effect.questionIndex)
+        if (!q) return {}
+        return { revealPayload: await buildRevealPayload(service, sessionId, q) }
+      }
 
-  const correct = await service
-    .from('question_options')
-    .select('id')
-    .eq('question_id', question.question_id)
-    .eq('is_correct', true)
+      case 'RANK_SESSION':
+        return { ranked: await rankSession(service, sessionId) }
 
-  if (correct.error) return fail('ERR_QUERY', correct.error.message, 500)
-  const correctOptionIds = (correct.data ?? []).map((o) => o.id as string)
-
-  const answers = await service
-    .from('answers')
-    .select('id, student_id, option_id, server_received_at')
-    .eq('session_id', sessionId)
-    .eq('question_id', question.question_id)
-
-  if (answers.error) return fail('ERR_QUERY', answers.error.message, 500)
-
-  const context: QuestionScoringContext = {
-    questionId: question.question_id,
-    correctOptionIds,
-    basePoints: question.snapshot.basePoints,
-    timeLimitMs: question.snapshot.timeLimitMs,
-    questionStartedAt: sessionRow.question_started_at as string,
-    // Only the pause time attributable to THIS question (§6.1).
-    pausedMs: (sessionRow.paused_ms_current_question ?? 0) as number,
-    voided: question.voided_at !== null,
-  }
-
-  const records: AnswerRecord[] = (answers.data ?? []).map((a) => ({
-    studentId: a.student_id as string,
-    questionId: question.question_id,
-    optionId: a.option_id as string,
-    serverReceivedAt: a.server_received_at as string,
-  }))
-
-  const scored = scoreQuestion(records, context, params)
-  const byStudent = new Map(scored.map((s) => [s.studentId, s]))
-  const scoredAt = new Date().toISOString()
-
-  for (const answer of answers.data ?? []) {
-    const s = byStudent.get(answer.student_id as string)
-    if (!s) continue
-    const written = await service
-      .from('answers')
-      .update({
-        elapsed_ms: s.elapsedMs,
-        is_correct: s.isCorrect,
-        points_awarded: s.pointsAwarded,
-        scored_at: scoredAt,
-      })
-      .eq('id', answer.id as string)
-    if (written.error) return fail('ERR_SCORE_WRITE', written.error.message, 500)
-  }
-
-  return { scored: scored.length }
-}
-
-/**
- * §5.5 — the only write that ever exposes correctness, and only after the
- * question closes. No individual student is ever named in it.
- */
-async function buildRevealPayload(
-  service: SupabaseClient,
-  sessionId: string,
-  questionRows: Array<Record<string, unknown>>,
-  questionIndex: number,
-): Promise<Record<string, unknown> | Response> {
-  const question = questionRows.find((q) => q.order_index === questionIndex) as
-    | QuestionRow
-    | undefined
-  if (!question) return {}
-
-  const correct = await service
-    .from('question_options')
-    .select('id')
-    .eq('question_id', question.question_id)
-    .eq('is_correct', true)
-  if (correct.error) return fail('ERR_QUERY', correct.error.message, 500)
-
-  const answers = await service
-    .from('answers')
-    .select('option_id')
-    .eq('session_id', sessionId)
-    .eq('question_id', question.question_id)
-  if (answers.error) return fail('ERR_QUERY', answers.error.message, 500)
-
-  const distribution: Record<string, number> = {}
-  for (const option of question.snapshot.options) distribution[option.optionId] = 0
-  for (const a of answers.data ?? []) {
-    const id = a.option_id as string
-    distribution[id] = (distribution[id] ?? 0) + 1
-  }
-
-  const participants = await service
-    .from('session_participants')
-    .select('student_id', { count: 'exact', head: true })
-    .eq('session_id', sessionId)
-
-  return {
-    revealPayload: {
-      questionId: question.question_id,
-      correctOptionIds: (correct.data ?? []).map((o) => o.id as string),
-      distribution,
-      answered: (answers.data ?? []).length,
-      participants: participants.count ?? 0,
-      voided: question.voided_at !== null,
-    },
-  }
-}
-
-/** §6.2 — per-session results and rank, over non-voided questions. */
-async function rankSession(
-  service: SupabaseClient,
-  sessionId: string,
-  questionRows: Array<Record<string, unknown>>,
-): Promise<Record<string, unknown> | Response> {
-  const participants = await service
-    .from('session_participants')
-    .select('student_id, display_name')
-    .eq('session_id', sessionId)
-  if (participants.error) return fail('ERR_QUERY', participants.error.message, 500)
-
-  const answers = await service
-    .from('answers')
-    .select('student_id, question_id, option_id, elapsed_ms, is_correct, points_awarded')
-    .eq('session_id', sessionId)
-    .not('scored_at', 'is', null)
-  if (answers.error) return fail('ERR_QUERY', answers.error.message, 500)
-
-  const session = await service
-    .from('sessions')
-    .select('quizzes(course_id)')
-    .eq('id', sessionId)
-    .single()
-  const course = session.data?.quizzes as unknown as { course_id: string }
-
-  const settings = await service
-    .from('course_settings')
-    .select('per_quiz_marks_enabled, per_quiz_max_marks')
-    .eq('course_id', course.course_id)
-    .maybeSingle()
-
-  const scored: ScoredAnswer[] = (answers.data ?? []).map((a) => ({
-    studentId: a.student_id as string,
-    questionId: a.question_id as string,
-    optionId: a.option_id as string,
-    elapsedMs: (a.elapsed_ms ?? 0) as number,
-    isCorrect: (a.is_correct ?? false) as boolean,
-    pointsAwarded: (a.points_awarded ?? 0) as number,
-  }))
-
-  // The denominator is the questions actually DELIVERED, not every question
-  // loaded into the session.
-  //
-  // §6.3 says "non_voided_question_count" without saying delivered, but a
-  // session ended early would otherwise mark students out of questions nobody
-  // was asked: end after question 2 of 3 and everyone's best possible score
-  // becomes 2/3. "You got 7 of 10 right" is only defensible when the 10 were
-  // put to the room. A question that never opened has started_at NULL.
-  const delivered = (questionRows as QuestionRow[]).filter((q) => q.started_at !== null)
-
-  const contexts: QuestionScoringContext[] = delivered.map((q) => ({
-    questionId: q.question_id,
-    correctOptionIds: [],
-    basePoints: q.snapshot.basePoints,
-    timeLimitMs: q.snapshot.timeLimitMs,
-    questionStartedAt: new Date(0).toISOString(),
-    pausedMs: 0,
-    // The only field aggregation actually reads: a voided question contributes
-    // nothing to any track, and leaves the denominator too (§6.6).
-    voided: q.voided_at !== null,
-  }))
-
-  const inputs: ParticipantInput[] = (participants.data ?? []).map((p) => ({
-    studentId: p.student_id as string,
-    displayName: p.display_name as string,
-  }))
-
-  const results = computeSessionResults({
-    participants: inputs,
-    scored,
-    questions: contexts,
-    marks: {
-      perQuizMarksEnabled: (settings.data?.per_quiz_marks_enabled ?? true) as boolean,
-      perQuizMaxMarks: (settings.data?.per_quiz_max_marks ?? null) as number | null,
-    },
-  })
-
-  for (const r of results) {
-    const written = await service
-      .from('session_participants')
-      .update({
-        correct_count: r.correctCount,
-        total_points: r.totalPoints,
-        total_time_ms: r.totalTimeMs,
-        session_rank: r.sessionRank,
-        session_marks: r.sessionMarks,
-      })
-      .eq('session_id', sessionId)
-      .eq('student_id', r.studentId)
-    if (written.error) return fail('ERR_RANK_WRITE', written.error.message, 500)
-  }
-
-  return { ranked: results.length }
-}
-
-async function scoringParams(
-  service: SupabaseClient,
-  quizId: string,
-): Promise<{ speedWeight: number; latencyGraceMs: number } | null> {
-  const { data } = await service
-    .from('quizzes')
-    .select('bank_versions(question_banks(speed_weight, latency_grace_ms))')
-    .eq('id', quizId)
-    .maybeSingle()
-
-  const version = data?.bank_versions as unknown as
-    | { question_banks: { speed_weight: number; latency_grace_ms: number } }
-    | undefined
-  if (!version?.question_banks) return null
-
-  return {
-    speedWeight: Number(version.question_banks.speed_weight),
-    latencyGraceMs: version.question_banks.latency_grace_ms,
+      case 'RECOMPUTE_STANDINGS':
+        // Standings are Phase 4. Recording the intent keeps the trigger point
+        // correct now, so wiring the recompute later is one call site.
+        return { standingsRecomputeQueued: true }
+    }
+  } catch (e) {
+    return fail('ERR_EFFECT_FAILED', e instanceof Error ? e.message : String(e), 500)
   }
 }
 

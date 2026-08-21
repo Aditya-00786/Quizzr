@@ -182,14 +182,61 @@ describe('closing a question', () => {
   it('ranks the session, counting time over correct answers only (§6.2)', async () => {
     const { data } = await admin
       .from('session_participants')
-      .select('display_name, correct_count, total_points, total_time_ms, session_rank')
+      .select('display_name, student_id, correct_count, total_points, total_time_ms, session_rank')
       .eq('session_id', fx.sessionBId)
       .order('session_rank')
 
     const answered = data!.find((p) => p.correct_count === 1)!
     expect(answered.total_points).toBeGreaterThan(900)
-    expect(answered.total_time_ms).toBeGreaterThan(0)
     expect(answered.session_rank).toBe(1)
+
+    // The correct answerer's accumulated time is exactly their elapsed time on
+    // that question. Note this can legitimately be 0: an answer inside the
+    // 300ms latency grace clamps to zero elapsed, which is why asserting
+    // "greater than zero" here would be asserting that the student was slow.
+    const answer = await admin
+      .from('answers')
+      .select('elapsed_ms')
+      .eq('session_id', fx.sessionBId)
+      .eq('student_id', answered.student_id)
+      .eq('question_id', fx.questionIds[0])
+      .single()
+    expect(answered.total_time_ms).toBe(answer.data!.elapsed_ms)
+
+    // The property that matters: nobody without a correct answer accrues time.
+    for (const p of data ?? []) {
+      if (p.correct_count === 0) expect(p.total_time_ms).toBe(0)
+    }
+  })
+})
+
+describe('28. a client cannot supply a timestamp at all', () => {
+  it('submit_answer has no parameter for one', async () => {
+    // The strongest form of "a forged early timestamp changes nothing" is that
+    // there is nowhere to put one: server_received_at is set inside the
+    // function. Passing one is a signature mismatch, not a value that gets
+    // ignored somewhere downstream.
+    const { error } = await fx.personas.studentA.client.rpc('submit_answer', {
+      p_session_id: fx.sessionBId,
+      p_question_id: fx.questionIds[0],
+      p_option_id: fx.correctOptionIds[0],
+      p_server_received_at: new Date(0).toISOString(),
+    } as never)
+    expect(error).not.toBeNull()
+    expect(error!.message).toMatch(/function|argument|schema/i)
+
+    // And the column is only ever written by the server.
+    const stored = await admin
+      .from('answers')
+      .select('server_received_at')
+      .eq('session_id', fx.sessionBId)
+      .eq('question_id', fx.questionIds[0])
+      .maybeSingle()
+    if (stored.data) {
+      expect(Date.parse(stored.data.server_received_at as string)).toBeGreaterThan(
+        Date.now() - 10 * 60 * 1000,
+      )
+    }
   })
 })
 

@@ -12,6 +12,7 @@ import { getCourse } from '@data/courses.ts'
 import { supabase } from '@data/client.ts'
 import { PageHeader } from '../components/primitives.tsx'
 import { AdminShell, NoCapability, Tabs, type TabDef } from '../components/AdminShell.tsx'
+import { VoidNotices } from '../components/VoidNotices.tsx'
 import { LoadingScreen } from '../auth/AuthProvider.tsx'
 import { SectionsPanel } from './panels/SectionsPanel.tsx'
 import { RosterPanel } from './panels/RosterPanel.tsx'
@@ -80,6 +81,10 @@ export function CourseDetail() {
     <AdminShell>
       <PageHeader eyebrow={course.data?.courseCode} title={course.data?.courseName ?? 'Course'} />
       <Tabs tabs={tabs} />
+
+      {/* A TA's void has already changed marks by the time this renders, so it
+          sits above the workspace rather than inside a tab (§6.6). */}
+      {can('manage_course') && <VoidNotices courseId={courseId} />}
 
       <Routes>
         <Route index element={<Navigate to="sections" replace />} />

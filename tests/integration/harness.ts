@@ -18,7 +18,7 @@ import type { SessionQuestionSnapshot } from '../../src/core/types.ts'
 
 const RLS_PREFIX = 'quizzr-rls-harness'
 const DOMAIN = 'goa.bits-pilani.ac.in'
-const PASSWORD = `${RLS_PREFIX}-${'x'.repeat(16)}!A9`
+export const PASSWORD = `${RLS_PREFIX}-${'x'.repeat(16)}!A9`
 
 function required(...names: string[]): string {
   for (const name of names) {
@@ -31,7 +31,7 @@ function required(...names: string[]): string {
 }
 
 export const SUPABASE_URL = () => required('SUPABASE_URL', 'VITE_SUPABASE_URL')
-const ANON_KEY = () => required('SUPABASE_ANON_KEY', 'VITE_SUPABASE_ANON_KEY')
+export const ANON_KEY = () => required('SUPABASE_ANON_KEY', 'VITE_SUPABASE_ANON_KEY')
 const SERVICE_KEY = () => required('SUPABASE_SERVICE_ROLE_KEY')
 
 /** Service-role client. Bypasses RLS — used ONLY to seed, inspect and tear down. */
