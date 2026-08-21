@@ -58,7 +58,21 @@ anything under `src/core/` or `src/ui/` reaches for the Supabase SDK
 npm run verify
 ```
 
-Runs lint, typecheck and the full core test suite — the Phase 0 gate.
+Runs lint, typecheck and the full core test suite.
+
+## Driving it by hand
+
+```bash
+npm run seed:dev
+```
+
+Seeds a demo course, a published bank, a session in the lobby and nine accounts
+(students, a TA, an owner, and the three identity edge cases) into the local
+stack, then prints the credentials. Dev sign-in lists them as one-tap buttons, so
+testing on a real phone does not mean typing campus emails on a phone keyboard.
+
+Full walkthrough, including how to reach the dev server from a phone:
+[docs/local-testing.md](docs/local-testing.md).
 
 ## Connecting the hosted Supabase project
 

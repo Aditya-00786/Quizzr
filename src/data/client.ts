@@ -8,13 +8,49 @@
 
 import { createClient } from '@supabase/supabase-js'
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
+const configuredUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 
-if (!url || !anonKey) {
+if (!configuredUrl || !anonKey) {
   throw new Error(
     'Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY. Copy .env.example to .env.',
   )
+}
+
+/**
+ * Development only: let a phone on the same Wi-Fi reach the laptop's stack.
+ *
+ * `.env.local` points at http://127.0.0.1:54321, which is right on the laptop
+ * and useless on a phone — there, 127.0.0.1 is the phone. When the page itself
+ * was served from a LAN address, the Supabase stack is on that same machine, so
+ * borrow the hostname the page came from. One .env.local then works on both, and
+ * it survives the laptop getting a new IP on a different network.
+ *
+ * Narrow on purpose: DEV builds only, and only when the configured host is
+ * loopback. A hosted project URL is never rewritten, so this cannot redirect
+ * production traffic to whatever host served the page.
+ */
+function resolveUrl(configured: string): string {
+  if (!import.meta.env.DEV || typeof window === 'undefined') return configured
+  try {
+    const target = new URL(configured)
+    const loopback = ['127.0.0.1', 'localhost', '[::1]', '::1']
+    if (loopback.includes(target.hostname) && !loopback.includes(window.location.hostname)) {
+      target.hostname = window.location.hostname
+      return target.origin
+    }
+  } catch {
+    // Unparseable — leave it alone and let createClient report it.
+  }
+  return configured
+}
+
+const url = resolveUrl(configuredUrl)
+
+if (import.meta.env.DEV && typeof window !== 'undefined') {
+  // "Why can't my phone connect?" is answered by knowing which host the client
+  // actually resolved, and the phone's own console is where you need to read it.
+  ;(window as unknown as Record<string, unknown>).__quizzrSupabaseUrl = url
 }
 
 export const ALLOWED_EMAIL_DOMAIN =

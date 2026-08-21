@@ -6,3 +6,6 @@ dist/
 .DS_Store
 supabase/.temp/
 supabase/.branches/
+
+# Written by scripts/seed-dev.mjs. Local demo accounts; never shipped.
+.dev-personas.json

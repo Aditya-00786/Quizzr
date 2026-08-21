@@ -13,7 +13,7 @@
  * because capability comes from course_members, not from which page they used.
  */
 
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { devSignIn, signInWithGoogle } from '@data/auth.ts'
 import { ALLOWED_EMAIL_DOMAIN } from '@data/client.ts'
 import { Button, Field, Input, Notice } from '../components/primitives.tsx'
@@ -119,6 +119,19 @@ function DevSignIn({
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const seeded = useSeededPersonas()
+
+  function signIn(withEmail: string, withPassword: string) {
+    setBusy(true)
+    setError(null)
+    void devSignIn(withEmail, withPassword)
+      .then(() => {
+        if (onSignedIn) onSignedIn()
+        else window.location.assign(redirectTo)
+      })
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setBusy(false))
+  }
 
   return (
     <details className="mt-8 rounded-md border border-dashed border-line-strong p-4">
@@ -129,6 +142,35 @@ function DevSignIn({
         <Notice tone="warn" title="Development affordance">
           Present only in dev builds, so the app can be exercised against a local Supabase stack.
         </Notice>
+
+        {/* One tap per seeded account. Typing f20230104@goa.bits-pilani.ac.in on
+            a phone keyboard, once per persona, is the sort of friction that stops
+            people from testing on the device that actually matters. */}
+        {seeded && (
+          <div>
+            <p className="text-xs font-medium text-ink-muted">Seeded accounts</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {seeded.personas.map((p) => (
+                <button
+                  key={p.email}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => signIn(p.email, seeded.password)}
+                  className="rounded border border-line-strong px-2 py-1 text-left text-[11px] leading-tight hover:bg-surface-sunken disabled:opacity-50"
+                  title={p.email}
+                >
+                  <span className="block font-medium">{p.name}</span>
+                  <span className="block text-ink-faint">{p.label}</span>
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 text-[11px] text-ink-faint">
+              Join code <span className="font-mono">{seeded.joinCode}</span> · password{' '}
+              <span className="font-mono">{seeded.password}</span>
+            </p>
+          </div>
+        )}
+
         <Field label="Email">
           <Input value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" />
         </Field>
@@ -140,24 +182,45 @@ function DevSignIn({
             autoComplete="off"
           />
         </Field>
-        <Button
-          className="w-full"
-          busy={busy}
-          onClick={() => {
-            setBusy(true)
-            setError(null)
-            void devSignIn(email, password)
-              .then(() => {
-                if (onSignedIn) onSignedIn()
-                else window.location.assign(redirectTo)
-              })
-              .catch((e: Error) => setError(e.message))
-              .finally(() => setBusy(false))
-          }}
-        >
+        <Button className="w-full" busy={busy} onClick={() => signIn(email, password)}>
           Sign in
         </Button>
       </div>
     </details>
   )
+}
+
+interface SeededPersonas {
+  password: string
+  joinCode: string
+  personas: Array<{ email: string; name: string; kind: string; label: string }>
+}
+
+/**
+ * Reads the account list `scripts/seed-dev.mjs` writes.
+ *
+ * A fetched file rather than an env var, so re-seeding does not need the dev
+ * server restarted. It is gitignored, so it is absent from a real build — and
+ * this hook is only ever called from DEV-gated code, so the fetch is dead-code
+ * eliminated in production regardless.
+ */
+function useSeededPersonas(): SeededPersonas | null {
+  const [seeded, setSeeded] = useState<SeededPersonas | null>(null)
+
+  useEffect(() => {
+    let live = true
+    void fetch('/dev-personas.json')
+      .then((r) => (r.ok ? (r.json() as Promise<SeededPersonas>) : null))
+      .then((data) => {
+        // Vite serves index.html for unknown paths, so a missing file arrives as
+        // HTML that json() rejects on — hence the catch, and the shape check.
+        if (live && data && Array.isArray(data.personas)) setSeeded(data)
+      })
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [])
+
+  return seeded
 }

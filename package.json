@@ -21,7 +21,9 @@
     "verify": "npm run lint && npm run typecheck && npm run test",
     "test:load": "node scripts/load-test.mjs",
     "test:scale": "node scripts/standings-scale.mjs",
-    "test:hosted": "node scripts/test-hosted.mjs"
+    "test:hosted": "node scripts/test-hosted.mjs",
+    "seed:dev": "node scripts/seed-dev.mjs",
+    "seed:clean": "node scripts/seed-dev.mjs --clean"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",

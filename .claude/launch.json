@@ -6,9 +6,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": [
         "run",
-        "dev"
+        "dev",
+        "--",
+        "--host"
       ],
-      "port": 5173
+      "port": 5173,
+      "autoPort": false
     },
     {
       "name": "quizzr-preview",
