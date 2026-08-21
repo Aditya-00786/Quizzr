@@ -12,11 +12,12 @@
 
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getLiveSession, listSessionQuestions } from '@data/liveSession.ts'
 import { getSessionResults, type CellState } from '@data/voids.ts'
 import { supabase } from '@data/client.ts'
-import { Card, EmptyState, Notice } from '../components/primitives.tsx'
+import { downloadCsv, exportSessionCsv } from '@data/exports.ts'
+import { Button, Card, EmptyState, Notice } from '../components/primitives.tsx'
 import { MarkdownMath } from '../components/MarkdownMath.tsx'
 import { VoidQuestion } from '../components/VoidQuestion.tsx'
 import { AdminShell, NoCapability } from '../components/AdminShell.tsx'
@@ -54,6 +55,12 @@ export function SessionResults() {
     queryFn: () => getSessionResults(sessionId),
   })
 
+  // §9.6 — owner and co-instructor only. The restriction limits bulk export,
+  // not knowledge: a TA reads the same figures in the grid below.
+  const exporting = useMutation({
+    mutationFn: async () => downloadCsv(await exportSessionCsv(sessionId)),
+  })
+
   if (session.isLoading || results.isLoading || capabilities.isLoading || !session.data) {
     return (
       <AdminShell>
@@ -82,7 +89,14 @@ export function SessionResults() {
         <Link to={`/admin/sessions/${sessionId}`} className="text-xs text-ink-muted hover:underline">
           ← {live.quizTitle} · {live.sectionName}
         </Link>
-        <h1 className="mt-1 text-xl font-semibold tracking-tight">Session results</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="mt-1 text-xl font-semibold tracking-tight">Session results</h1>
+          {capabilities.data?.has('export_csv') && (
+            <Button size="sm" busy={exporting.isPending} onClick={() => exporting.mutate()}>
+              Export CSV
+            </Button>
+          )}
+        </div>
         <p className="mt-1 text-sm text-ink-muted">
           {grid?.rows.length ?? 0} participants · {deliveredCount} question
           {deliveredCount === 1 ? '' : 's'} counting

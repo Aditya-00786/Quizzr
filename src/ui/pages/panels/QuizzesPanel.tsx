@@ -34,15 +34,18 @@ import {
   Select,
 } from '../../components/primitives.tsx'
 import { LoadingScreen } from '../../auth/AuthProvider.tsx'
+import { DeleteWithImpact } from '../../components/DeleteWithImpact.tsx'
 
 export function QuizzesPanel({
   courseId,
   canManage,
   canRun,
+  canDelete = false,
 }: {
   courseId: string
   canManage: boolean
   canRun: boolean
+  canDelete?: boolean
 }) {
   const queryClient = useQueryClient()
   const [creating, setCreating] = useState(false)
@@ -170,6 +173,23 @@ export function QuizzesPanel({
                           onOpen={() => openSession.mutate({ quizId: quiz.id, sectionId: section.id })}
                         />
                       ))}
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-center gap-3">
+                    <Link
+                      to={`/admin/quizzes/${quiz.id}/analytics`}
+                      className="text-sm text-accent hover:underline"
+                    >
+                      Section comparison
+                    </Link>
+                    {canDelete && (
+                      <DeleteWithImpact
+                        target="quiz"
+                        id={quiz.id}
+                        label={quiz.title}
+                        onDone={() => void invalidate()}
+                      />
+                    )}
                   </div>
 
                   {canManage && (

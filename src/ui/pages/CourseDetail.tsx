@@ -21,6 +21,7 @@ import { RequestsPanel } from './panels/RequestsPanel.tsx'
 import { BanksPanel } from './panels/BanksPanel.tsx'
 import { QuizzesPanel } from './panels/QuizzesPanel.tsx'
 import { SettingsPanel } from './panels/SettingsPanel.tsx'
+import { StandingsPanel } from './panels/StandingsPanel.tsx'
 
 export function CourseDetail() {
   const { courseId = '' } = useParams()
@@ -73,6 +74,7 @@ export function CourseDetail() {
       : []),
     { to: `${base}/banks`, label: 'Question banks' },
     { to: `${base}/quizzes`, label: 'Quizzes' },
+    { to: `${base}/standings`, label: 'Standings' },
     ...(can('manage_members') ? [{ to: `${base}/members`, label: 'Members' }] : []),
     ...(can('manage_course') ? [{ to: `${base}/settings`, label: 'Settings' }] : []),
   ]
@@ -115,7 +117,28 @@ export function CourseDetail() {
         />
         <Route
           path="quizzes"
-          element={<QuizzesPanel courseId={courseId} canManage={can('manage_course')} canRun={can('run_sessions')} />}
+          element={
+            <QuizzesPanel
+              courseId={courseId}
+              canManage={can('manage_course')}
+              canRun={can('run_sessions')}
+              canDelete={can('delete_entities')}
+            />
+          }
+        />
+        <Route
+          path="standings"
+          element={
+            can('view_analytics') ? (
+              <StandingsPanel
+                courseId={courseId}
+                canPublish={can('publish_standings')}
+                canExport={can('export_csv')}
+              />
+            ) : (
+              <NoCapability capability="view_analytics" />
+            )
+          }
         />
         <Route
           path="members"

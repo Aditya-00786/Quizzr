@@ -30,6 +30,12 @@ const Projector = lazy(() =>
 const SessionResults = lazy(() =>
   import('./pages/SessionResults.tsx').then((m) => ({ default: m.SessionResults })),
 )
+const QuizAnalytics = lazy(() =>
+  import('./pages/QuizAnalytics.tsx').then((m) => ({ default: m.QuizAnalytics })),
+)
+const StudentHistory = lazy(() =>
+  import('./pages/StudentHistory.tsx').then((m) => ({ default: m.StudentHistory })),
+)
 
 export function App() {
   return (
@@ -37,6 +43,17 @@ export function App() {
       <Routes>
         <Route path="/" element={<SignIn />} />
         <Route path="/join/:joinCode" element={<StudentJoin />} />
+        {/* A student's own results (§8.5). Behind auth, own row only by RLS. */}
+        <Route
+          path="/my/:courseId"
+          element={
+            <RequireAuth>
+              <Suspense fallback={<LoadingScreen />}>
+                <StudentHistory />
+              </Suspense>
+            </RequireAuth>
+          }
+        />
 
         <Route
           path="/admin"
@@ -86,6 +103,16 @@ export function App() {
             <RequireAuth>
               <Suspense fallback={<LoadingScreen />}>
                 <Projector />
+              </Suspense>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/admin/quizzes/:quizId/analytics"
+          element={
+            <RequireAuth>
+              <Suspense fallback={<LoadingScreen />}>
+                <QuizAnalytics />
               </Suspense>
             </RequireAuth>
           }
