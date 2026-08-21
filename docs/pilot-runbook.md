@@ -9,6 +9,8 @@ test suite finds.
 
 **A week ahead**
 
+- [ ] Bookmark `/admin` — that is the staff entry point. `/` is the student page
+      and offers no staff sign-in, so a bookmark to the root will strand you.
 - [ ] Upload the real roster. Watch the diff preview: any `✗ unparseable` row is a
       student who cannot join, and the fix is an `email` column for those rows.
       Dual degree, first degree and higher degree all derive; PhD does not.
@@ -28,7 +30,8 @@ test suite finds.
       the person who will run the quiz. Check the join code is legible from the
       back row — that is the one thing no amount of CSS review substitutes for.
 - [ ] Have one student join from a real phone on campus Wi-Fi and confirm they
-      appear in the lobby.
+      appear in the lobby. They sign in first, then enter the code — so tell the
+      class to expect the Google prompt before the code field.
 
 **Readiness check** — run in the SQL editor:
 

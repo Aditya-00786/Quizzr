@@ -17,11 +17,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { joinSession, type JoinResult } from '@data/student.ts'
 import { myRequestStatus, requestAccess, watchMyRequest, type MyRequestStatus } from '@data/accessRequests.ts'
-import { ALLOWED_EMAIL_DOMAIN } from '@data/client.ts'
-import { signInWithGoogle } from '@data/auth.ts'
 import { Badge, Button, Field, Input, Notice, Spinner, Textarea } from '../components/primitives.tsx'
 import { preloadMathFonts } from '../components/MarkdownMath.tsx'
 import { useAuth } from '../auth/AuthProvider.tsx'
+import { SignInPanel } from '../auth/SignInPanel.tsx'
 import { StudentSession } from './StudentSession.tsx'
 import { DomainRejected, LoadingScreen } from '../auth/AuthProvider.tsx'
 
@@ -56,20 +55,12 @@ export function StudentJoin() {
 
   if (loading) return <LoadingScreen />
 
+  // A QR code goes straight here, so this page has to be able to sign a student
+  // in and come back to the same join code.
   if (!identity) {
     return (
       <Shell code={joinCode}>
-        <p className="text-sm text-ink-muted">
-          Sign in with your campus account to join.
-        </p>
-        <Button
-          variant="primary"
-          className="mt-4 w-full"
-          onClick={() => void signInWithGoogle(`/join/${joinCode}`)}
-        >
-          Sign in with Google
-        </Button>
-        <p className="mt-3 text-xs text-ink-faint">Campus accounts only (@{ALLOWED_EMAIL_DOMAIN}).</p>
+        <SignInPanel audience="student" redirectTo={`/join/${joinCode}`} />
       </Shell>
     )
   }

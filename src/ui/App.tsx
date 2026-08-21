@@ -47,7 +47,7 @@ export function App() {
         <Route
           path="/my/:courseId"
           element={
-            <RequireAuth>
+            <RequireAuth audience="student">
               <Suspense fallback={<LoadingScreen />}>
                 <StudentHistory />
               </Suspense>

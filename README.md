@@ -4,7 +4,37 @@ Instructor-paced live quizzing platform for BITS Pilani Goa. Built to
 [PRD v5.1](docs/prd-deltas.md#source), Supabase backend, React phone + projector
 clients.
 
-**Current phase: 0 — schema, role model, RLS, scoring engine. No UI yet.**
+**Status: phases 0–5 built and verified against the hosted project.** Acceptance
+test 48 passes at 400 concurrent clients; §13's standings budget passes with
+roughly 10x headroom. What remains is the pilot — see
+[docs/pilot-runbook.md](docs/pilot-runbook.md).
+
+| Gate | Command | Last result |
+|---|---|---|
+| Lint, types, unit tests | `npm run verify` | 101 tests |
+| RLS and behaviour, real JWTs | `npm run test:rls` (local) · `npm run test:hosted` | 92 tests |
+| Load, acceptance test 48 | `npm run test:load` | p95 34–122 ms, 0 lost |
+| Standings at semester scale | `npm run test:scale` | 223–545 ms vs 5 s target |
+| SQL invariants | `supabase/checks/phase0_smoke.sql` | 8/8 |
+
+Deviations from the PRD, and the reasoning behind each, are in
+[docs/prd-deltas.md](docs/prd-deltas.md).
+
+## Entry points
+
+| Route | Audience |
+|---|---|
+| `/` | Students. Sign in, then enter a join code. |
+| `/join/<code>` | Students, from a QR scan. Signs in and returns to the same code. |
+| `/my/<courseId>` | Students. Own results and standing. |
+| `/admin` | Staff. Sign in, then the course dashboard. |
+| `/project/<sessionId>` | The projector, under the running staff member's session. |
+
+The two sign-in surfaces are deliberately separate — `/` asks a phone exactly one
+question, and staff bookmark `/admin` — but they share one authentication path
+and one domain check. Signing in at `/admin` grants nothing: capability comes
+from `course_members`, so a student who lands there sees a dashboard with no
+courses on it.
 
 ## Layout
 

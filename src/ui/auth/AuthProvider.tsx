@@ -16,9 +16,11 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { useLocation } from 'react-router-dom'
 import { getSession, onAuthChange, signOut, toIdentity, type Identity } from '@data/auth.ts'
 import { ALLOWED_EMAIL_DOMAIN } from '@data/client.ts'
 import { Button, Notice, Spinner } from '../components/primitives.tsx'
+import { SignInPanel } from './SignInPanel.tsx'
 
 interface AuthState {
   identity: Identity | null
@@ -106,27 +108,48 @@ export function DomainRejected({ email, onSignOut }: { email: string; onSignOut:
   )
 }
 
-export function RequireAuth({ children }: { children: ReactNode }) {
+/**
+ * Signs the visitor in WHERE THEY ARE, rather than sending them to `/`.
+ *
+ * `/admin` is the staff entry point, so an unauthenticated staff member landing
+ * there — from a bookmark, or from the projector window re-authenticating — must
+ * be able to sign in on the spot and stay on the page they wanted. Redirecting
+ * to the student page and back would lose the destination, which matters most
+ * for the deep links: /admin/sessions/<id> during a live quiz, and
+ * /project/<id> when the projector needs re-auth mid-lecture (§3.6).
+ *
+ * `audience` only changes the wording. Authorisation comes from
+ * has_capability() on every operation, never from which page someone signed in
+ * on.
+ */
+export function RequireAuth({
+  children,
+  audience = 'staff',
+}: {
+  children: ReactNode
+  audience?: 'student' | 'staff'
+}) {
   const { identity, loading, signOut: doSignOut } = useAuth()
+  const location = useLocation()
 
   if (loading) return <LoadingScreen />
-  if (!identity) return <SignInPrompt />
+
+  if (!identity) {
+    const here = `${location.pathname}${location.search}`
+    return (
+      <div className="mx-auto max-w-md px-6 py-20">
+        <div className="mb-8">
+          <h1 className="text-2xl font-semibold tracking-tight">Quizzr</h1>
+        </div>
+        <div className="card p-5">
+          <SignInPanel audience={audience} redirectTo={here} />
+        </div>
+      </div>
+    )
+  }
+
   if (!identity.domainOk) {
     return <DomainRejected email={identity.email} onSignOut={() => void doSignOut()} />
   }
   return <>{children}</>
-}
-
-function SignInPrompt() {
-  return (
-    <div className="mx-auto max-w-md px-6 py-20 text-center">
-      <h1 className="text-lg font-semibold">Sign in required</h1>
-      <p className="mt-1 text-sm text-ink-muted">
-        Staff access needs a campus Google account.
-      </p>
-      <Button variant="primary" className="mt-6 w-full" onClick={() => (window.location.href = '/')}>
-        Go to sign in
-      </Button>
-    </div>
-  )
 }
