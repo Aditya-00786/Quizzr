@@ -7,6 +7,7 @@
  *   ERR_NOT_ENROLLED   campus acct   → error + "Request instructor access"
  *   ERR_WRONG_SECTION  wrong room    → name their section; not an identity problem
  *   ERR_SESSION_CLOSED too late      → plain statement
+ *   ERR_ENTRY_LOCKED   room closed   → point them at the instructor, not a queue
  *
  * P3: no student is ever permanently locked out by an automated rule. Every
  * identity failure has a human path to resolution, reachable from the phone,
@@ -117,6 +118,29 @@ export function StudentJoin() {
           </Notice>
           <Button className="mt-4 w-full" onClick={() => navigate('/')}>
             Try another code
+          </Button>
+        </Shell>
+      )
+
+    case 'ERR_ENTRY_LOCKED':
+      return (
+        <Shell code={joinCode}>
+          {/* Deliberately no request path. The instructor closed the room on
+              purpose, so the remedy is to speak to them — queueing behind an
+              automated rule would just look like the platform deciding. */}
+          <Notice tone="warn" title="Entry is closed for this quiz">
+            <p>
+              Your instructor has stopped new students joining. If you were already in and got
+              disconnected, this page will let you back in — so if you are seeing this, you had not
+              joined yet.
+            </p>
+            <p className="mt-2">
+              Speak to your instructor. Error code{' '}
+              <span className="font-mono">ERR_ENTRY_LOCKED</span>.
+            </p>
+          </Notice>
+          <Button className="mt-4 w-full" onClick={() => void attemptJoin()}>
+            Try again
           </Button>
         </Shell>
       )

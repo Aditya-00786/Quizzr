@@ -363,3 +363,31 @@ Podium labels wrap at spaces rather than truncating. A step is a third of a phon
 screen, and `Venkataraman ...` loses the surname — reintroducing exactly the
 ambiguity this change removes.
 
+## 30. Entry to a session can be locked
+
+Not in the PRD. An instructor can close a session to new students — the room is
+settled and nobody else should walk in on a shared code — while a student who had
+already joined can still reconnect after a dropped connection.
+
+That asymmetry needs no new bookkeeping: `session_participants` already records
+who has joined, so "was already in" is derivable. Locked plus a participant row
+is a rejoin; locked without one is a new arrival.
+
+Deliberately not a session state. §4.1's machine describes where the quiz has got
+to, and a lock is orthogonal — a session can be locked in the lobby, mid-question
+or on the leaderboard, and locking must not disturb which question is open. It is
+a timestamp column with its own RPC.
+
+Capability is `run_sessions`, the same one that opens questions and the projector:
+a TA running a session alone must be able to stop strangers joining it.
+
+Two exemptions from the lock, both because the instructor has already decided:
+an existing participant row, and an approved access request. The second matters
+because approving a request *is* letting someone in, and having that silently
+blocked by the instructor's own lock would be indefensible.
+
+The lock is checked after enrolment and section, so a locked session still tells
+a student in the wrong room that they are in the wrong room. `ERR_ENTRY_LOCKED`
+offers no request path: the room was closed on purpose, so the remedy is the
+instructor, not a queue.
+

@@ -4,6 +4,10 @@
  * Current question, answered n/N, countdown, pending access request badge, and:
  * Start · Force close · Reveal · Next · Pause · Skip · Void · End.
  *
+ * Entry lock sits apart from those. It is not a transition — a session can be
+ * locked in any state and locking must not disturb which question is open — so
+ * it is a toggle in the header rather than another action in the row.
+ *
  * Every button sends the state it believes it is in, so a double-click gets
  * ERR_STALE_STATE rather than skipping a question (§4.3). Skip, Void and End
  * require confirmation because each is destructive of something a student cares
@@ -19,6 +23,7 @@ import {
   getProgress,
   listParticipants,
   listSessionQuestions,
+  setEntryLock,
   watchSessionRow,
 } from '@data/liveSession.ts'
 import { supabase } from '@data/client.ts'
@@ -117,6 +122,15 @@ export function LiveControl() {
     onError: (e: Error) => setLastError(e.message),
   })
 
+  const entryLock = useMutation({
+    mutationFn: (locked: boolean) => setEntryLock(sessionId, locked),
+    onSuccess: () => {
+      setLastError(null)
+      void queryClient.invalidateQueries({ queryKey: ['live-session', sessionId] })
+    },
+    onError: (e: Error) => setLastError(e.message),
+  })
+
   const live = session.data
   const { remainingMs } = useCountdown(live?.deadlineAt ?? null, clock)
   const countdown = useCountdown(live?.nextQuestionStartAt ?? null, clock)
@@ -197,6 +211,20 @@ export function LiveControl() {
           >
             Results
           </Link>
+          {/* No capability check here: the whole panel already returns
+              NoCapability without run_sessions. */}
+          <Button
+            {...(live.entryLocked ? ({ variant: 'primary' } as const) : {})}
+            busy={entryLock.isPending}
+            onClick={() => entryLock.mutate(!live.entryLocked)}
+            title={
+              live.entryLocked
+                ? 'New students cannot join. Anyone who already joined can still reconnect.'
+                : 'Close the session to students who have not joined yet'
+            }
+          >
+            {live.entryLocked ? 'Entry locked' : 'Lock entry'}
+          </Button>
           <Button
             onClick={() =>
               window.open(`/project/${sessionId}`, 'quizzr-projector', 'width=1920,height=1080')
@@ -208,6 +236,13 @@ export function LiveControl() {
       </div>
 
       {capabilities.data?.includes('manage_course') && <VoidNotices courseId={live.courseId} />}
+
+      {live.entryLocked && (
+        <Notice tone="warn" title="Entry is locked" className="mb-4">
+          Students who have not joined yet are turned away. Anyone already in can still
+          reconnect if their phone drops — locking does not lock them out.
+        </Notice>
+      )}
 
       {lastError && (
         <Notice tone="warn" title="That action did not apply" className="mb-4">

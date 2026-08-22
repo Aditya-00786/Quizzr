@@ -28,6 +28,8 @@ export interface LiveSession {
   totalQuestions: number
   startedAt: string | null
   endedAt: string | null
+  /** Entry closed to new students. Rejoins by existing participants still work. */
+  entryLocked: boolean
 }
 
 /** §5.5 — written only on entry to SHOWING_STATS. Names no individual student. */
@@ -54,7 +56,7 @@ export async function getLiveSession(sessionId: string): Promise<LiveSession> {
   const { data, error } = await supabase
     .from('sessions')
     .select(
-      'id, quiz_id, section_id, join_code, state, current_index, current_question_id, question_started_at, deadline_at, next_question_start_at, paused_from_state, reveal_payload, started_at, ended_at, sections(name), quizzes(title, course_id)',
+      'id, quiz_id, section_id, join_code, state, current_index, current_question_id, question_started_at, deadline_at, next_question_start_at, paused_from_state, reveal_payload, started_at, ended_at, entry_locked_at, sections(name), quizzes(title, course_id)',
     )
     .eq('id', sessionId)
     .single()
@@ -76,6 +78,7 @@ export async function getLiveSession(sessionId: string): Promise<LiveSession> {
     sectionId: data.section_id,
     sectionName: section?.name ?? '',
     joinCode: data.join_code,
+    entryLocked: data.entry_locked_at !== null,
     state: data.state,
     currentIndex: data.current_index,
     currentQuestionId: data.current_question_id,
@@ -280,6 +283,25 @@ export async function getOwnStanding(sessionId: string): Promise<OwnStanding> {
   })
   if (error) throw new Error(`getOwnStanding: ${error.message}`)
   return data as OwnStanding
+}
+
+/**
+ * Close or reopen entry for new students.
+ *
+ * Not a state transition: a lock is orthogonal to where the quiz has got to, and
+ * routing it through advance_session would mean a lock could only be applied in
+ * some states and would have to be preserved across every transition.
+ */
+export async function setEntryLock(sessionId: string, locked: boolean): Promise<void> {
+  const { data, error } = await supabase.rpc('set_session_entry_lock', {
+    p_session_id: sessionId,
+    p_locked: locked,
+  })
+  if (error) throw new Error(`setEntryLock: ${error.message}`)
+  const result = data as { ok: boolean; error?: string }
+  if (!result.ok) throw Object.assign(new Error(result.error ?? 'Could not change entry'), {
+    code: result.error,
+  })
 }
 
 /** Sessions a staff member could be running right now, for the dashboard. */

@@ -564,3 +564,167 @@ describe('the question text stays in the room', () => {
   })
 })
 
+/**
+ * Locking entry.
+ *
+ * The whole point is the asymmetry: new students are turned away, but a student
+ * who had already joined gets back in after their phone drops. If that exemption
+ * fails, a locked quiz silently ejects anyone who loses signal — which is the
+ * runbook's P0, "a student who could not answer a question they were present
+ * for". So it is asserted from both sides.
+ */
+describe('entry lock', () => {
+  // An earlier block in this file ENDS this session, and the terminal-state
+  // check correctly runs before the lock check — so reopen it here rather than
+  // depending on where in the file this lands. Restored afterwards so nothing
+  // added later inherits a resurrected session.
+  let stateBefore: string | null = null
+
+  beforeAll(async () => {
+    const row = await admin.from('sessions').select('state').eq('id', fx.sessionBId).single()
+    stateBefore = row.data!.state as string
+    await admin
+      .from('sessions')
+      .update({ state: 'LOBBY', ended_at: null })
+      .eq('id', fx.sessionBId)
+  })
+
+  afterAll(async () => {
+    await admin
+      .from('sessions')
+      .update({ entry_locked_at: null, entry_locked_by: null, state: stateBefore })
+      .eq('id', fx.sessionBId)
+  })
+
+  it('is off by default', async () => {
+    const row = await admin
+      .from('sessions')
+      .select('entry_locked_at')
+      .eq('id', fx.sessionBId)
+      .single()
+    expect(row.data!.entry_locked_at).toBeNull()
+  })
+
+  it('lets a TA lock it — running the session includes stopping strangers joining', async () => {
+    const { data } = await fx.personas.ta.client.rpc('set_session_entry_lock', {
+      p_session_id: fx.sessionBId,
+      p_locked: true,
+    })
+    expect(data.ok, JSON.stringify(data)).toBe(true)
+    expect(data.locked).toBe(true)
+  })
+
+  it('refuses a student with no capability', async () => {
+    const { data } = await fx.personas.studentA.client.rpc('set_session_entry_lock', {
+      p_session_id: fx.sessionBId,
+      p_locked: false,
+    })
+    expect(data.ok).toBe(false)
+    expect(data.error).toBe('ERR_FORBIDDEN')
+
+    // And it really did not change.
+    const row = await admin
+      .from('sessions')
+      .select('entry_locked_at')
+      .eq('id', fx.sessionBId)
+      .single()
+    expect(row.data!.entry_locked_at).not.toBeNull()
+  })
+
+  it('keeps the original timestamp when locked twice', async () => {
+    const before = await admin
+      .from('sessions')
+      .select('entry_locked_at')
+      .eq('id', fx.sessionBId)
+      .single()
+
+    await fx.personas.owner.client.rpc('set_session_entry_lock', {
+      p_session_id: fx.sessionBId,
+      p_locked: true,
+    })
+
+    const after = await admin
+      .from('sessions')
+      .select('entry_locked_at')
+      .eq('id', fx.sessionBId)
+      .single()
+    // The moment the room closed, not the moment somebody tapped again.
+    expect(after.data!.entry_locked_at).toBe(before.data!.entry_locked_at)
+  })
+
+  it('lets a student who had already joined come back in', async () => {
+    // Student B holds a session_participants row from the harness seed, which is
+    // exactly the state a phone that dropped its connection is in.
+    const seeded = await admin
+      .from('session_participants')
+      .select('student_id')
+      .eq('session_id', fx.sessionBId)
+      .eq('student_id', fx.studentBRosterId)
+      .maybeSingle()
+    expect(seeded.data, 'student B should already be a participant').not.toBeNull()
+
+    const { data } = await fx.personas.studentB.client.rpc('join_session', {
+      p_join_code: fx.joinCodeB,
+    })
+    expect(data.ok, JSON.stringify(data)).toBe(true)
+  })
+
+  it('turns away a student who had not joined', async () => {
+    // Remove the participant row: same student, now indistinguishable from
+    // someone arriving for the first time.
+    await admin
+      .from('session_participants')
+      .delete()
+      .eq('session_id', fx.sessionBId)
+      .eq('student_id', fx.studentBRosterId)
+
+    const { data } = await fx.personas.studentB.client.rpc('join_session', {
+      p_join_code: fx.joinCodeB,
+    })
+    expect(data.ok).toBe(false)
+    expect(data.error).toBe('ERR_ENTRY_LOCKED')
+    // No queue to join: the instructor closed the room deliberately.
+    expect(data.canRequestAccess).toBe(false)
+  })
+
+  it('still diagnoses the wrong section rather than hiding it behind the lock', async () => {
+    // Student A is in section A; sessionB belongs to section B. A locked session
+    // must not stop telling them what is actually wrong.
+    const { data } = await fx.personas.studentA.client.rpc('join_session', {
+      p_join_code: fx.joinCodeB,
+    })
+    expect(data.ok).toBe(false)
+    expect(data.error).toBe('ERR_WRONG_SECTION')
+  })
+
+  it('lets them in again once entry is reopened', async () => {
+    const unlocked = await fx.personas.owner.client.rpc('set_session_entry_lock', {
+      p_session_id: fx.sessionBId,
+      p_locked: false,
+    })
+    expect(unlocked.data.ok).toBe(true)
+
+    const { data } = await fx.personas.studentB.client.rpc('join_session', {
+      p_join_code: fx.joinCodeB,
+    })
+    expect(data.ok, JSON.stringify(data)).toBe(true)
+  })
+
+  it('shows students the lock without showing them who set it or when', async () => {
+    await fx.personas.owner.client.rpc('set_session_entry_lock', {
+      p_session_id: fx.sessionBId,
+      p_locked: true,
+    })
+
+    const { data } = await fx.personas.studentB.client
+      .from('v_session_public')
+      .select('*')
+      .eq('id', fx.sessionBId)
+      .single()
+
+    expect(data!.entry_locked).toBe(true)
+    expect(Object.keys(data!)).not.toContain('entry_locked_at')
+    expect(Object.keys(data!)).not.toContain('entry_locked_by')
+  })
+})
+

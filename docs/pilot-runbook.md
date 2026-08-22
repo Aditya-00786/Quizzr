@@ -66,6 +66,11 @@ problem.
 projector is a display; touching it mid-class is how a session gets ended by
 accident.
 
+**Lock entry once the room has settled.** The button is in the control panel
+header. It turns away students who have not joined yet; anyone already in can
+still reconnect when their phone drops, so locking cannot strand a student who is
+sitting in front of you. Unlock is the same button.
+
 Keep two things visible on your laptop:
 
 - the control panel — `answered n / N` tells you whether to force close early

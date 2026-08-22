@@ -15,6 +15,8 @@ export type JoinFailure =
   | 'ERR_NOT_ENROLLED'
   | 'ERR_WRONG_SECTION'
   | 'ERR_SESSION_CLOSED'
+  /** Entry closed by the instructor. Not the same as the session having ended. */
+  | 'ERR_ENTRY_LOCKED'
 
 export type JoinResult =
   | {
@@ -188,6 +190,8 @@ export interface PublicSessionState {
   nextQuestionStartAt: string | null
   revealPayload: Record<string, unknown> | null
   totalQuestions: number
+  /** The instructor has closed entry to new students. */
+  entryLocked: boolean
 }
 
 export async function getSessionState(sessionId: string): Promise<PublicSessionState | null> {
@@ -201,6 +205,7 @@ export async function getSessionState(sessionId: string): Promise<PublicSessionS
   return {
     id: data.id,
     state: data.state,
+    entryLocked: data.entry_locked === true,
     currentIndex: data.current_index,
     questionStartedAt: data.question_started_at,
     deadlineAt: data.deadline_at,
