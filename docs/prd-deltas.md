@@ -336,3 +336,30 @@ The projector's stats now name the options too. It only ever showed letters, and
 since order is per-student (§5.2) "B won" means nothing in a room where no two
 phones agree on what B was.
 
+## 29. Display names are the full roster name
+
+§8.4 specified "first name + last initial", reasoning that it is recognisable to
+classmates and less exposing than a full name on a projector. The exposure
+argument holds. The recognisability one does not survive real names here:
+
+- `J K Sahoo` became `J S.` — the rule takes the first token and the last
+  token's initial, so the initials that ARE the given name are discarded.
+- `Aarav Sharma`, `Aarav Singh` and `Aarav Sahoo` all became `Aarav S.` In a
+  cohort of sixty drawn from a common set of given names and surname initials,
+  that collision is likely rather than unlucky.
+
+A board where a student cannot tell which row is theirs fails at the only thing
+it is for, so the full name is used, with the exposure accepted deliberately:
+these boards are shown to the class the student is sitting in, which already
+knows who is present. Whitespace is still normalised.
+
+Existing rows are backfilled, but only where the stored display name still
+equals what the old rule would have produced — anything else was set by other
+means, and the migration reports how many it left alone rather than overwriting
+them silently. `session_participants` carries a copy taken at join time and is
+backfilled too, or every past board would keep its abbreviations.
+
+Podium labels wrap at spaces rather than truncating. A step is a third of a phone
+screen, and `Venkataraman ...` loses the surname — reintroducing exactly the
+ambiguity this change removes.
+

@@ -415,8 +415,12 @@ function Podium({ rows }: { rows: LeaderboardRow[] }) {
             {/* Names above the block, so the tallest step does not push its own
                 label off the top of the board. */}
             <div className="mb-4 w-full text-center">
+              {/* Wraps at spaces, which is the default — NOT break-words, which
+                  also breaks INSIDE a word and turned "Venkataraman" into
+                  "Venkatara / man" on the board. Sized so a long single word
+                  still fits a step's width rather than needing that. */}
               {step.entries.map((entry) => (
-                <p key={entry.displayName} className="truncate text-4xl font-semibold">
+                <p key={entry.displayName} className="text-3xl font-semibold leading-tight">
                   {entry.displayName}
                 </p>
               ))}

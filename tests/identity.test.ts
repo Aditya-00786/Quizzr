@@ -124,11 +124,30 @@ describe('buildRosterPreview (§3.4.1)', () => {
   })
 })
 
-describe('toPublicDisplayName (§8.4)', () => {
-  it('renders first name + last initial', () => {
-    expect(toPublicDisplayName('Aditya Bhansali')).toBe('Aditya B.')
-    expect(toPublicDisplayName('Aditya Kumar Bhansali')).toBe('Aditya B.')
+describe('toPublicDisplayName', () => {
+  it('uses the full roster name, not first name plus initial', () => {
+    expect(toPublicDisplayName('Aditya Bhansali')).toBe('Aditya Bhansali')
+    expect(toPublicDisplayName('Aditya Kumar Bhansali')).toBe('Aditya Kumar Bhansali')
     expect(toPublicDisplayName('Madonna')).toBe('Madonna')
+  })
+
+  /**
+   * Why §8.4's "first name + last initial" was abandoned. Both of these are
+   * ordinary names here, and the abbreviation destroys them.
+   */
+  it('keeps names the abbreviation would have made useless', () => {
+    // Initials-as-given-names abbreviated to "J K." — identifies nobody.
+    expect(toPublicDisplayName('J K Sahoo')).toBe('J K Sahoo')
+
+    // Distinct students the abbreviation would have collapsed to one label.
+    const collided = ['Aarav Sharma', 'Aarav Singh', 'Aarav Sahoo'].map(toPublicDisplayName)
+    expect(new Set(collided).size).toBe(3)
+  })
+
+  it('normalises whitespace so a messy CSV does not reach the projector', () => {
+    expect(toPublicDisplayName('  Aditya   Bhansali  ')).toBe('Aditya Bhansali')
+    expect(toPublicDisplayName('')).toBe('')
+    expect(toPublicDisplayName('   ')).toBe('')
   })
 })
 

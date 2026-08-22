@@ -89,11 +89,11 @@ const STAFF = [
 ]
 
 const STUDENTS = [
-  { email: `f20230101@${DOMAIN}`, name: 'Aarav Sharma', display: 'Aarav S.', bits: '2023A7PS0101G', section: 'A', note: 'Normal student, Section A' },
-  { email: `f20230102@${DOMAIN}`, name: 'Diya Patel', display: 'Diya P.', bits: '2023A7PS0102G', section: 'A', note: 'Normal student, Section A' },
-  { email: `f20230103@${DOMAIN}`, name: 'Kabir Nair', display: 'Kabir N.', bits: '2023A3PS0103G', section: 'A', note: 'Normal student, Section A' },
-  { email: `f20230104@${DOMAIN}`, name: 'Meera Iyer', display: 'Meera I.', bits: '2023B3A70104G', section: 'A', note: 'Dual degree — exercises the B3A7 → f2023 email mapping' },
-  { email: `f20230105@${DOMAIN}`, name: 'Rohan Das', display: 'Rohan D.', bits: '2023A7PS0105G', section: 'B', note: `Section B — use code ${JOIN_CODE} to see ERR_WRONG_SECTION` },
+  { email: `f20230101@${DOMAIN}`, name: 'Aarav Sharma', display: 'Aarav Sharma', bits: '2023A7PS0101G', section: 'A', note: 'Normal student, Section A' },
+  { email: `f20230102@${DOMAIN}`, name: 'Diya Patel', display: 'Diya Patel', bits: '2023A7PS0102G', section: 'A', note: 'Normal student, Section A' },
+  { email: `f20230103@${DOMAIN}`, name: 'Kabir Nair', display: 'Kabir Nair', bits: '2023A3PS0103G', section: 'A', note: 'Normal student, Section A' },
+  { email: `f20230104@${DOMAIN}`, name: 'Meera Iyer', display: 'Meera Iyer', bits: '2023B3A70104G', section: 'A', note: 'Dual degree — exercises the B3A7 → f2023 email mapping' },
+  { email: `f20230105@${DOMAIN}`, name: 'Rohan Das', display: 'Rohan Das', bits: '2023A7PS0105G', section: 'B', note: `Section B — use code ${JOIN_CODE} to see ERR_WRONG_SECTION` },
 ]
 
 const EXTRAS = [

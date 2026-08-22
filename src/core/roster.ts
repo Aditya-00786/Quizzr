@@ -223,16 +223,29 @@ function explainDerivationFailure(
 }
 
 /**
- * Public display name (§8.4): first name + last initial. Recognisable to
- * classmates, meaningfully less exposing than a full name on a projector, and
- * free of the moderation burden free-text nicknames would create. The roster
- * name stays authoritative in analytics and exports.
+ * Public display name: the roster name, whitespace normalised.
+ *
+ * §8.4 specified "first name + last initial", on the grounds that it is
+ * recognisable to classmates and less exposing than a full name on a projector.
+ * The exposure argument holds. The recognisability one does not survive contact
+ * with real names here:
+ *
+ *   "J K Sahoo"        → "J S."      first token plus the LAST token's
+ *                                    initial, so the initials that are the
+ *                                    actual given name are thrown away
+ *   "Aarav Sharma"     → "Aarav S."  collides with Aarav Singh, Aarav Sahoo,
+ *                                    Aarav Shah — and a cohort of 60 drawn from
+ *                                    a common set of given names and surname
+ *                                    initials makes that likely, not unlucky.
+ *
+ * A board that cannot tell two students apart is worse than one that names
+ * them, because the student who did well cannot tell it was them. So the full
+ * name it is, with the exposure accepted deliberately: these boards are shown to
+ * the class the student is sitting in, which already knows who is present.
+ *
+ * Whitespace is still normalised, so a double space in an imported CSV does not
+ * become a double space on the projector.
  */
 export function toPublicDisplayName(fullName: string): string {
-  const tokens = fullName.trim().split(/\s+/).filter(Boolean)
-  if (tokens.length === 0) return ''
-  const first = tokens[0]!
-  if (tokens.length === 1) return first
-  const lastInitial = tokens[tokens.length - 1]![0]!
-  return `${first} ${lastInitial.toUpperCase()}.`
+  return fullName.trim().split(/\s+/).filter(Boolean).join(' ')
 }

@@ -211,7 +211,7 @@ export function StudentHistory() {
             ))}
           </ol>
           <p className="border-t border-line px-5 py-2.5 text-xs text-ink-faint">
-            Only the top 10 is shown, by first name and last initial.
+            Only the top 10 is shown, by name.
           </p>
         </Card>
       )}

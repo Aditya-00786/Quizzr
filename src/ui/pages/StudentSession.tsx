@@ -714,8 +714,13 @@ function TopThree({ rows }: { rows: LeaderboardRow[] }) {
         {podiumDisplayOrder(steps).map((step) => (
           <div key={step.rank} className="flex min-w-0 flex-1 flex-col items-center">
             <div className="mb-1.5 w-full text-center">
+              {/* Names wrap rather than truncate. A step is a third of a phone
+                  screen, and "Venkataraman ..." loses the surname — the exact
+                  ambiguity full names were adopted to remove. A taller label
+                  costs nothing here: the steps align on their bottoms.
+                  Wrapping at spaces only; break-words would split the word. */}
               {step.entries.map((entry) => (
-                <p key={entry.displayName} className="truncate text-[13px] font-semibold leading-tight">
+                <p key={entry.displayName} className="text-[13px] font-semibold leading-tight">
                   {entry.displayName}
                 </p>
               ))}
