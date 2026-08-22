@@ -7,12 +7,14 @@ import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Badge, Button } from './primitives.tsx'
 import { signedInName, useAuth } from '../auth/AuthProvider.tsx'
+import { ToastProvider } from './Toast.tsx'
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const { identity, signOut } = useAuth()
 
   return (
-    <div className="min-h-screen bg-surface-sunken">
+    <ToastProvider>
+      <div className="min-h-screen bg-surface-sunken">
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
           <Link to="/admin" className="text-sm font-semibold tracking-tight">
@@ -29,7 +31,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-6 py-8">{children}</main>
-    </div>
+      </div>
+    </ToastProvider>
   )
 }
 

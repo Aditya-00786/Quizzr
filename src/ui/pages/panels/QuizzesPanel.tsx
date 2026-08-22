@@ -31,6 +31,7 @@ import {
 } from '@data/quizzes.ts'
 import { sectionsBeforeReuse } from '@core/questionDraw.ts'
 import { MarkdownMath } from '../../components/MarkdownMath.tsx'
+import { useToast } from '../../components/Toast.tsx'
 import {
   Badge,
   Button,
@@ -327,6 +328,7 @@ function OpenSessionButton({
   busy: boolean
   onOpen: () => void
 }) {
+  const toast = useToast()
   const check = useQuery({
     queryKey: ['preflight', quizId, section.id],
     queryFn: () => preflight(quizId, section.id),
@@ -335,34 +337,37 @@ function OpenSessionButton({
   const problems = check.data?.problems ?? []
   const blocked = problems.length > 0
 
-  // Already live somewhere else: not a warning to squeeze beside a dead button,
-  // but a fact with a destination. Rendered as a chip matching the session
-  // chips beside it, linking to where the section actually is.
-  if (blocked && problems.includes('ERR_SECTION_ALREADY_LIVE') && live) {
-    return (
-      <Link
-        to={`/admin/sessions/${live.sessionId}`}
-        className="flex items-center gap-2 rounded-md border border-warn/40 bg-warn-wash px-3 py-1.5 text-sm text-warn transition-colors hover:bg-warn-wash/70"
-        title={`${section.name} is running ${live.quizTitle}. A section can only be live in one place at a time.`}
-      >
-        <span className="font-medium">{section.name}</span>
-        <span className="text-xs opacity-80">live on {live.quizTitle}</span>
-      </Link>
-    )
-  }
-
+  // Blocked: a compact chip carrying only the section name, with the reason in a
+  // toast on click.
+  //
+  // It was a full-width link to the other quiz's session. Two problems: it took
+  // as much room as an open button while saying less that mattered, and jumping
+  // the instructor into a DIFFERENT quiz on a click they made in this one is
+  // disorienting — they were trying to open a section, not go somewhere.
   if (blocked) {
-    // Anything else that stops this section opening — an empty roster, a bank
-    // with no questions. The reason goes under the name rather than trailing off
-    // the side of a disabled button.
+    const reason = problems.includes('ERR_SECTION_ALREADY_LIVE') && live
+      ? {
+          title: `${section.name} is live on ${live.quizTitle}`,
+          detail:
+            'A section can only run one quiz at a time. End or delete that session before opening this one.',
+        }
+      : {
+          title: `${section.name} cannot be opened`,
+          detail: explainPreflight(problems[0]!),
+        }
+
     return (
-      <span
-        className="flex flex-col rounded-md border border-line bg-surface-sunken px-3 py-1.5"
-        title={problems.join(', ')}
+      <button
+        type="button"
+        onClick={() => toast.show({ ...reason, tone: 'warn' })}
+        className="flex items-center gap-1.5 rounded-md border border-warn/40 bg-warn-wash px-3 py-1.5 text-sm font-medium text-warn transition-colors hover:bg-warn-wash/70"
+        title={reason.title}
       >
-        <span className="text-sm text-ink-muted">{section.name}</span>
-        <span className="text-xs text-warn">{explainPreflight(problems[0]!)}</span>
-      </span>
+        {section.name}
+        <span aria-hidden className="text-xs opacity-70">
+          ⓘ
+        </span>
+      </button>
     )
   }
 
