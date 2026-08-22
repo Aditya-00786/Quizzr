@@ -221,3 +221,37 @@ describe('terminal states', () => {
     }
   })
 })
+
+/**
+ * Stopping a session that never started.
+ *
+ * Reported as "there is no way to stop a quiz in lobby" — and §4.2 permitted it
+ * all along, so the gap was that the panel never offered it. These assert the
+ * rule the panel now relies on.
+ */
+describe('abandoning from the lobby', () => {
+  it('is legal, and ending is not', () => {
+    expect(isLegalTransition('LOBBY', 'ABANDONED')).toBe(true)
+    // Ending marks students out of the questions they were asked. From the
+    // lobby that is nothing, so the model refuses it rather than inventing a
+    // zero-question result.
+    expect(isLegalTransition('LOBBY', 'ENDED')).toBe(false)
+  })
+
+  it('recomputes nothing, because an abandoned session is not an absence', () => {
+    const result = advance(snapshot({ state: 'LOBBY' }), {
+      action: 'ABANDON',
+      expectedFromState: 'LOBBY',
+      now: '2026-08-22T10:00:00.000Z',
+    })
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.patch.state).toBe('ABANDONED')
+    expect(result.patch.endedAt).toBe('2026-08-22T10:00:00.000Z')
+    // No RANK_SESSION and no RECOMPUTE_STANDINGS: the quiz is excluded for
+    // everyone in the section rather than counted as a miss (§6.4).
+    expect(result.sideEffects).toEqual([])
+  })
+})
+

@@ -15,7 +15,7 @@
  */
 
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   advanceSession,
@@ -33,6 +33,7 @@ import { Badge, Button, Card, Notice, Table } from '../components/primitives.tsx
 import { MarkdownMath } from '../components/MarkdownMath.tsx'
 import { VoidQuestion } from '../components/VoidQuestion.tsx'
 import { VoidNotices } from '../components/VoidNotices.tsx'
+import { DeleteWithImpact } from '../components/DeleteWithImpact.tsx'
 import { AdminShell, NoCapability } from '../components/AdminShell.tsx'
 import { LoadingScreen } from '../auth/AuthProvider.tsx'
 import { useCountdown, useServerClock, formatSeconds } from '../hooks/useServerClock.ts'
@@ -44,6 +45,7 @@ const TRANSITION_FALLBACK_MS = 5000
 
 export function LiveControl() {
   const { sessionId = '' } = useParams()
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { clock } = useServerClock()
   const [confirming, setConfirming] = useState<TransitionAction | null>(null)
@@ -374,6 +376,23 @@ export function LiveControl() {
             onConfirm={setConfirming}
             onAction={(action) => advance.mutate(action)}
           />
+
+          {/* Deleting is the other way to stop a session, and the only one that
+              releases the section — abandoning is terminal and keeps the slot.
+              Owner-only (§3.1 delete_entities), with §10's impact preview. */}
+          {capabilities.data?.includes('delete_entities') && (
+            <div className="flex flex-wrap items-center gap-3">
+              <DeleteWithImpact
+                target="session"
+                id={sessionId}
+                label={`${live.sectionName} — ${live.quizTitle}`}
+                onDone={() => navigate(`/admin/courses/${live.courseId}/quizzes`)}
+              />
+              <span className="text-xs text-ink-faint">
+                Removes this session and frees the section to be opened again.
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="space-y-4">
@@ -473,11 +492,28 @@ function Controls({
 }) {
   // Only actions §4.2 permits from this state are offered. The database refuses
   // the rest anyway; not rendering them keeps the panel honest.
-  const available: Array<{ action: TransitionAction; label: string; needsConfirm?: boolean; primary?: boolean }> = []
+  const available: Array<{
+    action: TransitionAction
+    label: string
+    needsConfirm?: boolean
+    confirmHint?: string
+    primary?: boolean
+  }> = []
 
   switch (state) {
     case 'LOBBY':
       available.push({ action: 'START', label: 'Start quiz', primary: true })
+      // §4.2 has always permitted LOBBY -> ABANDONED; it was simply never
+      // offered, so a session opened by mistake could only be left sitting
+      // there. Note END is NOT legal from here, and should not be: ending marks
+      // students out of what they were asked, and nobody was asked anything.
+      available.push({
+        action: 'ABANDON',
+        label: 'Abandon session',
+        needsConfirm: true,
+        confirmHint:
+          'Nobody is marked and this quiz will not count for this section — it uses none of their dropped-quiz allowance. The section cannot sit this quiz afterwards, so delete the session instead if you mean to run it later.',
+      })
       break
     case 'QUESTION_ACTIVE':
       available.push({ action: 'FORCE_CLOSE', label: 'Force close', primary: true })
@@ -510,10 +546,18 @@ function Controls({
   return (
     <Card>
       <div className="flex flex-wrap items-center gap-2 p-5">
-        {available.map(({ action, label, needsConfirm, primary }) =>
+        {available.map(({ action, label, needsConfirm, confirmHint, primary }) =>
           confirming === action ? (
-            <span key={action} className="flex items-center gap-2 rounded-md bg-bad-wash px-3 py-1.5">
+            <span
+              key={action}
+              className="flex flex-wrap items-center gap-2 rounded-md bg-bad-wash px-3 py-2"
+            >
               <span className="text-sm text-bad">{label}?</span>
+              {/* The consequence, not just the question. A confirmation that
+                  only says "are you sure?" is one that gets clicked through. */}
+              {confirmHint && (
+                <span className="w-full max-w-prose text-xs text-bad/80">{confirmHint}</span>
+              )}
               <Button size="sm" variant="danger" busy={busy} onClick={() => onAction(action)}>
                 Confirm
               </Button>
