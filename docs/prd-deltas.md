@@ -241,3 +241,26 @@ Sign-in itself is not restricted, and cannot be: a role is not known until there
 is a token to read it from. Authentication stays shared — one path, one domain
 check — and authorisation happens the instant identity is known.
 
+## 25. A student may read back their own answers
+
+§3.7 gives students no readable path to `answers`, and §5.5 makes the reveal
+verdict a local comparison against `reveal_payload.correctOptionIds`. Together
+those meant the phone's memory of what it submitted lived in component state
+only, so a reload told a student who had answered correctly that the question
+counted as unanswered.
+
+Added `my_session_answers(session_id)`, which returns the caller's own rows and
+nothing else — resolved from their JWT, with no parameter naming a student, and
+no grant on the `answers` table. `is_correct` and `points_awarded` are returned
+only where `scored_at` is set, so it cannot report correctness while a question
+is still open; `option_id` is returned unconditionally, since it is the option
+the caller themselves chose.
+
+Rejected persisting it in the browser: a second source of truth for something the
+database already knows, still lost on a different device, and able to drift from
+what was recorded.
+
+Side effect worth noting: a reload during a question the student has already
+answered now shows the waiting screen rather than re-offering the question, which
+previously led to a submission the database refused.
+

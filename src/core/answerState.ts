@@ -15,6 +15,9 @@
  * Selecting and submitting are separate steps. A tap chooses an option and can
  * be changed; a deliberate Submit sends it and is final. Only the submission
  * locks anything — a selection the student is still thinking about must not.
+ *
+ * The map can also be seeded from the server (`hydrated`), so a reload or a
+ * change of device does not lose what was already submitted.
  */
 
 export interface AnswerProgress {
@@ -36,6 +39,8 @@ export const noAnswers: AnswerProgress = {
 }
 
 export type AnswerEvent =
+  /** Answers the SERVER already holds for this student, read back on mount. */
+  | { kind: 'hydrated'; answers: Array<{ questionId: string; optionId: string }> }
   | { kind: 'selected'; questionId: string; optionId: string }
   | { kind: 'sending'; questionId: string; optionId: string }
   | { kind: 'accepted'; questionId: string; optionId: string }
@@ -50,6 +55,20 @@ function without(map: Record<string, string>, key: string): Record<string, strin
 
 export function applyAnswerEvent(state: AnswerProgress, event: AnswerEvent): AnswerProgress {
   switch (event.kind) {
+    case 'hydrated': {
+      // Local state wins on conflict. This lands asynchronously, so it can
+      // arrive after the student has already tapped or submitted something —
+      // and what is in flight now is newer than what the server had when asked.
+      const fromServer: Record<string, string> = {}
+      for (const answer of event.answers) fromServer[answer.questionId] = answer.optionId
+      return {
+        selected: { ...fromServer, ...state.selected },
+        sending: state.sending,
+        accepted: { ...fromServer, ...state.accepted },
+        refused: state.refused,
+      }
+    }
+
     case 'selected':
       // Ignored once the answer is away: an accepted answer is final, and a tap
       // landing mid-flight must not change what the Submit button will send.

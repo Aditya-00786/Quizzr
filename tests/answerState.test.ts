@@ -93,6 +93,63 @@ describe('choosing, then submitting', () => {
   })
 })
 
+describe('restoring what the server already holds', () => {
+  it('treats a hydrated answer as submitted, so the verdict survives a reload', () => {
+    const state = applyAnswerEvent(noAnswers, {
+      kind: 'hydrated',
+      answers: [{ questionId: Q1, optionId: A }],
+    })
+    const q1 = answerStateFor(state, Q1)
+
+    expect(q1.acceptedOptionId).toBe(A)
+    expect(q1.submitted).toBe(true)
+    expect(q1.locked).toBe(true)
+  })
+
+  /**
+   * Hydration is asynchronous, so it can land after the student has already
+   * acted. What is in flight now is newer than what the server had when asked,
+   * and must not be overwritten by it.
+   */
+  it('does not overwrite an answer submitted since the request went out', () => {
+    const local = applyAnswerEvent(
+      applyAnswerEvent(noAnswers, { kind: 'sending', questionId: Q1, optionId: B }),
+      { kind: 'accepted', questionId: Q1, optionId: B },
+    )
+    const merged = applyAnswerEvent(local, {
+      kind: 'hydrated',
+      answers: [{ questionId: Q1, optionId: A }],
+    })
+
+    expect(answerStateFor(merged, Q1).acceptedOptionId).toBe(B)
+  })
+
+  it('does not overwrite a selection the student is still considering', () => {
+    const local = applyAnswerEvent(noAnswers, { kind: 'selected', questionId: Q1, optionId: B })
+    const merged = applyAnswerEvent(local, {
+      kind: 'hydrated',
+      answers: [{ questionId: Q1, optionId: A }],
+    })
+
+    expect(answerStateFor(merged, Q1).selectedOptionId).toBe(B)
+  })
+
+  it('fills only the questions it was given', () => {
+    const state = applyAnswerEvent(noAnswers, {
+      kind: 'hydrated',
+      answers: [{ questionId: Q1, optionId: A }],
+    })
+
+    expect(answerStateFor(state, Q2).submitted).toBe(false)
+    expect(answerStateFor(state, Q2).locked).toBe(false)
+  })
+
+  it('is a no-op when the server has nothing', () => {
+    const state = applyAnswerEvent(noAnswers, { kind: 'hydrated', answers: [] })
+    expect(state).toEqual(noAnswers)
+  })
+})
+
 describe('answer progress, per question', () => {
   it('locks the options the moment a tap is in flight', () => {
     const state = applyAnswerEvent(noAnswers, { kind: 'sending', questionId: Q1, optionId: A })

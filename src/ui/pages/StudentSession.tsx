@@ -29,6 +29,7 @@ import {
 } from '@core/answerState.ts'
 import {
   getActiveQuestion,
+  getMyAnswers,
   getSessionState,
   submitAnswer,
   watchSession,
@@ -69,6 +70,21 @@ export function StudentSession({ sessionId, studentId, displayName, joinCode }: 
   // for "answer in flight" survives the instructor advancing and locks the
   // student out of the next question (core/answerState.ts).
   const [answers, setAnswers] = useState(noAnswers)
+
+  // What the server already has for this student. Without this the reveal after
+  // a reload tells them their answered question was unanswered — the component
+  // state that remembered it is gone, and §3.7 gives no path to read `answers`
+  // back, so the memory has to be restored deliberately. Also covers finishing
+  // the quiz on a different phone.
+  useEffect(() => {
+    void getMyAnswers(sessionId)
+      .then((rows) => {
+        setAnswers((a) => applyAnswerEvent(a, { kind: 'hydrated', answers: rows }))
+      })
+      // A failure here costs the verdict on already-answered questions, not the
+      // ability to answer the live one. Not worth blocking the screen for.
+      .catch(() => undefined)
+  }, [sessionId])
 
   // Warmed on mount rather than only in LOBBY: a student admitted mid-quiz
   // arrives with a question already open, and they are the one person who cannot

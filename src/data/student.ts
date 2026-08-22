@@ -143,6 +143,34 @@ export function watchSession(
   }
 }
 
+export interface MyAnswer {
+  questionId: string
+  optionId: string
+  /** Null until the question closes and scoring runs (§5.4). */
+  isCorrect: boolean | null
+  pointsAwarded: number | null
+}
+
+/**
+ * This student's own answers in one session.
+ *
+ * Exists so the reveal verdict survives a reload. The phone otherwise remembers
+ * submissions in component state only, and after a refresh a correctly answered
+ * question was reported to the student as unanswered.
+ */
+export async function getMyAnswers(sessionId: string): Promise<MyAnswer[]> {
+  const { data, error } = await supabase.rpc('my_session_answers', {
+    p_session_id: sessionId,
+  })
+  if (error) throw new Error(`getMyAnswers: ${error.message}`)
+  return ((data ?? []) as Array<Record<string, unknown>>).map((row) => ({
+    questionId: row.question_id as string,
+    optionId: row.option_id as string,
+    isCorrect: (row.is_correct as boolean | null) ?? null,
+    pointsAwarded: (row.points_awarded as number | null) ?? null,
+  }))
+}
+
 export interface PublicSessionState {
   id: string
   state: string

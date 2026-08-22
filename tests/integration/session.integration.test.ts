@@ -10,7 +10,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { adminClient, seed, teardown } from './harness.ts'
+import { adminClient, anonClient, seed, teardown } from './harness.ts'
 import type { Fixture } from './harness.ts'
 import type { SessionState, TransitionAction } from '../../src/core/types.ts'
 
@@ -300,3 +300,94 @@ describe('ending a session', () => {
     expect(data!.state).toBe('in_progress')
   })
 })
+
+/**
+ * my_session_answers — a student reading back their own answers so the reveal
+ * verdict survives a reload.
+ *
+ * Driven through admin inserts rather than session transitions, so it asserts
+ * the function's contract and not the order this file happens to run in.
+ */
+describe('a student reads back only their own answers', () => {
+  const questionId = () => fx.questionIds[2]
+
+  afterAll(async () => {
+    await admin
+      .from('answers')
+      .delete()
+      .eq('session_id', fx.sessionAId)
+      .eq('question_id', questionId())
+  })
+
+  it('returns the chosen option but withholds correctness until scoring', async () => {
+    const inserted = await admin.from('answers').insert({
+      session_id: fx.sessionAId,
+      question_id: questionId(),
+      student_id: fx.studentARosterId,
+      option_id: fx.correctOptionIds[2],
+    })
+    expect(inserted.error).toBeNull()
+
+    const { data, error } = await fx.personas.studentA.client.rpc('my_session_answers', {
+      p_session_id: fx.sessionAId,
+    })
+    expect(error).toBeNull()
+
+    const row = (data as Array<Record<string, unknown>>).find(
+      (r) => r.question_id === questionId(),
+    )
+    expect(row, JSON.stringify(data)).toBeDefined()
+    // Their own choice comes back — it tells them nothing they did not do.
+    expect(row!.option_id).toBe(fx.correctOptionIds[2])
+    // But not whether it was right. The question has not been scored, and this
+    // must not become a way to find out early.
+    expect(row!.is_correct).toBeNull()
+    expect(row!.points_awarded).toBeNull()
+  })
+
+  it('returns correctness once the answer has been scored', async () => {
+    await admin
+      .from('answers')
+      .update({ is_correct: true, points_awarded: 875, scored_at: new Date().toISOString() })
+      .eq('session_id', fx.sessionAId)
+      .eq('question_id', questionId())
+      .eq('student_id', fx.studentARosterId)
+
+    const { data } = await fx.personas.studentA.client.rpc('my_session_answers', {
+      p_session_id: fx.sessionAId,
+    })
+    const row = (data as Array<Record<string, unknown>>).find(
+      (r) => r.question_id === questionId(),
+    )
+    expect(row!.is_correct).toBe(true)
+    expect(row!.points_awarded).toBe(875)
+  })
+
+  it('shows one student nothing of another\'s, in the same course', async () => {
+    // Student B is on the same course, so the roster lookup succeeds for them —
+    // and still returns none of A's rows. There is no parameter naming a
+    // student, so this is the only shape the answer can take.
+    const { data } = await fx.personas.studentB.client.rpc('my_session_answers', {
+      p_session_id: fx.sessionAId,
+    })
+    const rows = (data ?? []) as Array<Record<string, unknown>>
+    expect(rows.some((r) => r.question_id === questionId())).toBe(false)
+  })
+
+  it('returns nothing to an account that is not on the roster', async () => {
+    for (const persona of [fx.personas.unrostered, fx.personas.outsider]) {
+      const { data } = await persona.client.rpc('my_session_answers', {
+        p_session_id: fx.sessionAId,
+      })
+      expect(data ?? [], persona.label).toEqual([])
+    }
+  })
+
+  it('does not let a signed-out client call it at all', async () => {
+    const { error } = await anonClient().rpc('my_session_answers', {
+      p_session_id: fx.sessionAId,
+    })
+    expect(error).not.toBeNull()
+  })
+})
+
