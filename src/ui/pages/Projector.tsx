@@ -17,6 +17,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import {
+  podiumDisplayOrder,
+  podiumHeight,
+  splitPodium,
+  type PodiumEntry,
+} from '@core/podium.ts'
 import { LoadingScreen } from '../auth/AuthProvider.tsx'
 import { NotAuthorised, RequireCourseCapability } from '../auth/RequireStaff.tsx'
 import { QRCodeSVG } from 'qrcode.react'
@@ -296,23 +302,7 @@ function ProjectorView({ sessionId }: { sessionId: string }) {
             left={session.state === 'ENDED' ? 'Final standings' : 'Leaderboard'}
             right={null}
           />
-          <ol className="mt-4 space-y-3">
-            {leaders.map((row, i) => (
-              <li
-                key={`${row.rank}-${row.displayName}-${i}`}
-                className="flex items-center gap-8 border-b border-line pb-3 text-4xl"
-              >
-                <span className="tabular w-16 shrink-0 font-bold text-ink-faint">{row.rank}</span>
-                <span className="min-w-0 flex-1 truncate font-medium">{row.displayName}</span>
-                {/* Must match the phones in the room. Showing points here and
-                    fractions there would have the class comparing two different
-                    numbers for the same board. */}
-                <span className="tabular shrink-0 font-bold">
-                  {row.correctCount}/{row.deliveredCount}
-                </span>
-              </li>
-            ))}
-          </ol>
+          <Podium rows={leaders} />
           {/* Stated on the projector deliberately: without it a student
               screenshots a board that later changes (§6.6). */}
           <Footer>
@@ -399,6 +389,95 @@ function Header({ left, right }: { left: string; right: React.ReactNode }) {
       <span className="text-3xl font-medium uppercase tracking-wide text-ink-faint">{left}</span>
       {right}
     </div>
+  )
+}
+
+/**
+ * Top three on steps, the remainder as rows.
+ *
+ * The split is core/podium.ts, because the tie cases are what make it more than
+ * a slice: two students on equal points are both rank 1 and nobody is rank 2, so
+ * a podium built from the first three rows would hand out a second place nobody
+ * earned.
+ */
+function Podium({ rows }: { rows: LeaderboardRow[] }) {
+  const { steps, rest, crowded } = splitPodium(rows)
+
+  // Too many tied inside the top three for three steps to hold legibly — early
+  // in a quiz a whole cohort can share rank 1. A list is the better answer.
+  if (crowded || steps.length === 0) return <LeaderRows rows={rows} from={1} />
+
+  return (
+    <div className="mt-2 flex flex-1 flex-col">
+      <div className="flex items-end justify-center gap-8">
+        {podiumDisplayOrder(steps).map((step) => (
+          <div key={step.rank} className="flex w-1/4 flex-col items-center">
+            {/* Names above the block, so the tallest step does not push its own
+                label off the top of the board. */}
+            <div className="mb-4 w-full text-center">
+              {step.entries.map((entry) => (
+                <p key={entry.displayName} className="truncate text-4xl font-semibold">
+                  {entry.displayName}
+                </p>
+              ))}
+              <p className="tabular mt-1 text-3xl text-ink-muted">
+                {step.entries[0]!.correctCount}/{step.entries[0]!.deliveredCount}
+              </p>
+            </div>
+            <div
+              className={[
+                'flex w-full items-start justify-center rounded-t-xl',
+                step.rank === 1 ? 'bg-accent' : 'bg-line-strong',
+              ].join(' ')}
+              style={{ height: `${podiumHeight(step.rank) * 13}rem` }}
+            >
+              <span
+                className={[
+                  'tabular pt-4 text-[6rem] font-bold leading-none',
+                  step.rank === 1 ? 'text-white' : 'text-ink',
+                ].join(' ')}
+              >
+                {step.rank}
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {rest.length > 0 && <LeaderRows rows={rest} from={4} className="mt-8" />}
+    </div>
+  )
+}
+
+function LeaderRows({
+  rows,
+  className = '',
+}: {
+  // Narrower than LeaderboardRow on purpose: a row needs a rank, a name and a
+  // score, and nothing here should be able to print the points.
+  rows: PodiumEntry[]
+  /** Kept for readability at the call sites; the rank comes from the row. */
+  from: number
+  className?: string
+}) {
+  return (
+    <ol className={`space-y-3 ${className}`}>
+      {rows.map((row, i) => (
+        <li
+          key={`${row.rank}-${row.displayName}-${i}`}
+          className="flex items-center gap-8 border-b border-line pb-3 text-4xl"
+        >
+          <span className="tabular w-16 shrink-0 font-bold text-ink-faint">{row.rank}</span>
+          <span className="min-w-0 flex-1 truncate font-medium">{row.displayName}</span>
+          {/* Must match the phones in the room. Showing points here and
+              fractions there would have the class comparing two different
+              numbers for the same board. */}
+          <span className="tabular shrink-0 font-bold">
+            {row.correctCount}/{row.deliveredCount}
+          </span>
+        </li>
+      ))}
+    </ol>
   )
 }
 

@@ -27,6 +27,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { shuffleOptionsForStudent } from '@core/shuffle.ts'
 import {
+  podiumDisplayOrder,
+  podiumHeight,
+  splitPodium,
+  type PodiumEntry,
+} from '@core/podium.ts'
+import {
   answerStateFor,
   applyAnswerEvent,
   noAnswers,
@@ -679,29 +685,91 @@ function LeaderboardView({ sessionId }: { sessionId: string }) {
         </div>
       )}
 
-      <p className="mb-2 text-xs font-medium uppercase tracking-wide text-ink-faint">Top 10</p>
-      <ol className="space-y-1">
-        {top.map((row, i) => (
-          <li
-            key={`${row.rank}-${row.displayName}-${i}`}
-            className="flex items-center gap-3 border-t border-line py-2 text-sm first:border-t-0"
-          >
-            <span className="tabular w-6 shrink-0 text-ink-faint">{row.rank}</span>
-            <span className="min-w-0 flex-1 truncate">{row.displayName}</span>
-            {/* Points order the board; the score a student can actually check is
-                how many they got right, out of how many were asked. */}
-            <span className="tabular shrink-0 font-medium">
-              {row.correctCount}/{row.deliveredCount}
-            </span>
-          </li>
-        ))}
-      </ol>
+      <p className="mb-2.5 text-xs font-medium uppercase tracking-wide text-ink-faint">Top 10</p>
+      <TopThree rows={top} />
 
       <p className="mt-4 text-xs text-ink-faint">
         The live board is provisional — voids and dropped quizzes can move it. The published
         standing is the authoritative one.
       </p>
     </div>
+  )
+}
+
+/**
+ * Top three as steps, then rows.
+ *
+ * A phone-sized podium: the same rank grouping as the projector (core/podium.ts,
+ * which is where the tie cases live) at a scale that fits 375px, so the two
+ * screens tell the same story rather than two different ones.
+ */
+function TopThree({ rows }: { rows: LeaderboardRow[] }) {
+  const { steps, rest, crowded } = splitPodium(rows)
+
+  if (crowded || steps.length === 0) return <LeaderRows rows={rows} />
+
+  return (
+    <div>
+      <div className="flex items-end justify-center gap-2">
+        {podiumDisplayOrder(steps).map((step) => (
+          <div key={step.rank} className="flex min-w-0 flex-1 flex-col items-center">
+            <div className="mb-1.5 w-full text-center">
+              {step.entries.map((entry) => (
+                <p key={entry.displayName} className="truncate text-[13px] font-semibold leading-tight">
+                  {entry.displayName}
+                </p>
+              ))}
+              <p className="tabular text-xs text-ink-muted">
+                {step.entries[0]!.correctCount}/{step.entries[0]!.deliveredCount}
+              </p>
+            </div>
+            <div
+              className={[
+                'flex w-full items-start justify-center rounded-t-md',
+                step.rank === 1 ? 'bg-accent' : 'bg-line-strong',
+              ].join(' ')}
+              style={{ height: `${podiumHeight(step.rank) * 4.5}rem` }}
+            >
+              <span
+                className={[
+                  'tabular pt-1.5 text-2xl font-bold leading-none',
+                  step.rank === 1 ? 'text-white' : 'text-ink',
+                ].join(' ')}
+              >
+                {step.rank}
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {rest.length > 0 && (
+        <div className="mt-4">
+          <LeaderRows rows={rest} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+function LeaderRows({ rows }: { rows: PodiumEntry[] }) {
+  return (
+    <ol className="space-y-1">
+      {rows.map((row, i) => (
+        <li
+          key={`${row.rank}-${row.displayName}-${i}`}
+          className="flex items-center gap-3 border-t border-line py-2 text-sm first:border-t-0"
+        >
+          <span className="tabular w-6 shrink-0 text-ink-faint">{row.rank}</span>
+          <span className="min-w-0 flex-1 truncate">{row.displayName}</span>
+          {/* Points order the board; the score a student can actually check is
+              how many they got right, out of how many were asked. */}
+          <span className="tabular shrink-0 font-medium">
+            {row.correctCount}/{row.deliveredCount}
+          </span>
+        </li>
+      ))}
+    </ol>
   )
 }
 
