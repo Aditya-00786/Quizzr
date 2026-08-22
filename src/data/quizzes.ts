@@ -41,12 +41,26 @@ export interface QuizSession {
   state: string
 }
 
+/**
+ * The sessions of a quiz that still exist.
+ *
+ * Deletion is soft (§9.4, so it is auditable and reversible), which means every
+ * reader has to exclude deleted rows explicitly. This was previously filtered
+ * inline on `deleted_at` — a column the query did not select, so the check was
+ * always comparing undefined and always passing.
+ */
+function liveSessionsOf(quiz: Record<string, unknown>): Array<Record<string, unknown>> {
+  return ((quiz.sessions ?? []) as Array<Record<string, unknown>>).filter(
+    (s) => s.deleted_at === null,
+  )
+}
+
 export async function listQuizzes(courseId: string): Promise<Quiz[]> {
   const rows = assertOk(
     await supabase
       .from('quizzes')
       .select(
-        'id, course_id, title, bank_version_id, scheduled_for, counts_toward_standings, state, question_count, time_limit_ms, transition_ms, sessions(id, section_id, join_code, state, started_at, sections(name))',
+        'id, course_id, title, bank_version_id, scheduled_for, counts_toward_standings, state, question_count, time_limit_ms, transition_ms, sessions(id, section_id, join_code, state, started_at, deleted_at, sections(name))',
       )
       .eq('course_id', courseId)
       .is('deleted_at', null)
@@ -81,13 +95,11 @@ export async function listQuizzes(courseId: string): Promise<Quiz[]> {
     timeLimitMs: q.time_limit_ms,
     transitionMs: q.transition_ms,
     poolSize: poolByVersion.get(q.bank_version_id as string) ?? 0,
-    // Derived from the sessions already loaded rather than a second round trip:
-    // the lock is exactly "some section has started".
-    settingsLocked: ((q.sessions ?? []) as Array<Record<string, unknown>>).some(
-      (s) => s.started_at !== null && s.started_at !== undefined,
-    ),
-    sessions: ((q.sessions ?? []) as Array<Record<string, unknown>>)
-      .filter((s) => s.deleted_at === undefined || s.deleted_at === null)
+    // Derived from the live sessions rather than a second round trip. A deleted
+    // session must not hold the settings locked, and must not make its section
+    // look opened — that combination left a quiz unstartable with no way back.
+    settingsLocked: liveSessionsOf(q).some((s) => s.started_at !== null),
+    sessions: liveSessionsOf(q)
       .map((s) => ({
         id: s.id as string,
         sectionId: s.section_id as string,
@@ -351,6 +363,8 @@ function explainDrawError(code: string | undefined): string {
       return "The questions picked for this section do not match the quiz's question count."
     case 'ERR_MANUAL_NOT_IN_POOL':
       return 'A question picked for this section is not in the bound bank version.'
+    case 'ERR_SECTION_ALREADY_OPEN':
+      return 'This section already has a live session for this quiz.'
     case 'ERR_SESSION_STARTED':
       return 'This section has already started the quiz, so its questions cannot change.'
     case 'ERR_NO_JOIN_CODE':

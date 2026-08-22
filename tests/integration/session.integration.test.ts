@@ -728,3 +728,72 @@ describe('entry lock', () => {
   })
 })
 
+/**
+ * Deleting a section's session must give the section back.
+ *
+ * Reported from real use: delete a quiz's sessions and the panel still shows
+ * every section as opened, with no way to start. Two causes, and the one that
+ * mattered is here — deletion is soft (§9.4, auditable and reversible), but
+ * uniqueness counted deleted rows, so a deleted session consumed its section's
+ * only slot for good.
+ */
+describe('a deleted session releases its section', () => {
+  let quizId = ''
+  let sectionId = ''
+
+  beforeAll(async () => {
+    const session = await admin
+      .from('sessions')
+      .select('quiz_id, section_id')
+      .eq('id', fx.sessionAId)
+      .single()
+    quizId = session.data!.quiz_id as string
+    sectionId = session.data!.section_id as string
+  })
+
+  it('refuses a second LIVE session for the same section', async () => {
+    const clash = await admin.from('sessions').insert({
+      quiz_id: quizId,
+      section_id: sectionId,
+      join_code: 'CLASH1'.replace('1', 'A'),
+      state: 'LOBBY',
+    })
+    expect(clash.error?.code, 'two live sessions for one section must be refused').toBe('23505')
+  })
+
+  it('allows a new session once the old one is soft-deleted', async () => {
+    await admin
+      .from('sessions')
+      .update({ deleted_at: new Date().toISOString(), delete_reason: 'test' })
+      .eq('id', fx.sessionAId)
+
+    const reopened = await admin
+      .from('sessions')
+      .insert({
+        quiz_id: quizId,
+        section_id: sectionId,
+        join_code: 'REDRAW',
+        state: 'LOBBY',
+      })
+      .select('id')
+      .single()
+    expect(reopened.error, reopened.error?.message).toBeNull()
+
+    // And restoring the deleted one is now refused, which is the right way
+    // round: the invariant is one LIVE session, not one row.
+    const restore = await admin
+      .from('sessions')
+      .update({ deleted_at: null })
+      .eq('id', fx.sessionAId)
+    expect(restore.error?.code).toBe('23505')
+
+    // Put the fixture back for anything that runs after this.
+    await admin.from('sessions').delete().eq('id', reopened.data!.id)
+    const restored = await admin
+      .from('sessions')
+      .update({ deleted_at: null, delete_reason: null })
+      .eq('id', fx.sessionAId)
+    expect(restored.error).toBeNull()
+  })
+})
+

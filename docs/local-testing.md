@@ -116,6 +116,20 @@ was served from `localhost` rather than the LAN address. If it looks right but
 still fails, the laptop firewall is blocking port 54321 — macOS prompts for this
 the first time and remembers a refusal.
 
+## After resetting the database
+
+`npx supabase db reset --local` re-runs every migration from scratch, which is
+worth doing after a destructive one. Two things it destroys that nothing tells
+you about:
+
+- the watchdog configuration (see the SQL below), without which questions never
+  auto-close and acceptance test 45 fails;
+- the seeded demo, so re-run `npm run seed:dev`.
+
+Seeding now needs the functions server, because it opens each section through
+`create_session` rather than faking the draw. If it is not running the seed says
+so and leaves the sessions to be opened from the panel.
+
 ## After restarting Docker
 
 Two things do not survive `supabase stop` (or Docker quitting), and both fail in

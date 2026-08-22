@@ -454,3 +454,22 @@ per-section accuracy table and now says what it actually shows: whether the draw
 dealt one section a harder paper. The threshold is renamed from a leak threshold
 to a spread threshold, and the copy no longer claims a leak.
 
+## 34. One LIVE session per section, not one row
+
+Reported: delete a quiz's sessions and the panel still shows every section as
+opened, with no way to start it. Two causes.
+
+`listQuizzes` filtered deleted sessions on `deleted_at` — a column the query did
+not select, so the check compared `undefined` and always passed. The filter had
+been there from the start and had never once run. `settingsLocked` was derived
+over the same unfiltered list, so a deleted-but-started session would have held
+a quiz's settings locked forever.
+
+Worse, `unique (quiz_id, section_id)` counted soft-deleted rows, so deleting a
+section's session consumed that section's only slot permanently: re-opening it
+failed on a duplicate key and the section could never sit the quiz again. It is
+now a partial unique index over live rows.
+
+Restoring a deleted session while another is live is refused, which is the right
+way round — the invariant is one live session, not one row.
+

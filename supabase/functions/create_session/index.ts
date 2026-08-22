@@ -225,7 +225,15 @@ async function create(caller: Caller, quizId: string, sectionId: string): Promis
     })
     .select('id')
     .single()
-  if (session.error) return fail('ERR_CREATE_FAILED', session.error.message)
+  if (session.error) {
+    // One live session per section (a partial unique index, so a deleted one
+    // does not block). Worth naming rather than surfacing the raw constraint,
+    // because the honest cause is usually two people opening the same section.
+    if (session.error.code === '23505') {
+      return fail('ERR_SECTION_ALREADY_OPEN', 'This section already has a live session')
+    }
+    return fail('ERR_CREATE_FAILED', session.error.message)
+  }
 
   const wrote = await writeQuestions(
     caller,
