@@ -167,9 +167,34 @@ describe('closing a question', () => {
     const serialised = JSON.stringify(payload)
     expect(serialised).not.toContain(fx.studentBRosterId)
     expect(serialised).not.toContain(fx.personas.studentB.email)
+
+    // A whitelist, not a blacklist: anything new added to this payload has to
+    // be justified here, because this is the one write that exposes correctness.
     expect(Object.keys(payload).sort()).toEqual(
-      ['answered', 'correctOptionIds', 'distribution', 'participants', 'questionId', 'voided'].sort(),
+      [
+        'answered',
+        'correctOptionIds',
+        'distribution',
+        'options',
+        'participants',
+        'questionId',
+        'voided',
+      ].sort(),
     )
+
+    // The options travel so the reveal can name them after a reload. They must
+    // carry the text and nothing else — correctness stays in correctOptionIds,
+    // which is the single field §5.5 permits and only once the question closed.
+    const options = payload.options as Array<Record<string, unknown>>
+    expect(options).toHaveLength(3)
+    for (const option of options) {
+      expect(Object.keys(option).sort()).toEqual(['optionId', 'orderIndex', 'textMd'].sort())
+    }
+    expect(JSON.stringify(options)).not.toMatch(/isCorrect|is_correct/)
+
+    // And they are the delivered snapshot's options, in canonical order.
+    expect(options.map((o) => o.orderIndex)).toEqual([0, 1, 2])
+    expect(options.some((o) => o.optionId === fx.correctOptionIds[0])).toBe(true)
   })
 
   it('is idempotent: a watchdog close racing the dashboard is not an error', async () => {

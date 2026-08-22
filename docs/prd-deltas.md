@@ -264,3 +264,22 @@ Side effect worth noting: a reload during a question the student has already
 answered now shows the waiting screen rather than re-offering the question, which
 previously led to a submission the database refused.
 
+## 26. The reveal payload carries the delivered options
+
+§5.5 specifies the reveal payload as correctness plus a distribution. The
+distribution is keyed by option id, and the phone holds the question text only
+while the question is ACTIVE — so after a reload the bars had nothing to be
+labelled with and fell back to bare letters, on a per-student shuffled order
+where a letter is not a shared reference with anyone.
+
+The payload now carries the options from the frozen snapshot: `optionId`,
+`orderIndex`, `textMd`, and no correctness marker — that stays in
+`correctOptionIds`, which is the single field §5.5 permits and only once the
+question closes. Nothing is newly exposed: every phone in the room already had
+this text while the question was open.
+
+Taking it from the snapshot rather than the live bank also means an edit after
+delivery cannot change what the reveal says was asked. The client no longer keeps
+a copy of the last question at all, so the reveal cannot disagree with the
+payload it is rendering.
+

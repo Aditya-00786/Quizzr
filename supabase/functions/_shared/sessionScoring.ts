@@ -135,6 +135,21 @@ export async function scoreOneQuestion(
 
 export interface RevealPayload {
   questionId: string
+  /**
+   * The options, in canonical order, so the reveal can name them.
+   *
+   * Copied from the frozen snapshot rather than left for the client to supply.
+   * The phone only holds the question text while the question is ACTIVE, so
+   * after a reload it had nothing to label the distribution with and fell back
+   * to bare letters — on a per-student shuffled order, where a letter is not
+   * even a shared reference. Carrying the text here also means the labels come
+   * from the same snapshot that was delivered, not from the live bank, so an
+   * edit after delivery cannot change what the reveal says was asked.
+   *
+   * No correctness marker: that stays in correctOptionIds, which is the one
+   * field §5.5 permits and only after the question closes.
+   */
+  options: Array<{ optionId: string; orderIndex: number; textMd: string }>
   correctOptionIds: string[]
   distribution: Record<string, number>
   answered: number
@@ -177,6 +192,9 @@ export async function buildRevealPayload(
 
   return {
     questionId: question.question_id,
+    options: [...question.snapshot.options]
+      .sort((a, b) => a.orderIndex - b.orderIndex)
+      .map((o) => ({ optionId: o.optionId, orderIndex: o.orderIndex, textMd: o.textMd })),
     correctOptionIds: (correct.data ?? []).map((o) => o.id as string),
     distribution,
     answered: (answers.data ?? []).length,

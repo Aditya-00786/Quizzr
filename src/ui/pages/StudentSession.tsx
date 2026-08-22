@@ -55,13 +55,6 @@ export function StudentSession({ sessionId, studentId, displayName, joinCode }: 
   const [session, setSession] = useState<PublicSessionState | null>(null)
   const [question, setQuestion] = useState<ActiveQuestion | null>(null)
 
-  // The most recent question stays behind after `question` is cleared, so the
-  // reveal can show what the options actually SAID rather than just their
-  // letters. The snapshot is already on the phone; the distribution payload
-  // carries only option ids and counts, and widening it would put question text
-  // on the wire twice.
-  const [lastQuestion, setLastQuestion] = useState<ActiveQuestion | null>(null)
-
   // What this student sent and what the server took, per question. Kept locally
   // because the phone cannot read `answers` back — which is also what makes the
   // reveal a pure comparison with no extra query (§5.5).
@@ -100,7 +93,6 @@ export function StudentSession({ sessionId, studentId, displayName, joinCode }: 
     if (next?.state === 'QUESTION_ACTIVE') {
       const active = await getActiveQuestion(sessionId)
       setQuestion(active.ok ? active : null)
-      if (active.ok) setLastQuestion(active)
     } else if (next?.state !== 'PAUSED') {
       // Keep the question while paused so the screen does not flash empty.
       setQuestion(null)
@@ -207,7 +199,6 @@ export function StudentSession({ sessionId, studentId, displayName, joinCode }: 
           <RevealView
             session={session}
             pickedOptionId={pickedOptionIdFor(session, answers.accepted)}
-            question={lastQuestion}
             studentId={studentId}
           />
         </Frame>
@@ -426,18 +417,17 @@ function SubmittedView({
 function RevealView({
   session,
   pickedOptionId,
-  question,
   studentId,
 }: {
   session: PublicSessionState
   pickedOptionId: string | null
-  /** The question just closed, kept so the options can be shown in full. */
-  question: ActiveQuestion | null
   studentId: string
 }) {
   const payload = session.revealPayload as
     | {
         questionId: string
+        /** Absent on payloads written before the options were carried here. */
+        options?: Array<{ optionId: string; orderIndex: number; textMd: string }>
         correctOptionIds: string[]
         distribution: Record<string, number>
         answered: number
@@ -447,14 +437,6 @@ function RevealView({
     | null
 
   if (!payload) return <Loading label="Waiting for results" />
-
-  // The retained question is only usable if it IS the one being revealed.
-  // Without this check the option ids do not intersect the distribution keys and
-  // every row is filtered away — an empty chart, which is worse than the letters
-  // it was replacing. Reachable whenever the reveal is not for the last question
-  // this phone saw: a reload landing straight in SHOWING_STATS, or a student
-  // admitted mid-quiz.
-  const shown = question && question.questionId === payload.questionId ? question : null
 
   if (payload.voided) {
     return (
@@ -471,12 +453,7 @@ function RevealView({
         <Notice tone="neutral" title="No answer recorded">
           This one counts as unanswered.
         </Notice>
-        <Distribution
-          payload={payload}
-          pickedOptionId={null}
-          question={shown}
-          studentId={studentId}
-        />
+        <Distribution payload={payload} pickedOptionId={null} studentId={studentId} />
       </div>
     )
   }
@@ -497,12 +474,7 @@ function RevealView({
           {correct ? '✓ Correct' : '✗ Incorrect'}
         </p>
       </div>
-      <Distribution
-        payload={payload}
-        pickedOptionId={pickedOptionId}
-        question={shown}
-        studentId={studentId}
-      />
+      <Distribution payload={payload} pickedOptionId={pickedOptionId} studentId={studentId} />
     </div>
   )
 }
@@ -510,37 +482,42 @@ function RevealView({
 /**
  * How the room answered, with the options spelled out.
  *
- * Bar charts labelled A/B/C/D were unreadable here: the reveal arrives after the
- * question has been taken off screen, so there was nothing left to map a letter
- * back onto — and because the order is per-student (§5.2), a letter is not even
- * a shared reference with the person sitting next door.
+ * The option text comes from the reveal payload, which carries the delivered
+ * snapshot's options. That matters for more than convenience: the phone holds
+ * the question only while it is ACTIVE, so after a reload there was nothing to
+ * label the bars with and it fell back to bare letters — on a per-student
+ * shuffled order, where a letter is not a shared reference with anyone.
  *
- * The text comes from the snapshot the phone already holds. The reveal payload
- * carries only option ids and counts, and it stays that way; the ordering here
- * follows the student's own shuffle so the list matches what they saw.
+ * Ordered by this student's own shuffle so the list matches the screen they
+ * answered on.
  */
 function Distribution({
   payload,
   pickedOptionId,
-  question,
   studentId,
 }: {
-  payload: { distribution: Record<string, number>; correctOptionIds: string[]; answered: number }
+  payload: {
+    questionId: string
+    options?: Array<{ optionId: string; orderIndex: number; textMd: string }>
+    distribution: Record<string, number>
+    correctOptionIds: string[]
+    answered: number
+  }
   pickedOptionId: string | null
-  question: ActiveQuestion | null
   studentId: string
 }) {
   const rows = useMemo(() => {
     const counts = payload.distribution
-    // A student admitted mid-question has no snapshot to name the options with;
-    // fall back to the payload's own order rather than showing nothing.
-    if (!question) {
+    const options = payload.options
+    // Payloads written before the options were carried here. Sessions from
+    // before the change still have to render, so fall back to letters.
+    if (!options || options.length === 0) {
       return Object.keys(counts).map((optionId) => ({ optionId, textMd: null }))
     }
-    return shuffleOptionsForStudent(question.options, studentId, question.questionId)
+    return shuffleOptionsForStudent(options, studentId, payload.questionId)
       .filter((o) => o.optionId in counts)
       .map((o) => ({ optionId: o.optionId, textMd: o.textMd }))
-  }, [payload.distribution, question, studentId])
+  }, [payload.distribution, payload.options, payload.questionId, studentId])
 
   const max = Math.max(1, ...Object.values(payload.distribution))
   const participants =
