@@ -19,6 +19,15 @@ test suite finds.
       single most likely cause of a student being unable to join, and it presents
       as `ERR_WRONG_SECTION` rather than anything alarming.
 - [ ] Author and **publish** the bank. A quiz can only bind a published version.
+- [ ] Make the pool bigger than the quiz. Each section is dealt its own questions
+      from the bound version, avoiding what the other sections got, so
+      **pool >= questions-per-quiz x number-of-sections** gives every section a
+      completely different paper. Four sections of five needs twenty. Below that
+      the quiz still runs; some questions just repeat between rooms.
+- [ ] Set the quiz's questions-per-section, time per question and gap between
+      questions when you create it. Settings stay editable until a section
+      **starts** — after that they are locked, because changing them would put
+      sections on different papers.
 - [ ] Decide `drop_lowest_n` before the first quiz, not after. Changing it later
       reorders standings in public, which is audit-logged for good reason.
 

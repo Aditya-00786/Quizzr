@@ -37,7 +37,10 @@ import { AdminShell, NoCapability } from '../components/AdminShell.tsx'
 import { LoadingScreen } from '../auth/AuthProvider.tsx'
 import { useCountdown, useServerClock, formatSeconds } from '../hooks/useServerClock.ts'
 
-const TRANSITION_COUNTDOWN_MS = 5000
+// Was a constant here. It is a quiz setting now, so two quizzes in the same
+// course can pace differently; this only remains as the fallback for a session
+// whose quiz row has not loaded yet.
+const TRANSITION_FALLBACK_MS = 5000
 
 export function LiveControl() {
   const { sessionId = '' } = useParams()
@@ -111,7 +114,7 @@ export function LiveControl() {
         sessionId,
         expectedFromState: session.data!.state,
         action,
-        transitionCountdownMs: TRANSITION_COUNTDOWN_MS,
+        transitionCountdownMs: session.data?.transitionMs ?? TRANSITION_FALLBACK_MS,
       }),
     onSuccess: (result) => {
       setConfirming(null)

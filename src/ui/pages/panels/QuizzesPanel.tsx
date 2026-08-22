@@ -19,10 +19,18 @@ import { listPublishedVersions } from '@data/banks.ts'
 import {
   createQuiz,
   createSession,
+  listManualPicks,
+  listPoolQuestions,
   listQuizzes,
   preflight,
+  redrawSession,
   setCountsTowardStandings,
+  setManualPicks,
+  updateQuizSettings,
+  type Quiz,
 } from '@data/quizzes.ts'
+import { sectionsBeforeReuse } from '@core/questionDraw.ts'
+import { MarkdownMath } from '../../components/MarkdownMath.tsx'
 import {
   Badge,
   Button,
@@ -49,6 +57,7 @@ export function QuizzesPanel({
 }) {
   const queryClient = useQueryClient()
   const [creating, setCreating] = useState(false)
+  const [editing, setEditing] = useState<string | null>(null)
 
   const quizzes = useQuery({ queryKey: ['quizzes', courseId], queryFn: () => listQuizzes(courseId) })
   const sections = useQuery({ queryKey: ['sections', courseId], queryFn: () => listSections(courseId) })
@@ -79,7 +88,7 @@ export function QuizzesPanel({
     <div className="space-y-4">
       <Card
         title="Quizzes"
-        description="A quiz binds one published bank version, and every section takes that same version."
+        description="A quiz binds one published bank version as its pool. Each section is dealt its own questions from that pool, avoiding what the other sections were given."
         actions={
           canManage && !creating ? (
             <Button
@@ -126,14 +135,36 @@ export function QuizzesPanel({
                         {quiz.sessions.length} of {sectionList.length} section
                         {sectionList.length === 1 ? '' : 's'} opened
                       </p>
+                      {/* What each section actually sits, and out of what. The
+                          ratio is the useful part: it is what decides how much a
+                          leaked paper is worth in the next room. */}
+                      <p className="mt-1 text-xs text-ink-faint">
+                        {quiz.questionCount} of {quiz.poolSize} in the pool ·{' '}
+                        {quiz.timeLimitMs / 1000}s per question ·{' '}
+                        {quiz.transitionMs === 0 ? 'no gap' : `${quiz.transitionMs / 1000}s between`}
+                      </p>
                     </div>
                     <div className="flex items-center gap-2">
                       {!quiz.countsTowardStandings && <Badge tone="warn">Excluded</Badge>}
                       <Badge tone={quiz.state === 'complete' ? 'good' : 'neutral'}>
                         {quiz.state.replace('_', ' ')}
                       </Badge>
+                      {canManage && (
+                        <Button size="sm" variant="ghost" onClick={() => setEditing(quiz.id)}>
+                          Settings
+                        </Button>
+                      )}
                     </div>
                   </div>
+
+                  {editing === quiz.id && (
+                    <QuizSettings
+                      quiz={quiz}
+                      sections={sectionList}
+                      onClose={() => setEditing(null)}
+                      onSaved={invalidate}
+                    />
+                  )}
 
                   <div className="mt-3 flex flex-wrap gap-2">
                     {quiz.sessions.map((session) => {
@@ -285,6 +316,298 @@ function explainPreflight(code: string): string {
   }
 }
 
+/**
+ * Delivery settings for one quiz, and the hand-picked questions per section.
+ *
+ * Editable until a section STARTS. Changing the question count re-deals every
+ * section that has not started yet — their papers were drawn under the old
+ * count, and leaving them would put sections on different numbers of questions,
+ * which is what keeps marks on one scale (§6.3).
+ */
+function QuizSettings({
+  quiz,
+  sections,
+  onClose,
+  onSaved,
+}: {
+  quiz: Quiz
+  sections: Array<{ id: string; name: string }>
+  onClose: () => void
+  onSaved: () => void
+}) {
+  const [questionCount, setQuestionCount] = useState(String(quiz.questionCount))
+  const [timeLimitS, setTimeLimitS] = useState(String(quiz.timeLimitMs / 1000))
+  const [transitionS, setTransitionS] = useState(String(quiz.transitionMs / 1000))
+  const [error, setError] = useState<string | null>(null)
+  const [pickingFor, setPickingFor] = useState<string | null>(null)
+
+  const picks = useQuery({
+    queryKey: ['manual-picks', quiz.id],
+    queryFn: () => listManualPicks(quiz.id),
+  })
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const { staleSessionIds } = await updateQuizSettings({
+        quizId: quiz.id,
+        questionCount: Number(questionCount),
+        timeLimitMs: Number(timeLimitS) * 1000,
+        transitionMs: Number(transitionS) * 1000,
+      })
+      // Papers drawn under the old settings. Redealt one at a time; each is a
+      // session that has delivered nothing, so nothing is lost.
+      for (const sessionId of staleSessionIds) await redrawSession(sessionId)
+    },
+    onSuccess: () => {
+      setError(null)
+      onSaved()
+      onClose()
+    },
+    onError: (e: Error) => setError(e.message),
+  })
+
+  if (quiz.settingsLocked) {
+    return (
+      <Notice tone="neutral" title="Settings are locked" className="mt-3">
+        <p>
+          A section has already started this quiz, so its questions and timing are fixed. Changing
+          them now would mark sections on different papers.
+        </p>
+        <Button size="sm" variant="ghost" className="mt-2" onClick={onClose}>
+          Close
+        </Button>
+      </Notice>
+    )
+  }
+
+  const fresh = sectionsBeforeReuse(quiz.poolSize, Number(questionCount) || 1)
+
+  return (
+    <div className="mt-3 rounded-md border border-line bg-surface-sunken p-4">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Field label="Questions per section" hint={`Pool has ${quiz.poolSize}`}>
+          <Input
+            type="number"
+            min={1}
+            max={quiz.poolSize}
+            value={questionCount}
+            onChange={(e) => setQuestionCount(e.target.value)}
+          />
+        </Field>
+        <Field label="Time per question (s)">
+          <Input
+            type="number"
+            min={5}
+            max={300}
+            value={timeLimitS}
+            onChange={(e) => setTimeLimitS(e.target.value)}
+          />
+        </Field>
+        <Field label="Between questions (s)">
+          <Input
+            type="number"
+            min={0}
+            max={60}
+            value={transitionS}
+            onChange={(e) => setTransitionS(e.target.value)}
+          />
+        </Field>
+      </div>
+
+      {/* The number that decides how much a leaked paper is worth next door. */}
+      <p className="mt-2 text-xs text-ink-faint">
+        {fresh >= sections.length
+          ? `Every section gets a completely different paper (${quiz.poolSize} ÷ ${questionCount || 1} = ${fresh} sections before anything repeats).`
+          : `${fresh} section${fresh === 1 ? ' gets' : 's get'} a wholly fresh paper; after that questions start to repeat. Add ${Math.max(0, sections.length * (Number(questionCount) || 1) - quiz.poolSize)} more to the pool for no overlap at all.`}
+      </p>
+
+      <div className="mt-4 border-t border-line pt-3">
+        <p className="text-xs font-medium uppercase tracking-wide text-ink-faint">
+          Questions per section
+        </p>
+        <p className="mt-1 text-xs text-ink-muted">
+          Drawn automatically unless you pick them. A section you pick for is left alone by the
+          draw, and the other sections avoid your picks.
+        </p>
+        <ul className="mt-2 space-y-1.5">
+          {sections.map((section) => {
+            const chosen = picks.data?.get(section.id) ?? []
+            return (
+              <li key={section.id} className="flex items-center justify-between gap-3 text-sm">
+                <span>{section.name}</span>
+                <span className="flex items-center gap-2">
+                  <span className="text-xs text-ink-faint">
+                    {chosen.length > 0 ? `${chosen.length} chosen by hand` : 'drawn automatically'}
+                  </span>
+                  <Button size="sm" variant="ghost" onClick={() => setPickingFor(section.id)}>
+                    {chosen.length > 0 ? 'Change' : 'Pick'}
+                  </Button>
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+
+      {pickingFor !== null && (
+        <ManualPicker
+          quiz={quiz}
+          sectionId={pickingFor}
+          sectionName={sections.find((s) => s.id === pickingFor)?.name ?? ''}
+          initial={picks.data?.get(pickingFor) ?? []}
+          onClose={() => setPickingFor(null)}
+          onSaved={() => {
+            void picks.refetch()
+            setPickingFor(null)
+          }}
+        />
+      )}
+
+      {error && (
+        <Notice tone="bad" className="mt-3">
+          {error}
+        </Notice>
+      )}
+
+      <div className="mt-4 flex gap-2">
+        <Button variant="primary" busy={save.isPending} onClick={() => save.mutate()}>
+          Save settings
+        </Button>
+        <Button variant="ghost" onClick={onClose}>
+          Cancel
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Choosing a section's questions by hand.
+ *
+ * Exactly the quiz's question count, so every section still sits the same
+ * number. Clearing the selection returns the section to the draw.
+ */
+function ManualPicker({
+  quiz,
+  sectionId,
+  sectionName,
+  initial,
+  onClose,
+  onSaved,
+}: {
+  quiz: Quiz
+  sectionId: string
+  sectionName: string
+  initial: readonly string[]
+  onClose: () => void
+  onSaved: () => void
+}) {
+  const [selected, setSelected] = useState<string[]>([...initial])
+  const [error, setError] = useState<string | null>(null)
+
+  const pool = useQuery({
+    queryKey: ['pool', quiz.bankVersionId],
+    queryFn: () => listPoolQuestions(quiz.bankVersionId),
+  })
+
+  const save = useMutation({
+    mutationFn: () => setManualPicks({ quizId: quiz.id, sectionId, questionIds: selected }),
+    onSuccess: onSaved,
+    onError: (e: Error) => setError(e.message),
+  })
+
+  const toggle = (id: string) =>
+    setSelected((current) =>
+      current.includes(id) ? current.filter((x) => x !== id) : [...current, id],
+    )
+
+  const exact = selected.length === quiz.questionCount
+
+  return (
+    <div className="mt-3 rounded-md border border-accent/30 bg-surface p-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <h4 className="text-sm font-semibold">{sectionName}</h4>
+        <span className={`text-xs ${exact ? 'text-good' : 'text-ink-faint'}`}>
+          {selected.length} of {quiz.questionCount} chosen
+        </span>
+      </div>
+
+      {pool.isLoading ? (
+        <p className="mt-3 text-sm text-ink-muted">Loading the pool…</p>
+      ) : (
+        <ul className="mt-3 max-h-72 space-y-1 overflow-y-auto">
+          {(pool.data ?? []).map((question) => {
+            const isOn = selected.includes(question.id)
+            return (
+              <li key={question.id}>
+                <button
+                  type="button"
+                  onClick={() => toggle(question.id)}
+                  className={[
+                    'flex w-full items-start gap-2.5 rounded border px-3 py-2 text-left text-sm',
+                    isOn ? 'border-accent bg-accent-wash' : 'border-line hover:bg-surface-sunken',
+                  ].join(' ')}
+                >
+                  <span
+                    className={[
+                      'mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border text-[10px]',
+                      isOn ? 'border-accent bg-accent text-white' : 'border-line-strong',
+                    ].join(' ')}
+                  >
+                    {isOn ? '✓' : ''}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <MarkdownMath source={question.textMd} />
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      {error && (
+        <Notice tone="bad" className="mt-3">
+          {error}
+        </Notice>
+      )}
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Button
+          variant="primary"
+          size="sm"
+          busy={save.isPending}
+          disabled={!exact}
+          onClick={() => save.mutate()}
+        >
+          Use these {quiz.questionCount}
+        </Button>
+        {initial.length > 0 && (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setSelected([])
+              save.mutate()
+            }}
+          >
+            Back to the draw
+          </Button>
+        )}
+        <Button size="sm" variant="ghost" onClick={onClose}>
+          Cancel
+        </Button>
+      </div>
+      {!exact && (
+        <p className="mt-2 text-xs text-ink-faint">
+          Pick exactly {quiz.questionCount} — every section sits the same number, which is what
+          keeps their marks comparable.
+        </p>
+      )}
+    </div>
+  )
+}
+
 function CreateQuizForm({
   courseId,
   versions,
@@ -299,6 +622,14 @@ function CreateQuizForm({
   const [title, setTitle] = useState('')
   const [bankVersionId, setBankVersionId] = useState(versions[0]?.id ?? '')
   const [scheduledFor, setScheduledFor] = useState('')
+  const [questionCount, setQuestionCount] = useState('')
+  const [timeLimitS, setTimeLimitS] = useState('45')
+  const [transitionS, setTransitionS] = useState('5')
+
+  const poolSize = versions.find((v) => v.id === bankVersionId)?.questionCount ?? 0
+  // Default to the whole pool, so leaving the field alone delivers everything
+  // rather than silently drawing some arbitrary subset.
+  const count = questionCount === '' ? poolSize : Number(questionCount)
 
   const create = useMutation({
     mutationFn: () =>
@@ -307,6 +638,9 @@ function CreateQuizForm({
         title: title.trim(),
         bankVersionId,
         scheduledFor: scheduledFor ? new Date(scheduledFor).toISOString() : null,
+        questionCount: count,
+        timeLimitMs: Number(timeLimitS) * 1000,
+        transitionMs: Number(transitionS) * 1000,
       }),
     onSuccess: onDone,
   })
@@ -341,7 +675,7 @@ function CreateQuizForm({
 
         <Field
           label="Bank version"
-          hint="Every section takes this same version, which is what keeps their results comparable."
+          hint="The pool each section's questions are drawn from."
         >
           <Select value={bankVersionId} onChange={(e) => setBankVersionId(e.target.value)}>
             {versions.map((v) => (
@@ -352,13 +686,62 @@ function CreateQuizForm({
           </Select>
         </Field>
 
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field
+            label="Questions per section"
+            hint={poolSize > 0 ? `Blank uses all ${poolSize}` : 'Pick a version first'}
+          >
+            <Input
+              type="number"
+              min={1}
+              max={poolSize || undefined}
+              value={questionCount}
+              onChange={(e) => setQuestionCount(e.target.value)}
+              placeholder={String(poolSize)}
+            />
+          </Field>
+          <Field label="Time per question (s)">
+            <Input
+              type="number"
+              min={5}
+              max={300}
+              value={timeLimitS}
+              onChange={(e) => setTimeLimitS(e.target.value)}
+            />
+          </Field>
+          <Field label="Between questions (s)">
+            <Input
+              type="number"
+              min={0}
+              max={60}
+              value={transitionS}
+              onChange={(e) => setTransitionS(e.target.value)}
+            />
+          </Field>
+        </div>
+
+        {/* Said at creation as well as in settings, because this is the number
+            that decides how much a leaked paper is worth in the next room. */}
+        {poolSize > 0 && count > 0 && (
+          <p className="text-xs text-ink-faint">
+            {sectionsBeforeReuse(poolSize, count)} section
+            {sectionsBeforeReuse(poolSize, count) === 1 ? ' gets' : 's get'} a wholly different
+            paper before any question repeats. Each section is dealt {count} of the {poolSize},
+            avoiding what the others were given.
+          </p>
+        )}
+
+        {count > poolSize && poolSize > 0 && (
+          <Notice tone="warn">This version has only {poolSize} questions.</Notice>
+        )}
+
         {create.error && <Notice tone="bad">{(create.error as Error).message}</Notice>}
 
         <div className="flex gap-2">
           <Button
             variant="primary"
             busy={create.isPending}
-            disabled={!title.trim() || !bankVersionId}
+            disabled={!title.trim() || !bankVersionId || count < 1 || count > poolSize}
             onClick={() => create.mutate()}
           >
             Create quiz

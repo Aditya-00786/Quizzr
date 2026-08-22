@@ -1,16 +1,20 @@
 /**
  * Quiz analytics — per-section accuracy side by side (PRD §7.3, §9.5).
  *
- * This screen exists for one reason: all sections take the same bank version at
- * different times, so answers can travel between rooms. §7.3 accepts that risk
- * and asks for detection instead of prevention, and the detection is exactly
- * this comparison — "a markedly higher accuracy in a later-delivered section is
- * the signal".
+ * This screen used to be the leak detector. §7.3 accepted that answers travel
+ * between rooms and asked for detection instead of prevention, and the detection
+ * was this comparison: all sections sat the same questions, so a markedly higher
+ * accuracy in a later-delivered section was the signal.
  *
- * Sections are ordered by delivery time so the comparison reads in the direction
- * a leak would travel. Per-student shuffling does not help here: it defeats "the
- * answer is C" between neighbours, not "the answer to the entropy question is
- * the third one" passed between sections, since they share option text.
+ * That reading is gone. Each section is now dealt its own paper from the pool,
+ * avoiding what the other sections were given, so sections usually share no
+ * questions at all — there is nothing left to detect a leak WITH, and much less
+ * to leak. The trade was deliberate: prevention instead of detection.
+ *
+ * What the comparison still shows is worth keeping, but it is a different thing:
+ * whether the draw dealt one section a harder paper than another. That is the
+ * variance we accepted when we chose per-section papers, and this is where it
+ * becomes visible.
  */
 
 import { Link, useParams } from 'react-router-dom'
@@ -22,8 +26,13 @@ import { Badge, Card, EmptyState, Notice } from '../components/primitives.tsx'
 import { AdminShell, NoCapability } from '../components/AdminShell.tsx'
 import { LoadingScreen } from '../auth/AuthProvider.tsx'
 
-/** Percentage points above the earliest section that counts as worth a look. */
-const LEAK_THRESHOLD = 10
+/**
+ * Percentage points between sections that is worth a second look.
+ *
+ * Not a leak signal any more — sections sit different papers, so a gap this wide
+ * is most likely the draw handing one section an easier five.
+ */
+const SPREAD_THRESHOLD = 10
 
 export function QuizAnalytics() {
   const { quizId = '' } = useParams()
@@ -77,7 +86,7 @@ export function QuizAnalytics() {
   const baseline = delivered[0]?.accuracyPct ?? null
   const suspicious = baseline === null
     ? []
-    : delivered.slice(1).filter((r) => (r.accuracyPct ?? 0) - baseline >= LEAK_THRESHOLD)
+    : delivered.slice(1).filter((r) => (r.accuracyPct ?? 0) - baseline >= SPREAD_THRESHOLD)
 
   const spanHours = deliverySpanHours(rows)
 
@@ -92,26 +101,23 @@ export function QuizAnalytics() {
         </Link>
         <h1 className="mt-1 text-xl font-semibold tracking-tight">{quiz.data!.title}</h1>
         <p className="mt-1 text-sm text-ink-muted">
-          Per-section comparison. Every section takes the same questions, so this is where a leak
-          between rooms would show up.
+          Per-section comparison. Each section was dealt its own questions from the pool, so a gap
+          here is most likely a difference in how hard those papers were.
         </p>
       </div>
 
       {suspicious.length > 0 && (
-        <Notice
-          tone="warn"
-          title={`A later section scored materially higher`}
-          className="mb-4"
-        >
+        <Notice tone="warn" title="Sections scored materially differently" className="mb-4">
           <p>
-            {suspicious.map((s) => s.sectionName).join(', ')} scored at least {LEAK_THRESHOLD}{' '}
-            percentage points above {delivered[0]!.sectionName}, which was delivered first. That is
-            the signal §7.3 describes — it is not proof, and a genuinely stronger section looks the
-            same.
+            {suspicious.map((s) => s.sectionName).join(', ')} scored at least {SPREAD_THRESHOLD}{' '}
+            percentage points above {delivered[0]!.sectionName}. Since each section sat a different
+            draw from the pool, the most likely explanation is that one paper was easier — not that
+            a section is stronger, and not that anything leaked.
           </p>
           <p className="mt-1.5">
-            Worth checking against past quizzes before drawing a conclusion. If you do act, voiding
-            the affected questions applies to every delivery, which keeps the sections comparable.
+            Worth checking against past quizzes before drawing a conclusion. §6.5's accuracy-only
+            shadow ranking and drop-lowest are what absorb this variance across a semester; one
+            quiz's spread is not a reason to act.
           </p>
         </Notice>
       )}
@@ -205,7 +211,7 @@ function SectionRow({
         ) : delta === null ? (
           <span className="text-xs text-ink-faint">—</span>
         ) : (
-          <Badge tone={delta >= LEAK_THRESHOLD ? 'warn' : delta <= -LEAK_THRESHOLD ? 'neutral' : 'neutral'}>
+          <Badge tone={delta >= SPREAD_THRESHOLD ? 'warn' : delta <= -SPREAD_THRESHOLD ? 'neutral' : 'neutral'}>
             {delta > 0 ? '+' : ''}
             {delta.toFixed(1)} pts
           </Badge>

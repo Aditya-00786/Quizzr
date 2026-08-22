@@ -30,6 +30,8 @@ export interface LiveSession {
   endedAt: string | null
   /** Entry closed to new students. Rejoins by existing participants still work. */
   entryLocked: boolean
+  /** The gap the control panel counts down between questions, per quiz. */
+  transitionMs: number
 }
 
 /** §5.5 — written only on entry to SHOWING_STATS. Names no individual student. */
@@ -56,7 +58,7 @@ export async function getLiveSession(sessionId: string): Promise<LiveSession> {
   const { data, error } = await supabase
     .from('sessions')
     .select(
-      'id, quiz_id, section_id, join_code, state, current_index, current_question_id, question_started_at, deadline_at, next_question_start_at, paused_from_state, reveal_payload, started_at, ended_at, entry_locked_at, sections(name), quizzes(title, course_id)',
+      'id, quiz_id, section_id, join_code, state, current_index, current_question_id, question_started_at, deadline_at, next_question_start_at, paused_from_state, reveal_payload, started_at, ended_at, entry_locked_at, sections(name), quizzes(title, course_id, transition_ms)',
     )
     .eq('id', sessionId)
     .single()
@@ -68,7 +70,11 @@ export async function getLiveSession(sessionId: string): Promise<LiveSession> {
     .eq('session_id', sessionId)
 
   const section = data.sections as unknown as { name: string } | null
-  const quiz = data.quizzes as unknown as { title: string; course_id: string }
+  const quiz = data.quizzes as unknown as {
+    title: string
+    course_id: string
+    transition_ms: number
+  }
 
   return {
     id: data.id,
@@ -79,6 +85,7 @@ export async function getLiveSession(sessionId: string): Promise<LiveSession> {
     sectionName: section?.name ?? '',
     joinCode: data.join_code,
     entryLocked: data.entry_locked_at !== null,
+    transitionMs: quiz.transition_ms,
     state: data.state,
     currentIndex: data.current_index,
     currentQuestionId: data.current_question_id,

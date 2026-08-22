@@ -19,6 +19,17 @@ export interface Quiz {
   scheduledFor: string | null
   countsTowardStandings: boolean
   state: 'planned' | 'in_progress' | 'complete'
+  /** How many of the pool each section sits. */
+  questionCount: number
+  timeLimitMs: number
+  transitionMs: number
+  /** Questions in the bound version — the pool the draw comes from. */
+  poolSize: number
+  /**
+   * True once a section has STARTED. Settings and manual picks are frozen from
+   * then on: changing them would put sections on different papers or counts.
+   */
+  settingsLocked: boolean
   sessions: QuizSession[]
 }
 
@@ -35,13 +46,28 @@ export async function listQuizzes(courseId: string): Promise<Quiz[]> {
     await supabase
       .from('quizzes')
       .select(
-        'id, course_id, title, bank_version_id, scheduled_for, counts_toward_standings, state, sessions(id, section_id, join_code, state, sections(name))',
+        'id, course_id, title, bank_version_id, scheduled_for, counts_toward_standings, state, question_count, time_limit_ms, transition_ms, sessions(id, section_id, join_code, state, started_at, sections(name))',
       )
       .eq('course_id', courseId)
       .is('deleted_at', null)
       .order('scheduled_for', { ascending: false, nullsFirst: false }),
     'listQuizzes',
   )
+
+  // Pool sizes for every version these quizzes bind, in one query rather than
+  // one per quiz.
+  const versionIds = [...new Set(rows.map((q) => q.bank_version_id as string))]
+  const poolByVersion = new Map<string, number>()
+  if (versionIds.length > 0) {
+    const counts = assertOk(
+      await supabase.from('questions').select('bank_version_id').in('bank_version_id', versionIds),
+      'listQuizzes.poolSizes',
+    )
+    for (const row of counts) {
+      const id = row.bank_version_id as string
+      poolByVersion.set(id, (poolByVersion.get(id) ?? 0) + 1)
+    }
+  }
 
   return rows.map((q) => ({
     id: q.id,
@@ -51,6 +77,15 @@ export async function listQuizzes(courseId: string): Promise<Quiz[]> {
     scheduledFor: q.scheduled_for,
     countsTowardStandings: q.counts_toward_standings,
     state: q.state,
+    questionCount: q.question_count,
+    timeLimitMs: q.time_limit_ms,
+    transitionMs: q.transition_ms,
+    poolSize: poolByVersion.get(q.bank_version_id as string) ?? 0,
+    // Derived from the sessions already loaded rather than a second round trip:
+    // the lock is exactly "some section has started".
+    settingsLocked: ((q.sessions ?? []) as Array<Record<string, unknown>>).some(
+      (s) => s.started_at !== null && s.started_at !== undefined,
+    ),
     sessions: ((q.sessions ?? []) as Array<Record<string, unknown>>)
       .filter((s) => s.deleted_at === undefined || s.deleted_at === null)
       .map((s) => ({
@@ -171,6 +206,129 @@ export async function createSession(input: {
     reusedCount: result.reusedCount ?? 0,
     manual: result.manual ?? false,
   }
+}
+
+/**
+ * Edit the delivery settings, while the quiz is still editable.
+ *
+ * Returns the sessions whose draws were made under the old settings and are now
+ * stale. The caller re-deals them — an unstarted session has delivered nothing,
+ * so throwing its paper away costs nothing.
+ */
+export async function updateQuizSettings(input: {
+  quizId: string
+  title?: string
+  questionCount?: number
+  timeLimitMs?: number
+  transitionMs?: number
+}): Promise<{ staleSessionIds: string[]; poolSize: number }> {
+  const { data, error } = await supabase.rpc('update_quiz_settings', {
+    p_quiz_id: input.quizId,
+    p_title: input.title ?? null,
+    p_question_count: input.questionCount ?? null,
+    p_time_limit_ms: input.timeLimitMs ?? null,
+    p_transition_ms: input.transitionMs ?? null,
+  })
+  if (error) throw new Error(`updateQuizSettings: ${error.message}`)
+
+  const result = data as {
+    ok: boolean
+    error?: string
+    staleSessionIds?: string[]
+    poolSize?: number
+  }
+  if (!result.ok) {
+    throw Object.assign(new Error(explainSettingsError(result.error, result.poolSize)), {
+      code: result.error,
+    })
+  }
+  return { staleSessionIds: result.staleSessionIds ?? [], poolSize: result.poolSize ?? 0 }
+}
+
+function explainSettingsError(code: string | undefined, poolSize?: number): string {
+  switch (code) {
+    case 'ERR_QUIZ_STARTED':
+      return 'A section has already started this quiz, so its settings are locked.'
+    case 'ERR_COUNT_EXCEEDS_POOL':
+      return `This bank version has only ${poolSize ?? 0} question(s).`
+    case 'ERR_FORBIDDEN':
+      return 'Changing quiz settings needs course management permission.'
+    default:
+      return `Could not save the settings (${code ?? 'unknown error'}).`
+  }
+}
+
+/**
+ * The questions an instructor has hand-picked for each section of a quiz.
+ *
+ * Their INTENT, which is not the same as what was delivered — a section that has
+ * been opened has its paper frozen in session_questions regardless of what is
+ * changed here afterwards.
+ */
+export async function listManualPicks(quizId: string): Promise<Map<string, string[]>> {
+  const rows = assertOk(
+    await supabase
+      .from('quiz_section_questions')
+      .select('section_id, question_id')
+      .eq('quiz_id', quizId),
+    'listManualPicks',
+  )
+
+  const bySection = new Map<string, string[]>()
+  for (const row of rows) {
+    const sectionId = row.section_id as string
+    const list = bySection.get(sectionId)
+    if (list) list.push(row.question_id as string)
+    else bySection.set(sectionId, [row.question_id as string])
+  }
+  return bySection
+}
+
+/**
+ * Replaces one section's hand-picked questions. An empty list clears them, which
+ * returns that section to the random draw.
+ */
+export async function setManualPicks(input: {
+  quizId: string
+  sectionId: string
+  questionIds: readonly string[]
+}): Promise<void> {
+  const cleared = await supabase
+    .from('quiz_section_questions')
+    .delete()
+    .eq('quiz_id', input.quizId)
+    .eq('section_id', input.sectionId)
+  if (cleared.error) throw new Error(`setManualPicks.clear: ${cleared.error.message}`)
+
+  if (input.questionIds.length === 0) return
+
+  const written = await supabase.from('quiz_section_questions').insert(
+    input.questionIds.map((questionId) => ({
+      quiz_id: input.quizId,
+      section_id: input.sectionId,
+      question_id: questionId,
+    })),
+  )
+  if (written.error) throw new Error(`setManualPicks: ${written.error.message}`)
+}
+
+/** The pool a quiz draws from, for the manual picker. */
+export async function listPoolQuestions(
+  bankVersionId: string,
+): Promise<Array<{ id: string; orderIndex: number; textMd: string }>> {
+  const rows = assertOk(
+    await supabase
+      .from('questions')
+      .select('id, order_index, text_md')
+      .eq('bank_version_id', bankVersionId)
+      .order('order_index'),
+    'listPoolQuestions',
+  )
+  return rows.map((r) => ({
+    id: r.id as string,
+    orderIndex: r.order_index as number,
+    textMd: r.text_md as string,
+  }))
 }
 
 /** Re-deals a section that has not started yet, after a settings change. */

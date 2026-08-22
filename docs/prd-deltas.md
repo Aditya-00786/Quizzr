@@ -391,3 +391,66 @@ a student in the wrong room that they are in the wrong room. `ERR_ENTRY_LOCKED`
 offers no request path: the room was closed on purpose, so the remedy is the
 instructor, not a queue.
 
+## 31. The bank is a pool; each section is dealt its own paper
+
+The PRD binds a quiz to a bank version and delivers every question in it to every
+section. That makes a paper leaked out of the first room worth its full value in
+the next, and §7.3 accepted the risk in exchange for being able to detect it.
+
+A quiz now carries a `question_count`, and each section gets its own draw from
+the pool, preferring questions no other section of that quiz has been given.
+Sections therefore sit disjoint papers until the pool is exhausted, at which
+point the draw tops up from the least-used questions rather than at random. The
+draw is `core/questionDraw.ts`, run by the `create_session` Edge Function.
+
+Zero overlap needs `pool >= questionCount * sections`. Below that, reuse is
+arithmetic — the UI says how many sections get a fresh paper and how many more
+questions would remove the overlap, at creation and in settings, because that
+ratio is the whole value of the feature.
+
+Session creation moved off the client. "Randomly chosen from the pool" is a
+fairness claim that a browser making the choice cannot support, and the draw has
+to read what other sections were given, which is not a student-visible query.
+
+**Accepted cost: difficulty variance.** Sections sit different questions, so one
+may draw an easier five. Every section sits the same NUMBER, so marks stay on one
+scale (§6.3 divides by what was delivered), and §6.5's accuracy-only shadow
+ranking plus `drop_lowest_n` absorb the variance across a semester. The
+per-section comparison screen is re-framed accordingly (delta 32).
+
+Instructors can hand-pick a section's questions instead, exactly
+`question_count` of them, stored in `quiz_section_questions`. Mixing is allowed:
+a hand-picked section is left alone by the draw, and the drawn sections treat
+those picks as already used. The delivered order is shuffled either way.
+
+Settings are editable until a section STARTS, not until a session is created —
+sessions get made the day before, and locking then would punish preparing in
+advance. Changing them re-deals every unstarted session, which has delivered
+nothing.
+
+## 32. Per-question timing is gone
+
+`questions.time_limit_ms` and `questions.base_points` were nullable overrides on
+bank-level defaults, and being asked for them per question was the cumbersome
+part of authoring. Timing is one number on the quiz, plus the gap between
+questions, which was previously a compiled-in constant.
+
+Base points is removed outright rather than moved. Since the boards report
+correct-of-delivered (delta 27), points only order a leaderboard — the absolute
+scale is unobservable, so a per-quiz knob would be a setting with no visible
+effect. It is a constant in `create_session`, kept at the old 1000 so `cum_points`
+comparisons across historical quizzes are undisturbed.
+
+Destructive, and deliberately so: undelivered per-question overrides are lost.
+Delivered questions are unaffected — `session_questions.snapshot` froze their
+timing at delivery and scoring reads the snapshot.
+
+## 33. The section comparison is a difficulty signal, not a leak detector
+
+§7.3's leak detection was this comparison, and it rested on all sections sitting
+the same questions. With per-section papers they usually share none, so there is
+nothing left to detect a leak with — and much less to leak. The screen keeps the
+per-section accuracy table and now says what it actually shows: whether the draw
+dealt one section a harder paper. The threshold is renamed from a leak threshold
+to a spread threshold, and the copy no longer claims a leak.
+
