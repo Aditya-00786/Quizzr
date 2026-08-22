@@ -235,8 +235,11 @@ export async function listParticipants(sessionId: string): Promise<Participant[]
 export interface LeaderboardRow {
   rank: number
   displayName: string
+  /** Still the ranking key (§5.1). Not printed on student screens. */
   totalPoints: number
   correctCount: number
+  /** Questions actually delivered and not voided — the denominator (§6.3). */
+  deliveredCount: number
 }
 
 /**
@@ -251,6 +254,7 @@ export async function getLeaderboardTop(sessionId: string): Promise<LeaderboardR
     displayName: r.display_name as string,
     totalPoints: r.total_points as number,
     correctCount: r.correct_count as number,
+    deliveredCount: r.delivered_count as number,
   }))
 }
 
@@ -258,8 +262,10 @@ export interface OwnStanding {
   ok: boolean
   rank: number | null
   participants: number
+  /** Still the ranking key (§5.1). Not printed on student screens. */
   totalPoints: number
   correctCount: number
+  deliveredCount: number
   percentile: number | null
 }
 

@@ -283,3 +283,28 @@ delivery cannot change what the reveal says was asked. The client no longer keep
 a copy of the last question at all, so the reveal cannot disagree with the
 payload it is rendering.
 
+## 27. The leaderboard prints correct-of-delivered, not points
+
+§5.1's speed-decay points remain the ranking mechanism, and the ordering is
+unchanged. What the student-facing boards print is not: a raw total like 4180 is
+not a number anyone can check or compare against their own sense of how they did,
+and it is not what the marks are computed from — §6.3 is accuracy-based.
+
+The boards now show `correct / delivered`, which needed a denominator the client
+cannot derive. It is not the number of questions in the quiz:
+
+- only DELIVERED questions count (`started_at is not null`), the same rule §6.3
+  uses for marks, so a quiz ended early marks students out of what they were
+  actually asked;
+- VOIDED questions count for nobody, so the denominator shrinks too — §6.6's own
+  student-facing wording is "it scores nothing, and it does not count in the
+  total either".
+
+Added `session_delivered_count()`, surfaced through `get_leaderboard_top` and
+`get_own_session_standing`. Both still return `total_points`, which the staff
+analytics grid reads and the ranking is computed from.
+
+Changed on the phone board, the phone's end-of-quiz card, and the projector
+together — showing points in the room and fractions on the phones would have the
+class comparing two different numbers for the same board.
+

@@ -416,3 +416,79 @@ describe('a student reads back only their own answers', () => {
   })
 })
 
+/**
+ * The leaderboard denominator.
+ *
+ * "correct out of total" is only meaningful if `total` means what §6.3 means by
+ * it: questions actually DELIVERED, and not voided. Getting this wrong is quiet
+ * — the board still renders, it just marks students out of questions nobody was
+ * asked.
+ */
+describe('the leaderboard reports correct out of delivered', () => {
+  it('counts only questions that were started', async () => {
+    // The harness seeds three questions into session A and starts exactly one.
+    const delivered = await fx.personas.studentA.client.rpc('session_delivered_count', {
+      p_session_id: fx.sessionAId,
+    })
+    expect(delivered.error).toBeNull()
+    expect(delivered.data).toBe(1)
+  })
+
+  it('drops a voided question out of the denominator, not just the numerator', async () => {
+    // §6.6's own wording to students: "it scores nothing, and it does not count
+    // in the total either".
+    await admin
+      .from('session_questions')
+      .update({ voided_at: new Date().toISOString(), void_reason: 'denominator test' })
+      .eq('session_id', fx.sessionAId)
+      .eq('question_id', fx.questionIds[0])
+
+    const after = await fx.personas.studentA.client.rpc('session_delivered_count', {
+      p_session_id: fx.sessionAId,
+    })
+    expect(after.data).toBe(0)
+
+    await admin
+      .from('session_questions')
+      .update({ voided_at: null, void_reason: null })
+      .eq('session_id', fx.sessionAId)
+      .eq('question_id', fx.questionIds[0])
+  })
+
+  it('reports the denominator alongside every leaderboard row', async () => {
+    const { data, error } = await fx.personas.studentA.client.rpc('get_leaderboard_top', {
+      p_session_id: fx.sessionAId,
+    })
+    expect(error).toBeNull()
+
+    const rows = (data ?? []) as Array<Record<string, unknown>>
+    for (const row of rows) {
+      expect(row.delivered_count).toBe(1)
+      // Correct can never exceed what was asked.
+      expect(row.correct_count as number).toBeLessThanOrEqual(row.delivered_count as number)
+    }
+  })
+
+  it('reports it on an own-standing lookup too', async () => {
+    const { data } = await fx.personas.studentB.client.rpc('get_own_session_standing', {
+      p_session_id: fx.sessionBId,
+    })
+    const standing = data as Record<string, unknown>
+    expect(standing.ok).toBe(true)
+    expect(standing).toHaveProperty('deliveredCount')
+    expect(typeof standing.deliveredCount).toBe('number')
+  })
+
+  it('still ranks by points, which is what the ordering is for (§5.1)', async () => {
+    const { data } = await fx.personas.studentA.client.rpc('get_leaderboard_top', {
+      p_session_id: fx.sessionAId,
+    })
+    const rows = (data ?? []) as Array<Record<string, unknown>>
+    // Points are still returned and still drive the order, even though the
+    // screens no longer print them.
+    for (const row of rows) expect(row).toHaveProperty('total_points')
+    const points = rows.map((r) => r.total_points as number)
+    expect([...points].sort((a, b) => b - a)).toEqual(points)
+  })
+})
+

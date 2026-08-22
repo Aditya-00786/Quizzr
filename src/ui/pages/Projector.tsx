@@ -269,7 +269,12 @@ function ProjectorView({ sessionId }: { sessionId: string }) {
               >
                 <span className="tabular w-16 shrink-0 font-bold text-ink-faint">{row.rank}</span>
                 <span className="min-w-0 flex-1 truncate font-medium">{row.displayName}</span>
-                <span className="tabular shrink-0 font-bold">{row.totalPoints}</span>
+                {/* Must match the phones in the room. Showing points here and
+                    fractions there would have the class comparing two different
+                    numbers for the same board. */}
+                <span className="tabular shrink-0 font-bold">
+                  {row.correctCount}/{row.deliveredCount}
+                </span>
               </li>
             ))}
           </ol>

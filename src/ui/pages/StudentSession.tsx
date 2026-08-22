@@ -628,7 +628,7 @@ function LeaderboardView({ sessionId }: { sessionId: string }) {
             {own.percentile !== null && ` · top ${Math.max(1, Math.round(100 - own.percentile))}%`}
           </p>
           <p className="mt-1 text-xs text-accent/80">
-            {own.correctCount} correct · {own.totalPoints} points
+            {own.correctCount}/{own.deliveredCount} correct
           </p>
         </div>
       )}
@@ -642,7 +642,11 @@ function LeaderboardView({ sessionId }: { sessionId: string }) {
           >
             <span className="tabular w-6 shrink-0 text-ink-faint">{row.rank}</span>
             <span className="min-w-0 flex-1 truncate">{row.displayName}</span>
-            <span className="tabular shrink-0 font-medium">{row.totalPoints}</span>
+            {/* Points order the board; the score a student can actually check is
+                how many they got right, out of how many were asked. */}
+            <span className="tabular shrink-0 font-medium">
+              {row.correctCount}/{row.deliveredCount}
+            </span>
           </li>
         ))}
       </ol>
@@ -669,15 +673,14 @@ function FinalView({ sessionId }: { sessionId: string }) {
         <>
           <p className="tabular mt-4 text-5xl font-semibold">#{own.rank}</p>
           <p className="mt-1 text-sm text-ink-muted">of {own.participants}</p>
-          <dl className="mt-6 grid grid-cols-2 gap-3 text-left">
-            <div className="rounded-md border border-line px-3 py-2">
-              <dt className="text-xs text-ink-faint">Correct</dt>
-              <dd className="tabular text-lg font-semibold">{own.correctCount}</dd>
-            </div>
-            <div className="rounded-md border border-line px-3 py-2">
-              <dt className="text-xs text-ink-faint">Points</dt>
-              <dd className="tabular text-lg font-semibold">{own.totalPoints}</dd>
-            </div>
+          {/* One number, not two. A points total next to a rank invited
+              arithmetic that does not work — the marks are accuracy-based
+              (§6.3), so points explain the ORDER and nothing else. */}
+          <dl className="mt-6 rounded-md border border-line px-3 py-2.5 text-left">
+            <dt className="text-xs text-ink-faint">Correct</dt>
+            <dd className="tabular text-lg font-semibold">
+              {own.correctCount}/{own.deliveredCount}
+            </dd>
           </dl>
         </>
       ) : (
