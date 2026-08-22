@@ -46,7 +46,12 @@ export interface ActiveQuestion {
   questionId: string
   index: number
   total: number
-  textMd: string
+  /**
+   * Null for students, by design — they read the question off the projector, so
+   * a shared join code is not enough to sit the quiz from elsewhere. Staff (the
+   * live panel) still receive it.
+   */
+  textMd: string | null
   options: Array<{ optionId: string; orderIndex: number; textMd: string }>
   basePoints: number
   timeLimitMs: number

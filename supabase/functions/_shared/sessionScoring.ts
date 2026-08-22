@@ -136,6 +136,16 @@ export async function scoreOneQuestion(
 export interface RevealPayload {
   questionId: string
   /**
+   * The question itself, for the stats screen.
+   *
+   * Students are not sent this while the question is open — they read it off the
+   * projector, so that a shared join code alone is not enough to sit the quiz
+   * (see the get_active_question migration). Once the question has closed the
+   * reason is gone, and withholding it would only leave the student looking at
+   * a distribution over a question they can no longer see.
+   */
+  textMd: string
+  /**
    * The options, in canonical order, so the reveal can name them.
    *
    * Copied from the frozen snapshot rather than left for the client to supply.
@@ -192,6 +202,7 @@ export async function buildRevealPayload(
 
   return {
     questionId: question.question_id,
+    textMd: question.snapshot.textMd,
     options: [...question.snapshot.options]
       .sort((a, b) => a.orderIndex - b.orderIndex)
       .map((o) => ({ optionId: o.optionId, orderIndex: o.orderIndex, textMd: o.textMd })),

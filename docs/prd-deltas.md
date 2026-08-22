@@ -308,3 +308,31 @@ Changed on the phone board, the phone's end-of-quiz card, and the projector
 together — showing points in the room and fractions on the phones would have the
 class comparing two different numbers for the same board.
 
+## 28. The question is on the projector; the options are on the phone
+
+The PRD sends the whole question to both screens, which makes a shared join code
+sufficient to sit the quiz from anywhere. Split across the two surfaces, a remote
+student receives four options and nothing to apply them to.
+
+Enforced in `get_active_question`, which now returns `textMd` only to staff — not
+in the client, where the text would still be in the response one devtools panel
+away. Verified that students have no other path: `session_questions` is
+`view_analytics`-only and `questions` is unreadable to them.
+
+**This is a deterrent, not prevention.** A friend in the room can photograph the
+projector. §6.4 takes the same position on cross-section leakage, and the
+honest claim here is the same: the cheap path is gone, not every path.
+
+Two consequences worth stating:
+
+- The room is now the only source of the question, so **read it aloud**. A
+  student at the back, or with a visual impairment, previously had it on their
+  own phone and no longer does.
+- The reveal carries the text (delta 26 already carried the options), so the
+  stats screen shows the question. Withholding it after the close would serve no
+  purpose and leave a distribution over an invisible question.
+
+The projector's stats now name the options too. It only ever showed letters, and
+since order is per-student (§5.2) "B won" means nothing in a room where no two
+phones agree on what B was.
+

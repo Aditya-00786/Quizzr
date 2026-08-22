@@ -9,6 +9,11 @@
  *   - Choosing and submitting are two steps. A tap selects and can be changed;
  *     Submit sends it and is final. "Submitted" appears only after the server
  *     acknowledges, never on the tap (§8.2).
+ *   - The question TEXT never reaches this screen while the question is open.
+ *     It is on the projector; the phone carries the options. A student with a
+ *     shared join code and no seat in the room gets four options and nothing to
+ *     apply them to. Enforced in get_active_question, not here — hiding it in
+ *     the client would leave it in the response.
  *   - Once submitted, the question and its options are hidden until the question
  *     closes. There is nothing left to decide, and leaving it on screen invites
  *     re-reading it, comparing with a neighbour, or hunting for a way to change
@@ -301,9 +306,11 @@ function QuestionView({
         />
       </div>
 
-      <div className="text-[17px] leading-snug">
-        <MarkdownMath source={question.textMd} block />
-      </div>
+      {/* No question text: it is on the projector. Said plainly, because a
+          phone showing only four options with no explanation looks broken. */}
+      <p className="rounded-md border border-line bg-surface-sunken px-3 py-2.5 text-center text-sm text-ink-muted">
+        The question is on the screen at the front.
+      </p>
 
       <ul className="mt-5 space-y-2.5">
         {options.map((option, i) => {
@@ -426,6 +433,8 @@ function RevealView({
   const payload = session.revealPayload as
     | {
         questionId: string
+        /** Absent on payloads written before the question text was carried. */
+        textMd?: string
         /** Absent on payloads written before the options were carried here. */
         options?: Array<{ optionId: string; orderIndex: number; textMd: string }>
         correctOptionIds: string[]
@@ -450,6 +459,7 @@ function RevealView({
   if (pickedOptionId === null) {
     return (
       <div>
+        <QuestionStatement textMd={payload.textMd} />
         <Notice tone="neutral" title="No answer recorded">
           This one counts as unanswered.
         </Notice>
@@ -464,6 +474,11 @@ function RevealView({
 
   return (
     <div>
+      {/* The question comes back here. It was withheld while the question was
+          open so that being in the room mattered; once it has closed, that
+          reason is gone and a distribution over a question the student can no
+          longer see is just unreadable. */}
+      <QuestionStatement textMd={payload.textMd} />
       <div
         className={[
           'rounded-md border px-4 py-5 text-center',
@@ -475,6 +490,21 @@ function RevealView({
         </p>
       </div>
       <Distribution payload={payload} pickedOptionId={pickedOptionId} studentId={studentId} />
+    </div>
+  )
+}
+
+/**
+ * The question, on the stats screen.
+ *
+ * Absent on sessions revealed before the text was carried in the payload, in
+ * which case the screen simply omits it rather than showing an empty box.
+ */
+function QuestionStatement({ textMd }: { textMd: string | undefined }) {
+  if (!textMd) return null
+  return (
+    <div className="mb-4 rounded-md border border-line bg-surface-sunken px-3.5 py-3 text-[15px] leading-snug">
+      <MarkdownMath source={textMd} block />
     </div>
   )
 }

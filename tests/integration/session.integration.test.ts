@@ -10,7 +10,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { adminClient, anonClient, seed, teardown } from './harness.ts'
+import { adminClient, anonClient, deniedOrEmpty, seed, teardown } from './harness.ts'
 import type { Fixture } from './harness.ts'
 import type { SessionState, TransitionAction } from '../../src/core/types.ts'
 
@@ -178,9 +178,15 @@ describe('closing a question', () => {
         'options',
         'participants',
         'questionId',
+        'textMd',
         'voided',
       ].sort(),
     )
+
+    // The question comes back after the close, for the stats screen. It is
+    // withheld from students only WHILE the question is open, so that a shared
+    // join code is not enough to sit the quiz — see get_active_question.
+    expect(payload.textMd).toContain('Q1:')
 
     // The options travel so the reveal can name them after a reload. They must
     // carry the text and nothing else — correctness stays in correctOptionIds,
@@ -489,6 +495,72 @@ describe('the leaderboard reports correct out of delivered', () => {
     for (const row of rows) expect(row).toHaveProperty('total_points')
     const points = rows.map((r) => r.total_points as number)
     expect([...points].sort((a, b) => b - a)).toEqual(points)
+  })
+})
+
+/**
+ * The question text is not sent to students while the question is open.
+ *
+ * The point of the split is attendance: a shared join code should deliver four
+ * options and nothing to apply them to. That only holds if the text is withheld
+ * at the source, so this asserts the RPC response rather than the rendering — a
+ * client-side omission would leave it one devtools panel away.
+ */
+describe('the question text stays in the room', () => {
+  it('withholds it from a student, while still serving the options', async () => {
+    const { data } = await fx.personas.studentA.client.rpc('get_active_question', {
+      p_session_id: fx.sessionAId,
+    })
+    expect(data.ok, JSON.stringify(data)).toBe(true)
+    expect(data.textMd).toBeNull()
+
+    // Everything needed to answer still arrives.
+    expect(data.options).toHaveLength(3)
+    expect(data.questionId).toBe(fx.questionIds[0])
+    expect(data.deadlineAt).not.toBeNull()
+    expect(data.timeLimitMs).toBeGreaterThan(0)
+
+    // And no copy of it is hiding elsewhere in the response.
+    expect(JSON.stringify(data)).not.toContain('Q1:')
+  })
+
+  it('serves it to staff, who have to run the quiz and drive the projector', async () => {
+    for (const persona of [fx.personas.owner, fx.personas.ta]) {
+      const { data } = await persona.client.rpc('get_active_question', {
+        p_session_id: fx.sessionAId,
+      })
+      expect(data.ok, `${persona.label}: ${JSON.stringify(data)}`).toBe(true)
+      expect(data.textMd, persona.label).toContain('Q1:')
+    }
+  })
+
+  it('gives a student no other path to it', async () => {
+    // session_questions holds the snapshot the projector renders. If a student
+    // could read that, withholding it from the RPC would be decoration.
+    const direct = await fx.personas.studentA.client
+      .from('session_questions')
+      .select('snapshot')
+      .eq('session_id', fx.sessionAId)
+    expect(deniedOrEmpty(direct).ok, deniedOrEmpty(direct).how).toBe(true)
+
+    // Nor from the questions table itself.
+    const bank = await fx.personas.studentA.client
+      .from('questions')
+      .select('text_md')
+      .eq('id', fx.questionIds[0])
+    expect(deniedOrEmpty(bank).ok, deniedOrEmpty(bank).how).toBe(true)
+  })
+
+  it('returns it in the reveal payload once the question has closed', async () => {
+    // After the close the reason to withhold it is gone, and the stats screen
+    // needs it to be readable at all.
+    const row = await admin
+      .from('sessions')
+      .select('reveal_payload')
+      .eq('id', fx.sessionBId)
+      .single()
+    const payload = row.data!.reveal_payload as Record<string, unknown> | null
+    if (payload) expect(payload.textMd).toContain('Q1:')
   })
 })
 

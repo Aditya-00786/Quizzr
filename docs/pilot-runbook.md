@@ -55,6 +55,13 @@ supabase functions list      # six functions, all ACTIVE
 
 ## During the lecture
 
+**Read each question aloud as it appears.** The question is on the projector and
+only there — phones show the options alone, so that a shared join code is not
+enough to sit the quiz from a hostel room. That makes the room the single source
+of the question, which is exactly the wrong situation for a student at the back
+or with a visual impairment. Reading it out costs ten seconds and removes the
+problem.
+
 **Run the quiz from your own laptop, never from the projector machine.** The
 projector is a display; touching it mid-class is how a session gets ended by
 accident.

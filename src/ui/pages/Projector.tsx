@@ -164,21 +164,17 @@ function ProjectorView({ sessionId }: { sessionId: string }) {
               <span className="tabular text-6xl font-bold">{formatSeconds(remainingMs)}</span>
             }
           />
-          <div className="text-projector-q font-semibold">
-            <MarkdownMath source={current.snapshot.textMd} block />
+          {/* The question and nothing else. The options are on the phones, and
+              splitting them this way is what makes being in the room matter: a
+              shared join code delivers four options and no question.
+
+              It also buys legibility. With the option list gone the question has
+              the whole board, which is the thing §13 needs readable at 15 m. */}
+          <div className="flex flex-1 items-center">
+            <div className="text-projector-q font-semibold">
+              <MarkdownMath source={current.snapshot.textMd} block />
+            </div>
           </div>
-          <ul className="mt-12 space-y-6">
-            {current.snapshot.options.map((option, i) => (
-              <li key={option.optionId} className="flex items-start gap-6 text-projector-o">
-                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border-2 border-line-strong font-bold">
-                  {OPTION_LETTERS[i]}
-                </span>
-                <span className="pt-2">
-                  <MarkdownMath source={option.textMd} />
-                </span>
-              </li>
-            ))}
-          </ul>
           {/* Answered count only — never the distribution while the question is
               open, which would tell the room what to pick (§4.1). */}
           <Footer>
@@ -216,6 +212,14 @@ function ProjectorView({ sessionId }: { sessionId: string }) {
                         ].join(' ')}
                       >
                         {OPTION_LETTERS[i]}
+                      </span>
+                      {/* The text, not just the letter. Option order is
+                          per-student (§5.2), so "B won" means nothing to a room
+                          where no two phones agree on what B was — and now that
+                          the options are not on the board during the question
+                          either, this is the room's only sight of them. */}
+                      <span className="w-2/5 shrink-0 text-3xl leading-tight">
+                        <MarkdownMath source={option.textMd} />
                       </span>
                       <span className="h-14 flex-1 overflow-hidden rounded-lg bg-surface-sunken">
                         <span
