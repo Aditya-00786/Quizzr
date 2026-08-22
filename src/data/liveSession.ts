@@ -266,6 +266,11 @@ export interface OwnStanding {
   totalPoints: number
   correctCount: number
   deliveredCount: number
+  /**
+   * Computed server-side and deliberately not shown to students: at the bottom
+   * of the board it reads "top 100%". The rank out of the participant count
+   * carries the same information without that.
+   */
   percentile: number | null
 }
 

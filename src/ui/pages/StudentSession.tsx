@@ -618,15 +618,15 @@ function LeaderboardView({ sessionId }: { sessionId: string }) {
 
   return (
     <div>
-      {/* Own rank and percentile, which is all a student outside the top ten
-          sees of the board (§8.4). */}
+      {/* Own rank, which is all a student outside the top ten sees of the board
+          (§8.4). No percentile: for whoever came last it read "top 100%", which
+          is arithmetically true and reads as a joke at their expense — and the
+          rank out of the participant count already says the same thing without
+          needing to be decoded. */}
       {own?.rank && (
         <div className="mb-5 rounded-md border border-accent/20 bg-accent-wash px-4 py-3 text-center">
           <p className="tabular text-3xl font-semibold text-accent">#{own.rank}</p>
-          <p className="mt-0.5 text-sm text-accent">
-            of {own.participants}
-            {own.percentile !== null && ` · top ${Math.max(1, Math.round(100 - own.percentile))}%`}
-          </p>
+          <p className="mt-0.5 text-sm text-accent">of {own.participants}</p>
           <p className="mt-1 text-xs text-accent/80">
             {own.correctCount}/{own.deliveredCount} correct
           </p>
