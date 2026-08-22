@@ -82,7 +82,8 @@ export function StudentJoin() {
         sessionId={result.sessionId}
         studentId={result.studentId}
         displayName={result.displayName}
-        joinCode={joinCode}
+        courseCode={result.courseCode}
+        quizTitle={result.quizTitle}
       />
     )
   }

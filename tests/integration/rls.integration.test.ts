@@ -610,3 +610,36 @@ describe('leaderboard', () => {
     expect(Object.keys(data)).not.toContain('displayName')
   })
 })
+
+/**
+ * join_session carries what the quiz IS, for the in-quiz header.
+ *
+ * The header used to show the product name and the join code, neither of which
+ * says anything once the student is in. It now shows the course code and the
+ * quiz title, which come back from the join.
+ */
+describe('the join tells a student which course and quiz they are in', () => {
+  it('returns the course code and quiz title on a successful join', async () => {
+    const { data } = await fx.personas.studentA.client.rpc('join_session', {
+      p_join_code: fx.joinCodeA,
+    })
+    expect(data.ok, JSON.stringify(data)).toBe(true)
+    expect(data.courseCode).toContain('quizzr-rls-harness')
+    expect(data.quizTitle).toBe('RLS harness quiz')
+  })
+
+  /**
+   * Read after the enrolment checks, so probing a join code with an account that
+   * cannot sit the quiz reveals nothing about what it is called. A quiz title is
+   * not a secret, but it should not be readable by anyone holding six characters.
+   */
+  it('tells an account that cannot join nothing about the quiz', async () => {
+    for (const persona of [fx.personas.unrostered, fx.personas.studentB, fx.personas.outsider]) {
+      const { data } = await persona.client.rpc('join_session', { p_join_code: fx.joinCodeA })
+      expect(data.ok, persona.label).toBe(false)
+      expect(data.courseCode, persona.label).toBeUndefined()
+      expect(data.quizTitle, persona.label).toBeUndefined()
+    }
+  })
+})
+

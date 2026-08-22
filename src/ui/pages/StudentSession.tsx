@@ -58,10 +58,18 @@ interface Props {
   sessionId: string
   studentId: string
   displayName: string
-  joinCode: string
+  /** Shown in the header. The join code is spent once they are in. */
+  courseCode: string
+  quizTitle: string
 }
 
-export function StudentSession({ sessionId, studentId, displayName, joinCode }: Props) {
+export function StudentSession({
+  sessionId,
+  studentId,
+  displayName,
+  courseCode,
+  quizTitle,
+}: Props) {
   const { clock } = useServerClock()
   const [session, setSession] = useState<PublicSessionState | null>(null)
   const [question, setQuestion] = useState<ActiveQuestion | null>(null)
@@ -166,12 +174,12 @@ export function StudentSession({ sessionId, studentId, displayName, joinCode }: 
 
   const answerState = answerStateFor(answers, question?.questionId ?? null)
 
-  if (!session) return <Frame code={joinCode}><Loading label="Connecting" /></Frame>
+  if (!session) return <Frame courseCode={courseCode} quizTitle={quizTitle}><Loading label="Connecting" /></Frame>
 
   switch (session.state) {
     case 'LOBBY':
       return (
-        <Frame code={joinCode}>
+        <Frame courseCode={courseCode} quizTitle={quizTitle}>
           <Notice tone="good" title="You're in">
             Waiting for the instructor to start.
           </Notice>
@@ -182,17 +190,17 @@ export function StudentSession({ sessionId, studentId, displayName, joinCode }: 
       )
 
     case 'QUESTION_ACTIVE':
-      if (!question) return <Frame code={joinCode}><Loading label="Loading question" /></Frame>
+      if (!question) return <Frame courseCode={courseCode} quizTitle={quizTitle}><Loading label="Loading question" /></Frame>
       // Submitted: the question goes away and the wait begins. Deciding is over.
       if (answerState.submitted) {
         return (
-          <Frame code={joinCode}>
+          <Frame courseCode={courseCode} quizTitle={quizTitle}>
             <SubmittedView question={question} remainingMs={remainingMs} />
           </Frame>
         )
       }
       return (
-        <Frame code={joinCode}>
+        <Frame courseCode={courseCode} quizTitle={quizTitle}>
           <QuestionView
             question={question}
             studentId={studentId}
@@ -206,7 +214,7 @@ export function StudentSession({ sessionId, studentId, displayName, joinCode }: 
 
     case 'SHOWING_STATS':
       return (
-        <Frame code={joinCode}>
+        <Frame courseCode={courseCode} quizTitle={quizTitle}>
           <RevealView
             session={session}
             pickedOptionId={pickedOptionIdFor(session, answers.accepted)}
@@ -217,7 +225,7 @@ export function StudentSession({ sessionId, studentId, displayName, joinCode }: 
 
     case 'TRANSITION_COUNTDOWN':
       return (
-        <Frame code={joinCode}>
+        <Frame courseCode={courseCode} quizTitle={quizTitle}>
           <div className="py-8 text-center">
             <p className="text-sm text-ink-muted">Next question in</p>
             <p className="tabular mt-2 text-6xl font-semibold">
@@ -229,14 +237,14 @@ export function StudentSession({ sessionId, studentId, displayName, joinCode }: 
 
     case 'LEADERBOARD':
       return (
-        <Frame code={joinCode}>
+        <Frame courseCode={courseCode} quizTitle={quizTitle}>
           <LeaderboardView sessionId={sessionId} />
         </Frame>
       )
 
     case 'PAUSED':
       return (
-        <Frame code={joinCode}>
+        <Frame courseCode={courseCode} quizTitle={quizTitle}>
           <div className="py-10 text-center">
             <Badge tone="warn">Paused</Badge>
             <p className="mt-3 text-sm text-ink-muted">
@@ -248,14 +256,14 @@ export function StudentSession({ sessionId, studentId, displayName, joinCode }: 
 
     case 'ENDED':
       return (
-        <Frame code={joinCode}>
+        <Frame courseCode={courseCode} quizTitle={quizTitle}>
           <FinalView sessionId={sessionId} />
         </Frame>
       )
 
     case 'ABANDONED':
       return (
-        <Frame code={joinCode}>
+        <Frame courseCode={courseCode} quizTitle={quizTitle}>
           <Notice tone="neutral" title="This session was abandoned">
             It does not count toward your standing, and it uses none of your dropped-quiz
             allowance.
@@ -264,7 +272,7 @@ export function StudentSession({ sessionId, studentId, displayName, joinCode }: 
       )
 
     default:
-      return <Frame code={joinCode}><Loading label="Waiting" /></Frame>
+      return <Frame courseCode={courseCode} quizTitle={quizTitle}><Loading label="Waiting" /></Frame>
   }
 }
 
@@ -847,12 +855,31 @@ function Loading({ label }: { label: string }) {
   )
 }
 
-function Frame({ code, children }: { code: string; children: React.ReactNode }) {
+/**
+ * The in-quiz header: which course, which quiz.
+ *
+ * Neither line used to say anything. "Quizzr" is the product name, which the
+ * student knows from having opened it, and the join code is spent the moment
+ * they are in — it is typed once and never again. What is useful is what they
+ * are sitting, which is also what they will name when they ask about a question
+ * afterwards.
+ */
+function Frame({
+  courseCode,
+  quizTitle,
+  children,
+}: {
+  courseCode: string
+  quizTitle: string
+  children: React.ReactNode
+}) {
   return (
     <div className="mx-auto flex min-h-screen max-w-md flex-col px-5 py-6">
-      <div className="mb-5 flex items-baseline justify-between">
-        <span className="text-sm font-semibold">Quizzr</span>
-        <span className="font-mono text-xs uppercase tracking-widest text-ink-faint">{code}</span>
+      <div className="mb-5 flex items-baseline justify-between gap-3">
+        <span className="shrink-0 font-mono text-xs uppercase tracking-widest text-ink-muted">
+          {courseCode}
+        </span>
+        <span className="min-w-0 truncate text-sm font-semibold">{quizTitle}</span>
       </div>
       <div className="flex-1">{children}</div>
     </div>

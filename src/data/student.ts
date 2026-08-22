@@ -23,6 +23,9 @@ export type JoinResult =
       state: string
       studentId: string
       displayName: string
+      /** For the in-quiz header. Fixed for the life of the session. */
+      courseCode: string
+      quizTitle: string
     }
   | {
       ok: false
