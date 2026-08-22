@@ -421,6 +421,7 @@ function RevealView({
 }) {
   const payload = session.revealPayload as
     | {
+        questionId: string
         correctOptionIds: string[]
         distribution: Record<string, number>
         answered: number
@@ -430,6 +431,14 @@ function RevealView({
     | null
 
   if (!payload) return <Loading label="Waiting for results" />
+
+  // The retained question is only usable if it IS the one being revealed.
+  // Without this check the option ids do not intersect the distribution keys and
+  // every row is filtered away — an empty chart, which is worse than the letters
+  // it was replacing. Reachable whenever the reveal is not for the last question
+  // this phone saw: a reload landing straight in SHOWING_STATS, or a student
+  // admitted mid-quiz.
+  const shown = question && question.questionId === payload.questionId ? question : null
 
   if (payload.voided) {
     return (
@@ -449,7 +458,7 @@ function RevealView({
         <Distribution
           payload={payload}
           pickedOptionId={null}
-          question={question}
+          question={shown}
           studentId={studentId}
         />
       </div>
@@ -475,7 +484,7 @@ function RevealView({
       <Distribution
         payload={payload}
         pickedOptionId={pickedOptionId}
-        question={question}
+        question={shown}
         studentId={studentId}
       />
     </div>
@@ -531,19 +540,33 @@ function Distribution({
           const count = payload.distribution[row.optionId] ?? 0
           const isCorrect = payload.correctOptionIds.includes(row.optionId)
           const isMine = row.optionId === pickedOptionId
+          // The student's own wrong answer gets the same weight of treatment as
+          // the right one, in red. Marking only the correct option left the
+          // reader to work out by elimination which row was theirs, on the one
+          // screen where that is the thing they came to find out.
+          const isMyMistake = isMine && !isCorrect
+
           return (
             <li
               key={row.optionId}
               className={[
                 'rounded-md border px-3 py-2.5',
-                isCorrect ? 'border-good bg-good-wash' : 'border-line',
+                isCorrect
+                  ? 'border-good bg-good-wash'
+                  : isMyMistake
+                    ? 'border-bad bg-bad-wash'
+                    : 'border-line',
               ].join(' ')}
             >
               <div className="flex items-start gap-2.5">
                 <span
                   className={[
                     'mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded border text-[11px] font-semibold',
-                    isCorrect ? 'border-good text-good' : 'border-line-strong text-ink-muted',
+                    isCorrect
+                      ? 'border-good text-good'
+                      : isMyMistake
+                        ? 'border-bad text-bad'
+                        : 'border-line-strong text-ink-muted',
                   ].join(' ')}
                 >
                   {OPTION_LETTERS[i]}
@@ -555,20 +578,24 @@ function Distribution({
                     <MarkdownMath source={row.textMd} />
                   )}
                 </span>
+                {/* "your answer" rather than "you", because on a red row the
+                    bare pronoun could be read as naming who got it right. */}
                 {isCorrect && (
-                  <span className="shrink-0 text-xs font-medium text-good">correct</span>
+                  <span className="shrink-0 text-xs font-medium text-good">
+                    {isMine ? 'correct · your answer' : 'correct'}
+                  </span>
                 )}
-                {isMine && !isCorrect && (
-                  <span className="shrink-0 text-xs font-medium text-accent">you</span>
-                )}
-                {isMine && isCorrect && (
-                  <span className="shrink-0 text-xs font-medium text-good">· you</span>
+                {isMyMistake && (
+                  <span className="shrink-0 text-xs font-medium text-bad">your answer</span>
                 )}
               </div>
               <div className="mt-2 flex items-center gap-2">
                 <span className="h-2 flex-1 overflow-hidden rounded-full bg-surface-sunken">
                   <span
-                    className={`block h-full rounded-full ${isCorrect ? 'bg-good' : 'bg-line-strong'}`}
+                    className={[
+                      'block h-full rounded-full',
+                      isCorrect ? 'bg-good' : isMyMistake ? 'bg-bad' : 'bg-line-strong',
+                    ].join(' ')}
                     style={{ width: `${(count / max) * 100}%` }}
                   />
                 </span>
