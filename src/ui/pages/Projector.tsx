@@ -223,10 +223,28 @@ function ProjectorView({ sessionId }: { sessionId: string }) {
                       </span>
                       <span className="h-14 flex-1 overflow-hidden rounded-lg bg-surface-sunken">
                         <span
-                          className={`flex h-full items-center justify-end px-4 ${isCorrect ? 'bg-good' : 'bg-line-strong'}`}
-                          style={{ width: `${Math.max(6, (count / total) * 100)}%` }}
+                          className={[
+                            'flex h-full items-center justify-center rounded-lg',
+                            isCorrect ? 'bg-good' : 'bg-line-strong',
+                          ].join(' ')}
+                          // A minimum in rem, not per cent: what has to fit is
+                          // the number, whose size is fixed, while a percentage
+                          // floor means something different on a 1080p projector
+                          // than on a laptop. At zero this leaves a short grey
+                          // pill with the 0 centred in it.
+                          style={{ width: `${(count / total) * 100}%`, minWidth: '3.75rem' }}
                         >
-                          <span className="tabular text-2xl font-bold text-white">{count}</span>
+                          {/* Dark on the grey fill. White on #d4d4d8 is about
+                              1.4:1 — invisible from the back of a lecture
+                              theatre, which is the only place this is read. */}
+                          <span
+                            className={[
+                              'tabular text-2xl font-bold',
+                              isCorrect ? 'text-white' : 'text-ink',
+                            ].join(' ')}
+                          >
+                            {count}
+                          </span>
                         </span>
                       </span>
                       {/* The tick slot is always present, empty when the option
