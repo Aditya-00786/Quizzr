@@ -27,7 +27,7 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { mayCreateCourses, myCapabilities, myCourses } from '@data/courses.ts'
 import { AuthScreen } from './SignInPanel.tsx'
-import { LoadingScreen, useAuth } from './AuthProvider.tsx'
+import { LoadingScreen, signedInName, useAuth } from './AuthProvider.tsx'
 
 /**
  * The refusal itself.
@@ -64,7 +64,7 @@ export function NotAuthorised({ detail }: { detail?: string }) {
 
       {identity && (
         <div className="mt-6 flex items-center justify-between gap-3 text-xs text-ink-faint">
-          <span className="truncate font-mono">{identity.email}</span>
+          <span className="truncate">{signedInName(identity)}</span>
           <button
             type="button"
             onClick={() => void signOut()}

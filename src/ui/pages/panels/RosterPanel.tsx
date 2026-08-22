@@ -156,7 +156,15 @@ export function RosterPanel({ courseId, canManage }: { courseId: string; canMana
                   <span className={entry.removedAt ? 'text-ink-faint line-through' : 'font-medium'}>
                     {entry.studentName}
                   </span>
-                  <span className="ml-2 text-xs text-ink-faint">{entry.displayName}</span>
+                  {/* The board name, shown only when it differs from the roster
+                      name. It used to be an abbreviation and so always differed;
+                      now that it is the full name the two are normally identical,
+                      and printing both looked like a rendering fault. */}
+                  {entry.displayName !== entry.studentName && (
+                    <span className="ml-2 text-xs text-ink-faint">
+                      shown as {entry.displayName}
+                    </span>
+                  )}
                 </td>
                 <td className="px-5 py-3 font-mono text-xs">{entry.bitsId ?? '—'}</td>
                 <td className="px-5 py-3 font-mono text-xs">{entry.email}</td>

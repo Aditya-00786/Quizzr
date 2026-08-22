@@ -6,7 +6,7 @@
 import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Badge, Button } from './primitives.tsx'
-import { useAuth } from '../auth/AuthProvider.tsx'
+import { signedInName, useAuth } from '../auth/AuthProvider.tsx'
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const { identity, signOut } = useAuth()
@@ -19,8 +19,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
             Quizzr
           </Link>
           <div className="flex items-center gap-3">
-            <span className="hidden font-mono text-xs text-ink-faint sm:inline">
-              {identity?.email}
+            <span className="hidden max-w-[16rem] truncate text-xs text-ink-faint sm:inline">
+              {identity ? signedInName(identity) : null}
             </span>
             <Button size="sm" variant="ghost" onClick={() => void signOut()}>
               Sign out

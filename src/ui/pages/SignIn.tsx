@@ -17,7 +17,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { isValidJoinCode } from '@core/ids.ts'
 import { Button, Field, Input } from '../components/primitives.tsx'
-import { DomainRejected, LoadingScreen, useAuth } from '../auth/AuthProvider.tsx'
+import { DomainRejected, LoadingScreen, signedInName, useAuth } from '../auth/AuthProvider.tsx'
 import { AuthScreen, SignInPanel } from '../auth/SignInPanel.tsx'
 
 export function SignIn() {
@@ -40,7 +40,7 @@ export function SignIn() {
         </div>
       ) : (
         <JoinByCode
-          email={identity.email}
+          signedInAs={signedInName(identity)}
           onSignOut={() => void signOut()}
           onJoin={(code) => navigate(`/join/${code}`)}
         />
@@ -50,11 +50,11 @@ export function SignIn() {
 }
 
 function JoinByCode({
-  email,
+  signedInAs,
   onSignOut,
   onJoin,
 }: {
-  email: string
+  signedInAs: string
   onSignOut: () => void
   onJoin: (code: string) => void
 }) {
@@ -104,7 +104,7 @@ function JoinByCode({
       </div>
 
       <div className="mt-6 flex items-center justify-between gap-3 text-xs text-ink-faint">
-        <span className="truncate font-mono">{email}</span>
+        <span className="truncate">{signedInAs}</span>
         <button type="button" onClick={onSignOut} className="shrink-0 underline hover:text-ink-muted">
           Sign out
         </button>

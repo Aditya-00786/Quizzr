@@ -89,6 +89,22 @@ export function LoadingScreen({ label = 'Loading' }: { label?: string }) {
  * gets no request path — that exists for campus accounts which failed a roster
  * check, not for outsiders (§3.5.1).
  */
+/**
+ * How to name the signed-in person on screen.
+ *
+ * The Google display name, falling back to the email when Google has none. An
+ * email is an identifier, not a way of addressing someone, and on a phone it is
+ * a long monospace string the student has to parse to answer "is this me?".
+ *
+ * Informational only. §3.3 is explicit that a Google display name is
+ * user-editable and must never be an authorisation input — nothing here is
+ * deciding anything, and the email remains what enrolment is matched on.
+ */
+export function signedInName(identity: { displayName: string | null; email: string }): string {
+  const name = identity.displayName?.trim()
+  return name && name.length > 0 ? name : identity.email
+}
+
 export function DomainRejected({ email, onSignOut }: { email: string; onSignOut: () => void }) {
   return (
     <AuthScreen>

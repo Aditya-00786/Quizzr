@@ -239,9 +239,14 @@ function RequestAccess({
     return (
       <Shell code={joinCode}>
         <Notice tone="warn" title="You're not on this course's roster">
+          {/* The email stays, and is the point: what failed is that THIS
+              address is not on the roster. Naming them instead would hide the
+              one fact they need in order to see whether they signed in with the
+              wrong account. */}
           <p>
-            Signed in as <span className="font-mono">{email}</span>. Your account is a valid campus
-            account, but it doesn't match a student on this roster.
+            Signed in as {displayName ? <strong>{displayName}</strong> : 'this account'},{' '}
+            <span className="font-mono">{email}</span>. It is a valid campus account, but it does
+            not match a student on this roster.
           </p>
           <p className="mt-2">
             Error code <span className="font-mono">ERR_NOT_ENROLLED</span>.
