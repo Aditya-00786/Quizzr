@@ -67,7 +67,15 @@ export function QuizzesPanel({
     queryFn: () => listPublishedVersions(courseId),
   })
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ['quizzes', courseId] })
+  const invalidate = () => {
+    void queryClient.invalidateQueries({ queryKey: ['quizzes', courseId] })
+    // Preflight is keyed ['preflight', quizId, sectionId], and opening a section
+    // changes the answer for that section on EVERY OTHER quiz — a section may
+    // only be live in one place at a time. Invalidating just this quiz left the
+    // other quizzes' buttons enabled until something else made them refetch,
+    // which read as "it is not detected as live until you visit the lobby".
+    void queryClient.invalidateQueries({ queryKey: ['preflight'] })
+  }
 
   const toggleCounts = useMutation({
     mutationFn: (input: { quizId: string; counts: boolean }) =>
@@ -211,6 +219,7 @@ export function QuizzesPanel({
                           key={section.id}
                           quizId={quiz.id}
                           section={section}
+                          liveElsewhere={liveElsewhere(quizzes.data ?? [], quiz.id, section.id)}
                           busy={
                             openSession.isPending &&
                             openSession.variables?.sectionId === section.id
@@ -282,14 +291,39 @@ export function QuizzesPanel({
  * §9.3 wants an empty roster, an empty bank, or another live session for that
  * section caught at the point of decision.
  */
+/**
+ * Where else this section is currently live.
+ *
+ * A section may only be live in one place at a time, so a section already
+ * running another quiz cannot be opened here. The panel already holds every
+ * quiz and its sessions, so this needs no extra query — and knowing WHICH quiz
+ * turns a refusal into somewhere to go.
+ */
+function liveElsewhere(
+  quizzes: readonly Quiz[],
+  exceptQuizId: string,
+  sectionId: string,
+): { quizTitle: string; sessionId: string } | null {
+  for (const quiz of quizzes) {
+    if (quiz.id === exceptQuizId) continue
+    const session = quiz.sessions.find(
+      (s) => s.sectionId === sectionId && s.state !== 'ENDED' && s.state !== 'ABANDONED',
+    )
+    if (session) return { quizTitle: quiz.title, sessionId: session.id }
+  }
+  return null
+}
+
 function OpenSessionButton({
   quizId,
   section,
+  liveElsewhere: live,
   busy,
   onOpen,
 }: {
   quizId: string
   section: { id: string; name: string }
+  liveElsewhere: { quizTitle: string; sessionId: string } | null
   busy: boolean
   onOpen: () => void
 }) {
@@ -301,16 +335,42 @@ function OpenSessionButton({
   const problems = check.data?.problems ?? []
   const blocked = problems.length > 0
 
+  // Already live somewhere else: not a warning to squeeze beside a dead button,
+  // but a fact with a destination. Rendered as a chip matching the session
+  // chips beside it, linking to where the section actually is.
+  if (blocked && problems.includes('ERR_SECTION_ALREADY_LIVE') && live) {
+    return (
+      <Link
+        to={`/admin/sessions/${live.sessionId}`}
+        className="flex items-center gap-2 rounded-md border border-warn/40 bg-warn-wash px-3 py-1.5 text-sm text-warn transition-colors hover:bg-warn-wash/70"
+        title={`${section.name} is running ${live.quizTitle}. A section can only be live in one place at a time.`}
+      >
+        <span className="font-medium">{section.name}</span>
+        <span className="text-xs opacity-80">live on {live.quizTitle}</span>
+      </Link>
+    )
+  }
+
+  if (blocked) {
+    // Anything else that stops this section opening — an empty roster, a bank
+    // with no questions. The reason goes under the name rather than trailing off
+    // the side of a disabled button.
+    return (
+      <span
+        className="flex flex-col rounded-md border border-line bg-surface-sunken px-3 py-1.5"
+        title={problems.join(', ')}
+      >
+        <span className="text-sm text-ink-muted">{section.name}</span>
+        <span className="text-xs text-warn">{explainPreflight(problems[0]!)}</span>
+      </span>
+    )
+  }
+
   return (
     <span className="flex items-center gap-2">
-      <Button size="sm" busy={busy} disabled={blocked || check.isLoading} onClick={onOpen}>
+      <Button size="sm" busy={busy} disabled={check.isLoading} onClick={onOpen}>
         Open {section.name}
       </Button>
-      {blocked && (
-        <span className="text-xs text-warn" title={problems.join(', ')}>
-          {explainPreflight(problems[0]!)}
-        </span>
-      )}
     </span>
   )
 }
