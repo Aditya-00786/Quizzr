@@ -18,6 +18,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { shuffleOptionsForStudent } from '@core/shuffle.ts'
 import {
+  answerStateFor,
+  applyAnswerEvent,
+  noAnswers,
+  type QuestionAnswerState,
+} from '@core/answerState.ts'
+import {
   getActiveQuestion,
   getSessionState,
   submitAnswer,
@@ -44,13 +50,14 @@ export function StudentSession({ sessionId, studentId, displayName, joinCode }: 
   const [session, setSession] = useState<PublicSessionState | null>(null)
   const [question, setQuestion] = useState<ActiveQuestion | null>(null)
 
-  // What this student picked, per question. Kept locally because the phone
-  // cannot read `answers` back — which is also what makes the reveal a pure
-  // comparison with no extra query (§5.5).
-  const [picked, setPicked] = useState<Record<string, string>>({})
-  const [pendingOptionId, setPendingOptionId] = useState<string | null>(null)
-  const [acknowledged, setAcknowledged] = useState<Record<string, boolean>>({})
-  const [submitError, setSubmitError] = useState<string | null>(null)
+  // What this student sent and what the server took, per question. Kept locally
+  // because the phone cannot read `answers` back — which is also what makes the
+  // reveal a pure comparison with no extra query (§5.5).
+  //
+  // Every part of it is keyed by question id. It has to be: a session-wide flag
+  // for "answer in flight" survives the instructor advancing and locks the
+  // student out of the next question (core/answerState.ts).
+  const [answers, setAnswers] = useState(noAnswers)
 
   // Warmed on mount rather than only in LOBBY: a student admitted mid-quiz
   // arrives with a question already open, and they are the one person who cannot
@@ -92,31 +99,31 @@ export function StudentSession({ sessionId, studentId, displayName, joinCode }: 
   const submit = useCallback(
     async (optionId: string) => {
       if (!question) return
+      const questionId = question.questionId
       // Immediate local lock so a second tap cannot land (§8.2).
-      setPendingOptionId(optionId)
-      setSubmitError(null)
+      setAnswers((a) => applyAnswerEvent(a, { kind: 'sending', questionId, optionId }))
       try {
-        const result = await submitAnswer({
-          sessionId,
-          questionId: question.questionId,
-          optionId,
-        })
-        if (result.accepted) {
-          setPicked((p) => ({ ...p, [question.questionId]: optionId }))
-          setAcknowledged((a) => ({ ...a, [question.questionId]: true }))
-        } else {
-          // Rejected: release the lock so the student can try again if there is
-          // still time. ERR_LATE and ERR_NOT_ACTIVE are final.
-          setPendingOptionId(null)
-          setSubmitError(explainSubmitError(result.reason))
-        }
-      } catch (e) {
-        setPendingOptionId(null)
-        setSubmitError(e instanceof Error ? e.message : 'Could not reach the server')
+        const result = await submitAnswer({ sessionId, questionId, optionId })
+        setAnswers((a) =>
+          applyAnswerEvent(
+            a,
+            result.accepted
+              ? { kind: 'accepted', questionId, optionId }
+              : // Refused: the lock is released so the student can try again if
+                // there is still time. ERR_LATE and ERR_NOT_ACTIVE are final.
+                { kind: 'refused', questionId, reason: result.reason },
+          ),
+        )
+      } catch {
+        setAnswers((a) =>
+          applyAnswerEvent(a, { kind: 'refused', questionId, reason: 'ERR_NETWORK' }),
+        )
       }
     },
     [question, sessionId],
   )
+
+  const answerState = answerStateFor(answers, question?.questionId ?? null)
 
   if (!session) return <Frame code={joinCode}><Loading label="Connecting" /></Frame>
 
@@ -141,10 +148,7 @@ export function StudentSession({ sessionId, studentId, displayName, joinCode }: 
             question={question}
             studentId={studentId}
             remainingMs={remainingMs}
-            pickedOptionId={picked[question.questionId] ?? null}
-            pendingOptionId={pendingOptionId}
-            acknowledged={acknowledged[question.questionId] ?? false}
-            error={submitError}
+            answerState={answerState}
             onPick={submit}
           />
         </Frame>
@@ -153,7 +157,7 @@ export function StudentSession({ sessionId, studentId, displayName, joinCode }: 
     case 'SHOWING_STATS':
       return (
         <Frame code={joinCode}>
-          <RevealView session={session} pickedOptionId={pickedOptionIdFor(session, picked)} />
+          <RevealView session={session} pickedOptionId={pickedOptionIdFor(session, answers.accepted)} />
         </Frame>
       )
 
@@ -216,21 +220,16 @@ function QuestionView({
   question,
   studentId,
   remainingMs,
-  pickedOptionId,
-  pendingOptionId,
-  acknowledged,
-  error,
+  answerState,
   onPick,
 }: {
   question: ActiveQuestion
   studentId: string
   remainingMs: number | null
-  pickedOptionId: string | null
-  pendingOptionId: string | null
-  acknowledged: boolean
-  error: string | null
+  answerState: QuestionAnswerState
   onPick: (optionId: string) => void
 }) {
+  const { sendingOptionId, acceptedOptionId, refusedReason, locked } = answerState
   // §5.2 — deterministic per-student order, stable across reloads. The submitted
   // value is the option id; the display position is never transmitted.
   const options = useMemo(
@@ -238,7 +237,6 @@ function QuestionView({
     [question.options, question.questionId, studentId],
   )
 
-  const locked = pendingOptionId !== null || pickedOptionId !== null
   const total = question.timeLimitMs
   const fraction = remainingMs !== null && total > 0 ? remainingMs / total : 1
 
@@ -264,7 +262,8 @@ function QuestionView({
 
       <ul className="mt-5 space-y-2.5">
         {options.map((option, i) => {
-          const isPicked = pickedOptionId === option.optionId || pendingOptionId === option.optionId
+          const isPicked =
+            acceptedOptionId === option.optionId || sendingOptionId === option.optionId
           return (
             <li key={option.optionId}>
               <button
@@ -302,14 +301,14 @@ function QuestionView({
 
       <div className="mt-5 min-h-6 text-center text-sm" aria-live="polite">
         {/* "Submitted" only after the server acknowledges — never on tap. */}
-        {acknowledged ? (
+        {acceptedOptionId ? (
           <span className="font-medium text-good">✓ Submitted</span>
-        ) : pendingOptionId ? (
+        ) : sendingOptionId ? (
           <span className="flex items-center justify-center gap-2 text-ink-muted">
             <Spinner /> Sending
           </span>
-        ) : error ? (
-          <span className="text-bad">{error}</span>
+        ) : refusedReason ? (
+          <span className="text-bad">{explainSubmitError(refusedReason)}</span>
         ) : (
           <span className="text-ink-faint">Tap an answer to lock it in</span>
         )}
@@ -508,11 +507,11 @@ function FinalView({ sessionId }: { sessionId: string }) {
 
 function pickedOptionIdFor(
   session: PublicSessionState,
-  picked: Record<string, string>,
+  accepted: Record<string, string>,
 ): string | null {
   const payload = session.revealPayload as { questionId?: string } | null
   if (!payload?.questionId) return null
-  return picked[payload.questionId] ?? null
+  return accepted[payload.questionId] ?? null
 }
 
 function explainSubmitError(reason: string): string {
@@ -527,6 +526,8 @@ function explainSubmitError(reason: string): string {
       return 'You are not on this course roster.'
     case 'ERR_BAD_OPTION':
       return 'Something went wrong with that option — try again.'
+    case 'ERR_NETWORK':
+      return 'Could not reach the server — try again.'
     default:
       return `Not accepted (${reason}).`
   }
