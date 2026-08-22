@@ -82,7 +82,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-4 bottom-4 z-50 flex flex-col items-center gap-2 sm:inset-x-auto sm:right-6 sm:items-end"
+        // top-20 rather than top-4: the admin header is h-14, and a toast at the
+        // very top would sit over Sign out. Covering content for six seconds is
+        // fine; covering a control the reader might be reaching for is not.
+        className="pointer-events-none fixed inset-x-4 top-20 z-50 flex flex-col items-center gap-2 sm:inset-x-auto sm:right-6 sm:items-end"
       >
         {toasts.map((toast) => (
           <div
