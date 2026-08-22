@@ -8,7 +8,7 @@
  * window warning and the live control panel stay in Phase 2.
  */
 
-import { assertOk, supabase } from './client.ts'
+import { assertOk, invokeFunction, supabase } from './client.ts'
 import { uuidv7 } from '../core/ids.ts'
 
 export interface Quiz {
@@ -195,19 +195,15 @@ export async function createSession(input: {
   // browser making that choice could not support the claim that it was random —
   // see supabase/functions/create_session. It also has to read what every other
   // section of this quiz was already given, which students cannot see.
-  const { data, error } = await supabase.functions.invoke('create_session', {
-    body: { quizId: input.quizId, sectionId: input.sectionId },
-  })
-  if (error) throw new Error(`createSession: ${error.message}`)
-
-  const result = data as {
+  const result = await invokeFunction<{
     ok: boolean
     error?: string
     sessionId?: string
     joinCode?: string
     reusedCount?: number
     manual?: boolean
-  }
+  }>('create_session', { quizId: input.quizId, sectionId: input.sectionId })
+
   if (!result.ok) {
     throw Object.assign(new Error(explainDrawError(result.error)), { code: result.error })
   }
@@ -345,11 +341,9 @@ export async function listPoolQuestions(
 
 /** Re-deals a section that has not started yet, after a settings change. */
 export async function redrawSession(sessionId: string): Promise<void> {
-  const { data, error } = await supabase.functions.invoke('create_session', {
-    body: { sessionId },
+  const result = await invokeFunction<{ ok: boolean; error?: string }>('create_session', {
+    sessionId,
   })
-  if (error) throw new Error(`redrawSession: ${error.message}`)
-  const result = data as { ok: boolean; error?: string }
   if (!result.ok) {
     throw Object.assign(new Error(explainDrawError(result.error)), { code: result.error })
   }

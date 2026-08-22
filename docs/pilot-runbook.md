@@ -100,14 +100,9 @@ watchdog does it within about five seconds of the deadline. Reopen the control
 panel and carry on. This is worth knowing because the instinct is to panic and
 start a new session, which would lose the answers already submitted.
 
-**To stop a session that has not started**, the lobby offers two things, and
-they mean different things:
-
-- **Abandon session** — the section did not sit this quiz. Nobody is marked, it
-  counts for nobody, and it uses none of their dropped-quiz allowance. Terminal:
-  the section cannot sit this quiz afterwards.
-- **Delete session** — removes it and frees the section, so you can open it
-  again later. This is the one for "I opened the wrong section".
+**To stop a session that has not started**, delete it. The lobby has a Delete
+session control, which removes it, shows what it would change first, and frees
+the section so you can open it again later.
 
 **Do not** end the session to fix a bad question. Void it — that removes it for
 everyone in every section, recomputes immediately, and leaves an auditable

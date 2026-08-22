@@ -503,17 +503,12 @@ function Controls({
   switch (state) {
     case 'LOBBY':
       available.push({ action: 'START', label: 'Start quiz', primary: true })
-      // §4.2 has always permitted LOBBY -> ABANDONED; it was simply never
-      // offered, so a session opened by mistake could only be left sitting
-      // there. Note END is NOT legal from here, and should not be: ending marks
-      // students out of what they were asked, and nobody was asked anything.
-      available.push({
-        action: 'ABANDON',
-        label: 'Abandon session',
-        needsConfirm: true,
-        confirmHint:
-          'Nobody is marked and this quiz will not count for this section — it uses none of their dropped-quiz allowance. The section cannot sit this quiz afterwards, so delete the session instead if you mean to run it later.',
-      })
+      // No Abandon here. §4.2 permits LOBBY -> ABANDONED and the idle watchdog
+      // still uses it, but as an instructor control it was the wrong offer:
+      // abandoning keeps the section's slot, so the section could never sit the
+      // quiz again. Delete does what stopping a lobby actually means and gives
+      // the section back. END stays illegal from here, correctly — it would mark
+      // students out of questions nobody was asked.
       break
     case 'QUESTION_ACTIVE':
       available.push({ action: 'FORCE_CLOSE', label: 'Force close', primary: true })

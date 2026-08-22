@@ -49,9 +49,36 @@ export async function signOut(): Promise<void> {
   await supabase.auth.signOut()
 }
 
+/**
+ * The signed-in session, validated against the server.
+ *
+ * getSession() alone reads local storage and never asks whether the token is
+ * still good. A token whose user no longer exists therefore looks like a healthy
+ * session: reads even keep working, because has_capability() matches on email as
+ * well as auth.uid() — while every Edge Function call returns 401. The app looks
+ * fine and nothing writes. Resetting the local database recreates the auth users
+ * and produces exactly this, and the symptom is "the button does nothing".
+ *
+ * So the token is checked once on load, and a token the server rejects signs the
+ * user out — putting them in front of the sign-in that fixes it.
+ */
 export async function getSession(): Promise<Session | null> {
   const { data } = await supabase.auth.getSession()
-  return data.session
+  if (!data.session) return null
+
+  const check = await supabase.auth.getUser()
+  if (check.data.user) return data.session
+
+  // Only an AUTHENTICATION failure invalidates the session. A network failure
+  // must not: signing a student out because campus Wi-Fi blipped mid-quiz would
+  // be far worse than the problem this solves. supabase-js marks transport
+  // failures retryable, and gives real rejections a 4xx status.
+  const status = check.error?.status ?? 0
+  const rejected = status === 401 || status === 403
+  if (!rejected) return data.session
+
+  await supabase.auth.signOut()
+  return null
 }
 
 export function onAuthChange(handler: (identity: Identity | null) => void): () => void {

@@ -103,3 +103,49 @@ export function assertOk<T>(
   }
   return result.data as NonNullable<T>
 }
+
+/**
+ * Calls an Edge Function, and treats a dead session as a dead session.
+ *
+ * Every function verifies the caller's JWT before doing anything. If that
+ * verification fails the token is not going to start working, so continuing to
+ * click is pointless — but the state it leaves behind is genuinely misleading:
+ * READS keep succeeding, because has_capability() matches on email as well as
+ * auth.uid(), so a stale token still passes RLS while every function call
+ * returns 401. The app looks signed in and healthy, and nothing works.
+ *
+ * That is not hypothetical. Resetting the local database recreates the auth
+ * users, so any tab open at the time holds a token for a user id that no longer
+ * exists — and the symptom is "the button does nothing", which reads as a bug in
+ * whatever you happened to be clicking.
+ *
+ * So a token the server cannot resolve signs the user out, which puts them in
+ * front of the one thing that fixes it.
+ */
+export async function invokeFunction<T>(name: string, body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke(name, { body })
+
+  if (error) {
+    const dead = await isUnauthenticated()
+    if (dead) {
+      await supabase.auth.signOut()
+      throw new Error('Your session has expired. Sign in again.')
+    }
+    throw new Error(`${name}: ${error.message}`)
+  }
+
+  return data as T
+}
+
+/**
+ * Distinguishes "the token is dead" from any other function failure.
+ *
+ * functions.invoke() collapses a non-2xx into a generic FunctionsHttpError
+ * without the body, so the error code the function actually returned is not
+ * available here. Asking the auth server directly is unambiguous and costs one
+ * request on a path that has already failed.
+ */
+async function isUnauthenticated(): Promise<boolean> {
+  const { data, error } = await supabase.auth.getUser()
+  return Boolean(error) || data.user === null
+}

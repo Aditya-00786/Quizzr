@@ -229,6 +229,14 @@ describe('terminal states', () => {
  * all along, so the gap was that the panel never offered it. These assert the
  * rule the panel now relies on.
  */
+/**
+ * The lobby's terminal transitions.
+ *
+ * ABANDONED stays reachable because the idle watchdog uses it (§4.1). It is no
+ * longer offered as an instructor control: abandoning keeps the section's slot,
+ * so the section could never sit the quiz again, and deleting the session is
+ * what stopping a lobby actually means.
+ */
 describe('abandoning from the lobby', () => {
   it('is legal, and ending is not', () => {
     expect(isLegalTransition('LOBBY', 'ABANDONED')).toBe(true)

@@ -58,6 +58,7 @@ export function QuizzesPanel({
   const queryClient = useQueryClient()
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
+  const [openError, setOpenError] = useState<string | null>(null)
 
   const quizzes = useQuery({ queryKey: ['quizzes', courseId], queryFn: () => listQuizzes(courseId) })
   const sections = useQuery({ queryKey: ['sections', courseId], queryFn: () => listSections(courseId) })
@@ -77,6 +78,11 @@ export function QuizzesPanel({
   const openSession = useMutation({
     mutationFn: (input: { quizId: string; sectionId: string }) => createSession(input),
     onSuccess: () => void invalidate(),
+    // Previously absent, which made a failed open completely silent: the button
+    // returned to normal, no session appeared, and the panel looked stale rather
+    // than the call looking failed. That is how a 401 from an expired token read
+    // as "the panel does not refresh".
+    onError: (e: Error) => setOpenError(e.message),
   })
 
   if (quizzes.isLoading || sections.isLoading || versions.isLoading) return <LoadingScreen />
@@ -106,6 +112,14 @@ export function QuizzesPanel({
           <div className="px-5 py-4">
             <Notice tone="warn" title="No published bank versions yet">
               A quiz has to bind a published version. Author a bank, then publish it.
+            </Notice>
+          </div>
+        )}
+
+        {openError && (
+          <div className="px-5 pt-4">
+            <Notice tone="bad" title="Could not open that section">
+              {openError}
             </Notice>
           </div>
         )}
