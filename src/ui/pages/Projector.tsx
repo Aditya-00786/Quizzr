@@ -6,6 +6,12 @@
  * matters because the pending queue carries student emails, and this screen is
  * pointed at a lecture theatre.
  *
+ * The lobby shows a COUNT of who has joined, never the names. It used to list
+ * them, which was already in tension with "no roster" on a screen a whole room
+ * is looking at, and became plainly wrong once display names went from "Aarav S."
+ * to the full name. The names are not hidden here — they are not fetched, so the
+ * projector never receives them.
+ *
  * It runs under the running staff member's own session: no separate token, no
  * second identity (§3.6). Kiosk mode means no navigation is rendered; the only
  * way out is closing the window.
@@ -30,7 +36,6 @@ import {
   getLeaderboardTop,
   getLiveSession,
   getProgress,
-  listParticipants,
   listSessionQuestions,
   watchSessionRow,
   type LeaderboardRow,
@@ -77,7 +82,6 @@ function ProjectorView({ sessionId }: { sessionId: string }) {
   const { clock } = useServerClock()
   const [session, setSession] = useState<LiveSession | null>(null)
   const [questions, setQuestions] = useState<SessionQuestion[]>([])
-  const [names, setNames] = useState<string[]>([])
   const [answered, setAnswered] = useState({ answered: 0, participants: 0 })
   const [leaders, setLeaders] = useState<LeaderboardRow[]>([])
   const [locked, setLocked] = useState(false)
@@ -99,12 +103,16 @@ function ProjectorView({ sessionId }: { sessionId: string }) {
     return watchSessionRow(sessionId, () => void refresh())
   }, [sessionId, refresh])
 
-  // The lobby roll and the answered counter are the only polling this screen
+  // The joined count and the answered counter are the only polling this screen
   // does, and each is scoped to the state that shows it (§12).
+  //
+  // The lobby polls session_progress, not the participant list: it needs one
+  // number, and asking for the roll would pull every student's name onto a
+  // projector to render none of them.
   useEffect(() => {
     if (!session) return
     if (session.state === 'LOBBY') {
-      const tick = () => void listParticipants(sessionId).then((p) => setNames(p.map((x) => x.displayName)))
+      const tick = () => void getProgress(sessionId).then(setAnswered)
       tick()
       const timer = window.setInterval(tick, 2000)
       return () => window.clearInterval(timer)
@@ -158,7 +166,7 @@ function ProjectorView({ sessionId }: { sessionId: string }) {
 
   switch (session.state) {
     case 'LOBBY':
-      return <Lobby session={session} names={names} />
+      return <Lobby session={session} joined={answered.participants} />
 
     case 'QUESTION_ACTIVE':
       if (!current) return <Stage><p className="text-4xl">Loading…</p></Stage>
@@ -331,7 +339,7 @@ function ProjectorView({ sessionId }: { sessionId: string }) {
   }
 }
 
-function Lobby({ session, names }: { session: LiveSession; names: string[] }) {
+function Lobby({ session, joined }: { session: LiveSession; joined: number }) {
   const joinUrl = `${window.location.origin}/join/${session.joinCode}`
 
   return (
@@ -347,7 +355,7 @@ function Lobby({ session, names }: { session: LiveSession; names: string[] }) {
           </p>
 
           <p className="mt-auto text-4xl">
-            <span className="tabular font-bold">{names.length}</span>
+            <span className="tabular font-bold">{joined}</span>
             <span className="text-ink-muted"> joined</span>
           </p>
         </div>
@@ -362,15 +370,7 @@ function Lobby({ session, names }: { session: LiveSession; names: string[] }) {
         </div>
       </div>
 
-      {names.length > 0 && (
-        <Footer>
-          <div className="flex flex-wrap gap-x-6 gap-y-2 text-2xl text-ink-muted">
-            {names.slice(-24).map((name, i) => (
-              <span key={`${name}-${i}`}>{name}</span>
-            ))}
-          </div>
-        </Footer>
-      )}
+
     </Stage>
   )
 }
