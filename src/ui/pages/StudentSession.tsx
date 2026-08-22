@@ -168,12 +168,7 @@ export function StudentSession({ sessionId, studentId, displayName, joinCode }: 
       if (answerState.submitted) {
         return (
           <Frame code={joinCode}>
-            <SubmittedView
-              question={question}
-              studentId={studentId}
-              acceptedOptionId={answerState.acceptedOptionId}
-              remainingMs={remainingMs}
-            />
+            <SubmittedView question={question} remainingMs={remainingMs} />
           </Frame>
         )
       }
@@ -377,32 +372,21 @@ function QuestionView({
  *
  * The question and its options are deliberately gone. Nothing about them is
  * actionable any more, and leaving them up invites re-reading, comparing with a
- * neighbour, or hunting for a way to change a final answer. What the student
- * still needs is confirmation that it landed, and how long the wait is.
+ * neighbour, or hunting for a way to change a final answer.
  *
- * Their own choice is echoed back because that is the one thing they may
- * genuinely doubt. It reveals nothing: the letters are shuffled per student
- * (§5.2), so it is not comparable across phones, and correctness is not known
- * to the client until the reveal.
+ * The chosen option is not echoed here either. The reveal is seconds away and
+ * shows it in full, against the correct answer and the rest of the room — so
+ * repeating it now is a second thing to read that answers nothing the reveal
+ * will not, and it puts the student's own answer back on a screen they were just
+ * told to put down.
  */
 function SubmittedView({
   question,
-  studentId,
-  acceptedOptionId,
   remainingMs,
 }: {
   question: ActiveQuestion
-  studentId: string
-  acceptedOptionId: string | null
   remainingMs: number | null
 }) {
-  const options = useMemo(
-    () => shuffleOptionsForStudent(question.options, studentId, question.questionId),
-    [question.options, question.questionId, studentId],
-  )
-  const index = options.findIndex((o) => o.optionId === acceptedOptionId)
-  const chosen = index >= 0 ? options[index] : null
-
   return (
     <div className="py-6">
       <div className="text-center">
@@ -412,21 +396,7 @@ function SubmittedView({
         </p>
       </div>
 
-      {chosen && (
-        <div className="mt-6 rounded-md border border-accent bg-accent-wash px-4 py-3">
-          <p className="text-xs font-medium uppercase tracking-wide text-accent">You answered</p>
-          <div className="mt-1.5 flex items-start gap-2.5 text-[15px]">
-            <span className="mt-px flex h-6 w-6 shrink-0 items-center justify-center rounded border border-accent bg-accent text-xs font-semibold text-white">
-              {OPTION_LETTERS[index]}
-            </span>
-            <span className="min-w-0 flex-1">
-              <MarkdownMath source={chosen.textMd} />
-            </span>
-          </div>
-        </div>
-      )}
-
-      <div className="mt-8 text-center">
+      <div className="mt-10 text-center">
         <p className="text-sm text-ink-muted">Results in</p>
         <p className="tabular mt-1 text-5xl font-semibold">{formatSeconds(remainingMs)}</p>
         <p className="mt-4 text-xs text-ink-faint">
