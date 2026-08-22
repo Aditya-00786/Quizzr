@@ -459,10 +459,10 @@ function RevealView({
   if (pickedOptionId === null) {
     return (
       <div>
-        <QuestionStatement textMd={payload.textMd} />
         <Notice tone="neutral" title="No answer recorded">
           This one counts as unanswered.
         </Notice>
+        <QuestionStatement textMd={payload.textMd} className="mt-4" />
         <Distribution payload={payload} pickedOptionId={null} studentId={studentId} />
       </div>
     )
@@ -474,11 +474,8 @@ function RevealView({
 
   return (
     <div>
-      {/* The question comes back here. It was withheld while the question was
-          open so that being in the room mattered; once it has closed, that
-          reason is gone and a distribution over a question the student can no
-          longer see is just unreadable. */}
-      <QuestionStatement textMd={payload.textMd} />
+      {/* Verdict first. It is the one thing the student opened this screen to
+          learn, and it should not be below a paragraph they have to read past. */}
       <div
         className={[
           'rounded-md border px-4 py-5 text-center',
@@ -489,6 +486,12 @@ function RevealView({
           {correct ? '✓ Correct' : '✗ Incorrect'}
         </p>
       </div>
+
+      {/* Then the question. It was withheld while the question was open so that
+          being in the room mattered; once closed, that reason is gone and a
+          distribution over an unseen question is unreadable. */}
+      <QuestionStatement textMd={payload.textMd} className="mt-4" />
+
       <Distribution payload={payload} pickedOptionId={pickedOptionId} studentId={studentId} />
     </div>
   )
@@ -500,10 +503,18 @@ function RevealView({
  * Absent on sessions revealed before the text was carried in the payload, in
  * which case the screen simply omits it rather than showing an empty box.
  */
-function QuestionStatement({ textMd }: { textMd: string | undefined }) {
+function QuestionStatement({
+  textMd,
+  className = '',
+}: {
+  textMd: string | undefined
+  className?: string
+}) {
   if (!textMd) return null
   return (
-    <div className="mb-4 rounded-md border border-line bg-surface-sunken px-3.5 py-3 text-[15px] leading-snug">
+    <div
+      className={`rounded-md border border-line bg-surface-sunken px-3.5 py-3 text-[15px] leading-snug ${className}`}
+    >
       <MarkdownMath source={textMd} block />
     </div>
   )
@@ -622,7 +633,12 @@ function Distribution({
                     style={{ width: `${(count / max) * 100}%` }}
                   />
                 </span>
-                <span className="tabular shrink-0 text-xs text-ink-muted">{count}</span>
+                {/* Fixed width for the same reason as the projector's tick:
+                    an unreserved count makes a one-digit row's bar longer than a
+                    two-digit row's, for no reason a reader could guess. */}
+                <span className="tabular w-6 shrink-0 text-right text-xs text-ink-muted">
+                  {count}
+                </span>
               </div>
             </li>
           )

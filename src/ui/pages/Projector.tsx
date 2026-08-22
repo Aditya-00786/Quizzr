@@ -229,7 +229,20 @@ function ProjectorView({ sessionId }: { sessionId: string }) {
                           <span className="tabular text-2xl font-bold text-white">{count}</span>
                         </span>
                       </span>
-                      {isCorrect && <span className="shrink-0 text-4xl text-good">✓</span>}
+                      {/* The tick slot is always present, empty when the option
+                          is wrong. Rendering it only on the correct row made
+                          that row's flex-1 track narrower by the tick and its
+                          gap — so two options on one vote each drew visibly
+                          different bars, and the correct one looked like it had
+                          fewer. Reserving the space keeps every track the same
+                          width, which is what makes the lengths comparable at
+                          all. */}
+                      <span
+                        aria-hidden={!isCorrect}
+                        className="w-12 shrink-0 text-center text-4xl text-good"
+                      >
+                        {isCorrect ? '✓' : ''}
+                      </span>
                     </li>
                   )
                 })}
