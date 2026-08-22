@@ -49,8 +49,8 @@ accounts on it — that must not be one mistyped env var away.
 
 | Email | Who | What it's for |
 |---|---|---|
-| `prof.demo@goa.bits-pilani.ac.in` | Prof. Anjali Rao | Owner. Everything, including deletion and settings |
-| `ta.demo@goa.bits-pilani.ac.in` | Vikram Shah | TA. Can run sessions; cannot delete or change settings |
+| `prof.demo@goa.bits-pilani.ac.in` | Prof. Anjali Rao | Owner. Everything, including deletion and settings. The only account that may create courses |
+| `ta.demo@goa.bits-pilani.ac.in` | Vikram Shah | TA. Can run sessions; cannot delete, change settings, or create courses |
 | `f20230101@…` | Aarav Sharma | Section A |
 | `f20230102@…` | Diya Patel | Section A |
 | `f20230103@…` | Kabir Nair | Section A |
@@ -167,5 +167,17 @@ The things a test suite is bad at judging:
   He should land in the live quiz without re-entering the code.
 - **Read the projector from across the room.** Fonts that are fine at desk
   distance are often not.
-- **Try `/admin` as a student.** You should get a dashboard with no courses —
-  signing in there grants nothing, and it is worth confirming that yourself.
+- **Try `/admin` as a student.** You should get "Nothing here for this account"
+  and no New course button — signing in there grants nothing, and it is worth
+  confirming that yourself.
+- **Try creating a course as the TA.** Refused with `ERR_NOT_PLATFORM_STAFF`.
+  Course creation is an allowlist (`platform_staff`), not a course role, so it
+  does not follow from being staff on a course.
+
+To let another account create courses:
+
+```sql
+select public.grant_course_creation('someone@goa.bits-pilani.ac.in', 'why');
+```
+
+Service role or psql only — deliberately not something the app can do.

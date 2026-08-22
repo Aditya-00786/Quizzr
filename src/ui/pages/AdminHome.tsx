@@ -8,7 +8,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createCourse } from '@data/courses.ts'
+import { createCourse, mayCreateCourses } from '@data/courses.ts'
 import { supabase } from '@data/client.ts'
 import {
   Badge,
@@ -43,6 +43,15 @@ export function AdminHome() {
   const queryClient = useQueryClient()
   const [creating, setCreating] = useState(false)
 
+  // Whether this account may create a course at all. The button is hidden
+  // otherwise — not to secure anything (the RPC does that; it is callable
+  // directly with any token) but so the screen stops offering an action that
+  // would only ever fail.
+  const mayCreate = useQuery({
+    queryKey: ['may-create-courses'],
+    queryFn: mayCreateCourses,
+  })
+
   const courses = useQuery({
     queryKey: ['my-courses'],
     queryFn: async (): Promise<MyCourse[]> => {
@@ -60,7 +69,7 @@ export function AdminHome() {
     },
   })
 
-  if (courses.isLoading) {
+  if (courses.isLoading || mayCreate.isLoading) {
     return (
       <AdminShell>
         <LoadingScreen />
@@ -73,7 +82,8 @@ export function AdminHome() {
       <PageHeader
         title="Courses"
         actions={
-          !creating && (
+          !creating &&
+          mayCreate.data && (
             <Button variant="primary" onClick={() => setCreating(true)}>
               New course
             </Button>
@@ -100,17 +110,33 @@ export function AdminHome() {
 
       {(courses.data ?? []).length === 0 && !creating ? (
         <Card>
-          <EmptyState
-            title="No courses yet"
-            action={
-              <Button variant="primary" onClick={() => setCreating(true)}>
-                Create your first course
-              </Button>
-            }
-          >
-            A course holds sections, question banks and quizzes. Students belong to a section, not to
-            the course.
-          </EmptyState>
+          {mayCreate.data ? (
+            <EmptyState
+              title="No courses yet"
+              action={
+                <Button variant="primary" onClick={() => setCreating(true)}>
+                  Create your first course
+                </Button>
+              }
+            >
+              A course holds sections, question banks and quizzes. Students belong to a section, not
+              to the course.
+            </EmptyState>
+          ) : (
+            /* Signed in, campus account, but on nobody's teaching staff. Saying
+               so plainly beats an empty list, which reads like a fault. */
+            <EmptyState title="Nothing here for this account">
+              <p>
+                This page is for teaching staff. You are signed in, but you are not an owner,
+                co-instructor or TA on any course.
+              </p>
+              <p className="mt-2">
+                If you are a student, go to <Link to="/" className="underline">the join page</Link>{' '}
+                and enter the code on the screen. If you should have staff access, ask the course
+                owner to add you.
+              </p>
+            </EmptyState>
+          )}
         </Card>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">

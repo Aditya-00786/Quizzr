@@ -35,7 +35,7 @@ afterAll(async () => {
 }, 60_000)
 
 describe('course creation bootstrap', () => {
-  it('a campus account can create a course and becomes its owner', async () => {
+  it('an allowlisted account can create a course and becomes its owner', async () => {
     // Not a plain insert: the RLS policy on courses requires manage_course on a
     // course that does not exist yet, so creation has to be an RPC that writes
     // the course, its settings and the owner membership together.
@@ -77,6 +77,60 @@ describe('course creation bootstrap', () => {
     })
     expect(data.ok).toBe(false)
     expect(data.error).toBe('ERR_DOMAIN')
+  })
+
+  /**
+   * The reported hole: a student signed in at /admin could create a course and
+   * become its owner, which carries manage_course. §3.1's role model is entirely
+   * course-level and says nothing about who may create the first course, and the
+   * domain check alone authorised every campus account.
+   *
+   * Asserted against the RPC rather than the UI on purpose. The button is
+   * hidden now, but the RPC is callable directly with any student's token, so
+   * the button was never the control.
+   */
+  it('a student cannot create a course, even calling the RPC directly', async () => {
+    const { data, error } = await fx.personas.studentA.client.rpc('create_course', {
+      p_course_code: 'quizzr-rls-harness-student',
+      p_course_name: 'Should not exist',
+    })
+    expect(error).toBeNull()
+    expect(data.ok, JSON.stringify(data)).toBe(false)
+    expect(data.error).toBe('ERR_NOT_PLATFORM_STAFF')
+
+    // And nothing was written on the way to being refused.
+    const created = await admin
+      .from('courses')
+      .select('id')
+      .eq('course_code', 'quizzr-rls-harness-student')
+    expect(created.data).toEqual([])
+  })
+
+  it('a rostered TA cannot create a course either — the powers are separate', async () => {
+    // A TA has real capability inside a course. That must not imply the
+    // platform-level power to stand up new ones.
+    const { data } = await fx.personas.ta.client.rpc('create_course', {
+      p_course_code: 'quizzr-rls-harness-ta',
+      p_course_name: 'Should not exist',
+    })
+    expect(data.ok).toBe(false)
+    expect(data.error).toBe('ERR_NOT_PLATFORM_STAFF')
+  })
+
+  it('tells each account whether it may create courses, and nothing about others', async () => {
+    const asOwner = await fx.personas.owner.client.rpc('may_create_courses')
+    expect(asOwner.data).toBe(true)
+
+    for (const persona of [fx.personas.studentA, fx.personas.ta, fx.personas.coInstructor]) {
+      const r = await persona.client.rpc('may_create_courses')
+      expect(r.data, persona.label).toBe(false)
+    }
+
+    // The allowlist itself is not readable through the API — knowing who the
+    // staff are is not a student's business, and the yes/no takes no argument
+    // so it cannot be used to enumerate.
+    const listed = await fx.personas.studentA.client.from('platform_staff').select('email')
+    expect(listed.data ?? []).toEqual([])
   })
 })
 

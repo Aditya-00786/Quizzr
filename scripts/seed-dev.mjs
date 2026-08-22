@@ -84,8 +84,8 @@ function isLocalKey(key) {
 // the cast
 
 const STAFF = [
-  { email: `prof.demo@${DOMAIN}`, name: 'Prof. Anjali Rao', role: 'owner', note: 'Owner — full control, including deletion and settings' },
-  { email: `ta.demo@${DOMAIN}`, name: 'Vikram Shah', role: 'ta', note: 'TA — can run sessions, cannot delete or change settings' },
+  { email: `prof.demo@${DOMAIN}`, name: 'Prof. Anjali Rao', role: 'owner', note: 'Owner + may create courses' },
+  { email: `ta.demo@${DOMAIN}`, name: 'Vikram Shah', role: 'ta', note: 'TA — runs sessions; no delete, no settings, no new courses' },
 ]
 
 const STUDENTS = [
@@ -167,6 +167,9 @@ async function deleteUsersByEmail(emails) {
 async function clean() {
   // The course cascades to sections, roster, banks, quizzes, sessions, answers.
   must(await admin.from('courses').delete().eq('course_code', COURSE_CODE), 'delete course')
+  for (const person of STAFF) {
+    await admin.rpc('revoke_course_creation', { p_email: person.email })
+  }
   await deleteUsersByEmail(ALL.map((p) => p.email))
 }
 
@@ -380,6 +383,19 @@ async function seed() {
     ),
     'session_questions',
   )
+
+  // ---- who may create courses.
+  //
+  // Platform-level and allowlisted, so it does not follow from being an owner of
+  // this course — a fresh seed would otherwise leave nobody able to create the
+  // next one. Only the professor gets it: the TA has real capability inside the
+  // course and still cannot stand up new ones, which is the distinction worth
+  // being able to see in the demo.
+  const grant = await admin.rpc('grant_course_creation', {
+    p_email: STAFF[0].email,
+    p_note: 'demo seed',
+  })
+  if (grant.error) throw new Error(`grant_course_creation: ${grant.error.message}`)
 
   // ---- auth users
   for (const person of ALL) {

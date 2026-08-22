@@ -88,6 +88,20 @@ export async function getCourse(courseId: string): Promise<Course> {
  * insert has nothing to authorise against. It also means a failure halfway
  * cannot leave a course its own creator is unable to see.
  */
+/**
+ * Whether this account may create courses at all.
+ *
+ * Platform-level, so it does not come from `my_capabilities` — that answers
+ * questions about one course, and this is the question of whether any course can
+ * exist yet. The UI uses it to decide what to offer; the RPC enforces it
+ * regardless (§3.1 leaves this unspecified — see the allowlist migration).
+ */
+export async function mayCreateCourses(): Promise<boolean> {
+  const { data, error } = await supabase.rpc('may_create_courses')
+  if (error) throw new Error(`mayCreateCourses: ${error.message}`)
+  return data === true
+}
+
 export async function createCourse(input: {
   courseCode: string
   courseName: string

@@ -326,6 +326,16 @@ export async function seed(): Promise<Fixture> {
     display_name: 'Student B.',
   })
 
+  // Course creation is platform-level and allowlisted (it is not derivable from
+  // course_members, which is per-course). The owner persona is the one that
+  // tests the legitimate path, so it goes on the list; every other persona
+  // deliberately stays off it.
+  const granted = await admin.rpc('grant_course_creation', {
+    p_email: emails.owner,
+    p_note: 'rls harness',
+  })
+  if (granted.error) throw new Error(`grant_course_creation: ${granted.error.message}`)
+
   const personas = {
     studentA: await createPersona(admin, 'studentA', emails.studentA, 'Student A'),
     studentB: await createPersona(admin, 'studentB', emails.studentB, 'Student B'),
@@ -374,6 +384,13 @@ export async function teardown(fixture: Fixture): Promise<void> {
     .eq('id', fixture.courseId)
   if ((remaining.count ?? 0) > 0) {
     throw new Error(`teardown left course ${fixture.courseId} in place`)
+  }
+
+  const revoked = await admin.rpc('revoke_course_creation', {
+    p_email: fixture.personas.owner.email,
+  })
+  if (revoked.error) {
+    throw new Error(`teardown failed to revoke course creation: ${revoked.error.message}`)
   }
 
   for (const persona of Object.values(fixture.personas)) {

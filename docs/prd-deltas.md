@@ -198,3 +198,29 @@ access-request path.
 A wrong pattern here does not fail loudly — it derives a plausible email for the
 wrong person, and the first symptom is a graded quiz attributed to somebody else.
 So no pattern is added from an inferred shape.
+
+## 23. Course creation needs a platform-level allowlist
+
+§3.1's role model is entirely course-level — owner, co-instructor and TA, all
+scoped to a course that already exists — and every capability derives from
+`course_members`. It never says who may bring the first course into being, and
+before any course exists there is nothing to derive from.
+
+Phase 1 filled that gap with the domain check, which authorised all ~4000 campus
+accounts: any student could sign in at `/admin` and create a course, becoming its
+owner and so holding `manage_course` inside it.
+
+Added `platform_staff`, an operator-managed email allowlist, checked by
+`create_course()`. Rejected inferring staff from the email shape — student
+addresses are regular (§3.4) so it would mostly work, and "mostly" is the
+problem: a PhD student who TAs, a visiting instructor, or a format change moves
+the boundary silently. Also rejected letting existing staff add more staff, which
+turns one compromised instructor account into an escalation path.
+
+Note that being a TA does not confer it either. Running sessions inside a course
+and standing up new courses are different powers, and the tests assert that.
+
+Managed with `grant_course_creation(email, note)` / `revoke_course_creation(email)`,
+service-role only, both audit-logged. Revoking does not touch courses already
+owned — that would orphan a running course.
+
