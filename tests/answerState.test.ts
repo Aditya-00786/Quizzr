@@ -18,6 +18,81 @@ function answer(state: AnswerProgress, questionId: string, optionId: string): An
   )
 }
 
+describe('choosing, then submitting', () => {
+  it('does not lock anything when an option is merely chosen', () => {
+    const state = applyAnswerEvent(noAnswers, { kind: 'selected', questionId: Q1, optionId: A })
+    const q1 = answerStateFor(state, Q1)
+
+    expect(q1.selectedOptionId).toBe(A)
+    // The whole point: a choice is not a commitment.
+    expect(q1.locked).toBe(false)
+    expect(q1.submitted).toBe(false)
+    expect(q1.sendingOptionId).toBeNull()
+  })
+
+  it('lets the student change their mind before submitting', () => {
+    const state = applyAnswerEvent(
+      applyAnswerEvent(noAnswers, { kind: 'selected', questionId: Q1, optionId: A }),
+      { kind: 'selected', questionId: Q1, optionId: B },
+    )
+
+    expect(answerStateFor(state, Q1).selectedOptionId).toBe(B)
+    expect(answerStateFor(state, Q1).locked).toBe(false)
+  })
+
+  it('ignores a tap that lands after the answer is away', () => {
+    const sent = applyAnswerEvent(
+      applyAnswerEvent(noAnswers, { kind: 'selected', questionId: Q1, optionId: A }),
+      { kind: 'sending', questionId: Q1, optionId: A },
+    )
+    // A tap racing the round trip must not change what was sent.
+    const raced = applyAnswerEvent(sent, { kind: 'selected', questionId: Q1, optionId: B })
+    expect(answerStateFor(raced, Q1).selectedOptionId).toBe(A)
+
+    const done = applyAnswerEvent(sent, { kind: 'accepted', questionId: Q1, optionId: A })
+    const after = applyAnswerEvent(done, { kind: 'selected', questionId: Q1, optionId: B })
+    expect(answerStateFor(after, Q1).acceptedOptionId).toBe(A)
+    expect(answerStateFor(after, Q1).selectedOptionId).toBe(A)
+  })
+
+  it('marks the answer submitted only once the server accepts', () => {
+    const sending = applyAnswerEvent(
+      applyAnswerEvent(noAnswers, { kind: 'selected', questionId: Q1, optionId: A }),
+      { kind: 'sending', questionId: Q1, optionId: A },
+    )
+    // In flight: locked, but the question is NOT hidden yet — nothing is
+    // confirmed, and a refusal has to be able to put them back on it.
+    expect(answerStateFor(sending, Q1).locked).toBe(true)
+    expect(answerStateFor(sending, Q1).submitted).toBe(false)
+
+    const accepted = applyAnswerEvent(sending, { kind: 'accepted', questionId: Q1, optionId: A })
+    expect(answerStateFor(accepted, Q1).submitted).toBe(true)
+  })
+
+  it('keeps the choice after a refusal so a retry is one tap', () => {
+    const refused = applyAnswerEvent(
+      applyAnswerEvent(
+        applyAnswerEvent(noAnswers, { kind: 'selected', questionId: Q1, optionId: A }),
+        { kind: 'sending', questionId: Q1, optionId: A },
+      ),
+      { kind: 'refused', questionId: Q1, reason: 'ERR_NETWORK' },
+    )
+    const q1 = answerStateFor(refused, Q1)
+
+    expect(q1.selectedOptionId).toBe(A)
+    expect(q1.locked).toBe(false)
+    expect(q1.submitted).toBe(false)
+    expect(q1.refusedReason).toBe('ERR_NETWORK')
+  })
+
+  it('does not carry a choice onto the next question', () => {
+    const state = applyAnswerEvent(noAnswers, { kind: 'selected', questionId: Q1, optionId: A })
+
+    expect(answerStateFor(state, Q2).selectedOptionId).toBeNull()
+    expect(answerStateFor(state, Q2).locked).toBe(false)
+  })
+})
+
 describe('answer progress, per question', () => {
   it('locks the options the moment a tap is in flight', () => {
     const state = applyAnswerEvent(noAnswers, { kind: 'sending', questionId: Q1, optionId: A })

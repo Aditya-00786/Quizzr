@@ -6,9 +6,13 @@
  * the server has already decided.
  *
  * Two consequences visible in the code below:
- *   - "Submitted" appears only after the server acknowledges, never on tap
- *     (§8.2). The tap locks the UI locally so the student cannot double-answer,
- *     but the word itself waits for the round trip.
+ *   - Choosing and submitting are two steps. A tap selects and can be changed;
+ *     Submit sends it and is final. "Submitted" appears only after the server
+ *     acknowledges, never on the tap (§8.2).
+ *   - Once submitted, the question and its options are hidden until the question
+ *     closes. There is nothing left to decide, and leaving it on screen invites
+ *     re-reading it, comparing with a neighbour, or hunting for a way to change
+ *     an answer that is already final.
  *   - The verdict comes from comparing the student's own stored option_id
  *     against reveal_payload.correctOptionIds. The phone never learns which
  *     option is correct before the question closes, and never queries `answers`
@@ -32,7 +36,7 @@ import {
   type PublicSessionState,
 } from '@data/student.ts'
 import { getLeaderboardTop, getOwnStanding, type LeaderboardRow, type OwnStanding } from '@data/liveSession.ts'
-import { Badge, Notice, Spinner } from '../components/primitives.tsx'
+import { Badge, Button, Notice, Spinner } from '../components/primitives.tsx'
 import { MarkdownMath, preloadMathFonts } from '../components/MarkdownMath.tsx'
 import { useCountdown, useServerClock, formatSeconds } from '../hooks/useServerClock.ts'
 
@@ -49,6 +53,13 @@ export function StudentSession({ sessionId, studentId, displayName, joinCode }: 
   const { clock } = useServerClock()
   const [session, setSession] = useState<PublicSessionState | null>(null)
   const [question, setQuestion] = useState<ActiveQuestion | null>(null)
+
+  // The most recent question stays behind after `question` is cleared, so the
+  // reveal can show what the options actually SAID rather than just their
+  // letters. The snapshot is already on the phone; the distribution payload
+  // carries only option ids and counts, and widening it would put question text
+  // on the wire twice.
+  const [lastQuestion, setLastQuestion] = useState<ActiveQuestion | null>(null)
 
   // What this student sent and what the server took, per question. Kept locally
   // because the phone cannot read `answers` back — which is also what makes the
@@ -73,6 +84,7 @@ export function StudentSession({ sessionId, studentId, displayName, joinCode }: 
     if (next?.state === 'QUESTION_ACTIVE') {
       const active = await getActiveQuestion(sessionId)
       setQuestion(active.ok ? active : null)
+      if (active.ok) setLastQuestion(active)
     } else if (next?.state !== 'PAUSED') {
       // Keep the question while paused so the screen does not flash empty.
       setQuestion(null)
@@ -95,6 +107,16 @@ export function StudentSession({ sessionId, studentId, displayName, joinCode }: 
 
   const { remainingMs } = useCountdown(question?.deadlineAt ?? null, clock)
   const transition = useCountdown(session?.nextQuestionStartAt ?? null, clock)
+
+  const select = useCallback(
+    (optionId: string) => {
+      if (!question) return
+      setAnswers((a) =>
+        applyAnswerEvent(a, { kind: 'selected', questionId: question.questionId, optionId }),
+      )
+    },
+    [question],
+  )
 
   const submit = useCallback(
     async (optionId: string) => {
@@ -142,6 +164,19 @@ export function StudentSession({ sessionId, studentId, displayName, joinCode }: 
 
     case 'QUESTION_ACTIVE':
       if (!question) return <Frame code={joinCode}><Loading label="Loading question" /></Frame>
+      // Submitted: the question goes away and the wait begins. Deciding is over.
+      if (answerState.submitted) {
+        return (
+          <Frame code={joinCode}>
+            <SubmittedView
+              question={question}
+              studentId={studentId}
+              acceptedOptionId={answerState.acceptedOptionId}
+              remainingMs={remainingMs}
+            />
+          </Frame>
+        )
+      }
       return (
         <Frame code={joinCode}>
           <QuestionView
@@ -149,7 +184,8 @@ export function StudentSession({ sessionId, studentId, displayName, joinCode }: 
             studentId={studentId}
             remainingMs={remainingMs}
             answerState={answerState}
-            onPick={submit}
+            onSelect={select}
+            onSubmit={submit}
           />
         </Frame>
       )
@@ -157,7 +193,12 @@ export function StudentSession({ sessionId, studentId, displayName, joinCode }: 
     case 'SHOWING_STATS':
       return (
         <Frame code={joinCode}>
-          <RevealView session={session} pickedOptionId={pickedOptionIdFor(session, answers.accepted)} />
+          <RevealView
+            session={session}
+            pickedOptionId={pickedOptionIdFor(session, answers.accepted)}
+            question={lastQuestion}
+            studentId={studentId}
+          />
         </Frame>
       )
 
@@ -221,15 +262,17 @@ function QuestionView({
   studentId,
   remainingMs,
   answerState,
-  onPick,
+  onSelect,
+  onSubmit,
 }: {
   question: ActiveQuestion
   studentId: string
   remainingMs: number | null
   answerState: QuestionAnswerState
-  onPick: (optionId: string) => void
+  onSelect: (optionId: string) => void
+  onSubmit: (optionId: string) => void
 }) {
-  const { sendingOptionId, acceptedOptionId, refusedReason, locked } = answerState
+  const { selectedOptionId, sendingOptionId, refusedReason, locked } = answerState
   // §5.2 — deterministic per-student order, stable across reloads. The submitted
   // value is the option id; the display position is never transmitted.
   const options = useMemo(
@@ -262,19 +305,18 @@ function QuestionView({
 
       <ul className="mt-5 space-y-2.5">
         {options.map((option, i) => {
-          const isPicked =
-            acceptedOptionId === option.optionId || sendingOptionId === option.optionId
+          const isChosen = selectedOptionId === option.optionId
           return (
             <li key={option.optionId}>
               <button
                 type="button"
                 disabled={locked}
-                onClick={() => onPick(option.optionId)}
-                aria-pressed={isPicked}
+                onClick={() => onSelect(option.optionId)}
+                aria-pressed={isChosen}
                 className={[
                   'flex w-full items-start gap-3 rounded-md border px-4 py-3.5 text-left text-[15px] transition-colors',
-                  isPicked
-                    ? 'border-accent bg-accent-wash'
+                  isChosen
+                    ? 'border-accent bg-accent-wash ring-1 ring-accent'
                     : locked
                       ? 'border-line opacity-50'
                       : 'border-line-strong active:bg-surface-sunken',
@@ -285,7 +327,7 @@ function QuestionView({
                 <span
                   className={[
                     'mt-px flex h-6 w-6 shrink-0 items-center justify-center rounded border text-xs font-semibold',
-                    isPicked ? 'border-accent text-accent' : 'border-line-strong text-ink-muted',
+                    isChosen ? 'border-accent bg-accent text-white' : 'border-line-strong text-ink-muted',
                   ].join(' ')}
                 >
                   {OPTION_LETTERS[i]}
@@ -299,19 +341,97 @@ function QuestionView({
         })}
       </ul>
 
-      <div className="mt-5 min-h-6 text-center text-sm" aria-live="polite">
-        {/* "Submitted" only after the server acknowledges — never on tap. */}
-        {acceptedOptionId ? (
-          <span className="font-medium text-good">✓ Submitted</span>
-        ) : sendingOptionId ? (
-          <span className="flex items-center justify-center gap-2 text-ink-muted">
-            <Spinner /> Sending
-          </span>
-        ) : refusedReason ? (
-          <span className="text-bad">{explainSubmitError(refusedReason)}</span>
+      {/* The Submit button appears only once something is chosen, so the screen
+          asks for one thing at a time: choose, then confirm. */}
+      <div className="mt-5">
+        {selectedOptionId ? (
+          <Button
+            variant="primary"
+            className="w-full"
+            busy={sendingOptionId !== null}
+            disabled={locked}
+            onClick={() => onSubmit(selectedOptionId)}
+          >
+            {sendingOptionId ? 'Submitting' : 'Submit answer'}
+          </Button>
         ) : (
-          <span className="text-ink-faint">Tap an answer to lock it in</span>
+          <p className="py-2 text-center text-sm text-ink-faint">
+            Choose an answer, then press Submit.
+          </p>
         )}
+      </div>
+
+      <div className="mt-3 min-h-5 text-center text-sm" aria-live="polite">
+        {refusedReason ? (
+          <span className="text-bad">{explainSubmitError(refusedReason)}</span>
+        ) : selectedOptionId && !locked ? (
+          <span className="text-ink-faint">You can change your choice until you submit.</span>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * After submitting, and until the question closes.
+ *
+ * The question and its options are deliberately gone. Nothing about them is
+ * actionable any more, and leaving them up invites re-reading, comparing with a
+ * neighbour, or hunting for a way to change a final answer. What the student
+ * still needs is confirmation that it landed, and how long the wait is.
+ *
+ * Their own choice is echoed back because that is the one thing they may
+ * genuinely doubt. It reveals nothing: the letters are shuffled per student
+ * (§5.2), so it is not comparable across phones, and correctness is not known
+ * to the client until the reveal.
+ */
+function SubmittedView({
+  question,
+  studentId,
+  acceptedOptionId,
+  remainingMs,
+}: {
+  question: ActiveQuestion
+  studentId: string
+  acceptedOptionId: string | null
+  remainingMs: number | null
+}) {
+  const options = useMemo(
+    () => shuffleOptionsForStudent(question.options, studentId, question.questionId),
+    [question.options, question.questionId, studentId],
+  )
+  const index = options.findIndex((o) => o.optionId === acceptedOptionId)
+  const chosen = index >= 0 ? options[index] : null
+
+  return (
+    <div className="py-6">
+      <div className="text-center">
+        <p className="text-lg font-semibold text-good">✓ Answer submitted</p>
+        <p className="mt-1 text-sm text-ink-muted">
+          Question {question.index + 1} of {question.total}
+        </p>
+      </div>
+
+      {chosen && (
+        <div className="mt-6 rounded-md border border-accent bg-accent-wash px-4 py-3">
+          <p className="text-xs font-medium uppercase tracking-wide text-accent">You answered</p>
+          <div className="mt-1.5 flex items-start gap-2.5 text-[15px]">
+            <span className="mt-px flex h-6 w-6 shrink-0 items-center justify-center rounded border border-accent bg-accent text-xs font-semibold text-white">
+              {OPTION_LETTERS[index]}
+            </span>
+            <span className="min-w-0 flex-1">
+              <MarkdownMath source={chosen.textMd} />
+            </span>
+          </div>
+        </div>
+      )}
+
+      <div className="mt-8 text-center">
+        <p className="text-sm text-ink-muted">Results in</p>
+        <p className="tabular mt-1 text-5xl font-semibold">{formatSeconds(remainingMs)}</p>
+        <p className="mt-4 text-xs text-ink-faint">
+          Waiting for the rest of the room. You can put your phone down.
+        </p>
       </div>
     </div>
   )
@@ -320,9 +440,14 @@ function QuestionView({
 function RevealView({
   session,
   pickedOptionId,
+  question,
+  studentId,
 }: {
   session: PublicSessionState
   pickedOptionId: string | null
+  /** The question just closed, kept so the options can be shown in full. */
+  question: ActiveQuestion | null
+  studentId: string
 }) {
   const payload = session.revealPayload as
     | {
@@ -351,7 +476,12 @@ function RevealView({
         <Notice tone="neutral" title="No answer recorded">
           This one counts as unanswered.
         </Notice>
-        <Distribution payload={payload} pickedOptionId={null} />
+        <Distribution
+          payload={payload}
+          pickedOptionId={null}
+          question={question}
+          studentId={studentId}
+        />
       </div>
     )
   }
@@ -372,50 +502,114 @@ function RevealView({
           {correct ? '✓ Correct' : '✗ Incorrect'}
         </p>
       </div>
-      <Distribution payload={payload} pickedOptionId={pickedOptionId} />
+      <Distribution
+        payload={payload}
+        pickedOptionId={pickedOptionId}
+        question={question}
+        studentId={studentId}
+      />
     </div>
   )
 }
 
+/**
+ * How the room answered, with the options spelled out.
+ *
+ * Bar charts labelled A/B/C/D were unreadable here: the reveal arrives after the
+ * question has been taken off screen, so there was nothing left to map a letter
+ * back onto — and because the order is per-student (§5.2), a letter is not even
+ * a shared reference with the person sitting next door.
+ *
+ * The text comes from the snapshot the phone already holds. The reveal payload
+ * carries only option ids and counts, and it stays that way; the ordering here
+ * follows the student's own shuffle so the list matches what they saw.
+ */
 function Distribution({
   payload,
   pickedOptionId,
+  question,
+  studentId,
 }: {
   payload: { distribution: Record<string, number>; correctOptionIds: string[]; answered: number }
   pickedOptionId: string | null
+  question: ActiveQuestion | null
+  studentId: string
 }) {
-  const entries = Object.entries(payload.distribution)
-  const max = Math.max(1, ...entries.map(([, n]) => n))
+  const rows = useMemo(() => {
+    const counts = payload.distribution
+    // A student admitted mid-question has no snapshot to name the options with;
+    // fall back to the payload's own order rather than showing nothing.
+    if (!question) {
+      return Object.keys(counts).map((optionId) => ({ optionId, textMd: null }))
+    }
+    return shuffleOptionsForStudent(question.options, studentId, question.questionId)
+      .filter((o) => o.optionId in counts)
+      .map((o) => ({ optionId: o.optionId, textMd: o.textMd }))
+  }, [payload.distribution, question, studentId])
+
+  const max = Math.max(1, ...Object.values(payload.distribution))
+  const participants =
+    'participants' in payload ? (payload as { participants: number }).participants : null
 
   return (
     <div className="mt-5">
-      <p className="mb-2 text-xs font-medium uppercase tracking-wide text-ink-faint">
+      <p className="mb-2.5 text-xs font-medium uppercase tracking-wide text-ink-faint">
         How the room answered
       </p>
-      <ul className="space-y-2">
-        {entries.map(([optionId, count], i) => {
-          const isCorrect = payload.correctOptionIds.includes(optionId)
-          const isMine = optionId === pickedOptionId
+      <ul className="space-y-2.5">
+        {rows.map((row, i) => {
+          const count = payload.distribution[row.optionId] ?? 0
+          const isCorrect = payload.correctOptionIds.includes(row.optionId)
+          const isMine = row.optionId === pickedOptionId
           return (
-            <li key={optionId} className="flex items-center gap-2 text-sm">
-              <span className="w-4 shrink-0 text-xs font-medium text-ink-faint">
-                {OPTION_LETTERS[i]}
-              </span>
-              <span className="h-4 flex-1 overflow-hidden rounded bg-surface-sunken">
+            <li
+              key={row.optionId}
+              className={[
+                'rounded-md border px-3 py-2.5',
+                isCorrect ? 'border-good bg-good-wash' : 'border-line',
+              ].join(' ')}
+            >
+              <div className="flex items-start gap-2.5">
                 <span
-                  className={`block h-full ${isCorrect ? 'bg-good' : 'bg-line-strong'}`}
-                  style={{ width: `${(count / max) * 100}%` }}
-                />
-              </span>
-              <span className="tabular w-8 shrink-0 text-right text-xs text-ink-muted">{count}</span>
-              {isMine && <span className="shrink-0 text-xs text-accent">you</span>}
+                  className={[
+                    'mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded border text-[11px] font-semibold',
+                    isCorrect ? 'border-good text-good' : 'border-line-strong text-ink-muted',
+                  ].join(' ')}
+                >
+                  {OPTION_LETTERS[i]}
+                </span>
+                <span className="min-w-0 flex-1 text-sm">
+                  {row.textMd === null ? (
+                    <span className="text-ink-faint">Option {OPTION_LETTERS[i]}</span>
+                  ) : (
+                    <MarkdownMath source={row.textMd} />
+                  )}
+                </span>
+                {isCorrect && (
+                  <span className="shrink-0 text-xs font-medium text-good">correct</span>
+                )}
+                {isMine && !isCorrect && (
+                  <span className="shrink-0 text-xs font-medium text-accent">you</span>
+                )}
+                {isMine && isCorrect && (
+                  <span className="shrink-0 text-xs font-medium text-good">· you</span>
+                )}
+              </div>
+              <div className="mt-2 flex items-center gap-2">
+                <span className="h-2 flex-1 overflow-hidden rounded-full bg-surface-sunken">
+                  <span
+                    className={`block h-full rounded-full ${isCorrect ? 'bg-good' : 'bg-line-strong'}`}
+                    style={{ width: `${(count / max) * 100}%` }}
+                  />
+                </span>
+                <span className="tabular shrink-0 text-xs text-ink-muted">{count}</span>
+              </div>
             </li>
           )
         })}
       </ul>
       <p className="mt-3 text-xs text-ink-faint">
-        {payload.answered} of {'participants' in payload ? (payload as { participants: number }).participants : '—'}{' '}
-        answered
+        {payload.answered} of {participants ?? '—'} answered
       </p>
     </div>
   )

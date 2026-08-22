@@ -116,6 +116,28 @@ was served from `localhost` rather than the LAN address. If it looks right but
 still fails, the laptop firewall is blocking port 54321 — macOS prompts for this
 the first time and remembers a refusal.
 
+## After restarting Docker
+
+Two things do not survive `supabase stop` (or Docker quitting), and both fail in
+ways that look like code bugs:
+
+```bash
+npx supabase functions serve
+```
+
+Without it, every Edge Function returns `503` at the gateway and 37 integration
+tests fail.
+
+```sql
+select jsonb_pretty(public.configure_watchdog(
+  'http://supabase_kong_Quizzr:8000/functions/v1/advance_session',
+  '<local anon key>'));
+```
+
+`watchdog_auth_key` is not in a migration — it holds a key, so it is
+configuration. Without it the watchdog gets `401` at the gateway and acceptance
+test 45 fails. Expect `willPassGatewayAuth: true`.
+
 ## Running the test suites alongside
 
 `npm run test:rls` and the load tests create their own disposable data under
@@ -128,7 +150,10 @@ they run.
 The things a test suite is bad at judging:
 
 - **Answer a question with one thumb, standing up.** Are the option targets big
-  enough? This is the single most important thing on this list.
+  enough, and is Submit reachable without shifting your grip? This is the single
+  most important thing on this list.
+- **Change your mind before submitting.** Tapping an option chooses it; only
+  Submit sends it. Nothing should lock until then.
 - **Watch the countdown on a phone and the projector at once.** They should
   agree — they are both driven by `deadline_at`, not by local timers.
 - **Lock the phone mid-question, unlock it after the deadline.** §3.6 says the
