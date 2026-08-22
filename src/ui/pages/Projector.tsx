@@ -411,16 +411,24 @@ function Podium({ rows }: { rows: LeaderboardRow[] }) {
     <div className="mt-2 flex flex-1 flex-col">
       <div className="flex items-end justify-center gap-8">
         {podiumDisplayOrder(steps).map((step) => (
-          <div key={step.rank} className="flex w-1/4 flex-col items-center">
+          <div key={step.rank} className="flex min-w-0 flex-1 flex-col items-center">
             {/* Names above the block, so the tallest step does not push its own
                 label off the top of the board. */}
             <div className="mb-4 w-full text-center">
-              {/* Wraps at spaces, which is the default — NOT break-words, which
-                  also breaks INSIDE a word and turned "Venkataraman" into
-                  "Venkatara / man" on the board. Sized so a long single word
-                  still fits a step's width rather than needing that. */}
+              {/* Two things keep a long name centred over its step.
+                  The column is flex-1 rather than w-1/4, so the three steps use
+                  the whole board instead of 75% of it — at 1280 that is 360px a
+                  step rather than 180, and "Venkataraman" (197px at this size)
+                  fits on one line instead of overflowing.
+                  And break-words as a backstop: a line WIDER than its box cannot
+                  be centred — it overflows to the right — so a name that still
+                  does not fit must break rather than sit off-centre. It only
+                  triggers when the word genuinely cannot fit. */}
               {step.entries.map((entry) => (
-                <p key={entry.displayName} className="text-3xl font-semibold leading-tight">
+                <p
+                  key={entry.displayName}
+                  className="break-words text-3xl font-semibold leading-tight"
+                >
                   {entry.displayName}
                 </p>
               ))}
