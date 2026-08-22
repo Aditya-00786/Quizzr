@@ -22,6 +22,7 @@ import {
   watchSessionRow,
 } from '@data/liveSession.ts'
 import { supabase } from '@data/client.ts'
+import { myCapabilities } from '@data/courses.ts'
 import type { SessionState, TransitionAction } from '@core/types.ts'
 import { Badge, Button, Card, Notice, Table } from '../components/primitives.tsx'
 import { MarkdownMath } from '../components/MarkdownMath.tsx'
@@ -48,16 +49,14 @@ export function LiveControl() {
   // Without this, anyone who knows a session URL gets a control panel shell:
   // every button is refused by the database, but the screen implies otherwise.
   // The route guard only checks that you are signed in, not what you may do.
+  // Narrowed into a local first: the query is disabled until it is known, and
+  // a non-null assertion on an optional chain is exactly the kind of "it cannot
+  // be undefined here" that stops being true after the next edit.
+  const capabilityCourseId = session.data?.courseId ?? null
   const capabilities = useQuery({
-    queryKey: ['capabilities', session.data?.courseId],
-    enabled: Boolean(session.data?.courseId),
-    queryFn: async (): Promise<Set<string>> => {
-      const { data, error } = await supabase.rpc('my_capabilities', {
-        p_course_id: session.data!.courseId,
-      })
-      if (error) throw new Error(error.message)
-      return new Set((data ?? []) as string[])
-    },
+    queryKey: ['capabilities', capabilityCourseId],
+    enabled: capabilityCourseId !== null,
+    queryFn: () => myCapabilities(capabilityCourseId as string),
   })
 
   const questions = useQuery({
@@ -149,7 +148,7 @@ export function LiveControl() {
     )
   }
 
-  if (!capabilities.data?.has('run_sessions')) {
+  if (!capabilities.data?.includes('run_sessions')) {
     return (
       <AdminShell>
         <NoCapability capability="run_sessions" />
@@ -208,7 +207,7 @@ export function LiveControl() {
         </div>
       </div>
 
-      {capabilities.data?.has('manage_course') && <VoidNotices courseId={live.courseId} />}
+      {capabilities.data?.includes('manage_course') && <VoidNotices courseId={live.courseId} />}
 
       {lastError && (
         <Notice tone="warn" title="That action did not apply" className="mb-4">
@@ -310,7 +309,7 @@ export function LiveControl() {
                       questionId={current.questionId}
                       questionNumber={(live.currentIndex ?? 0) + 1}
                       isVoided={current.voidedAt !== null}
-                      canReverse={capabilities.data?.has('manage_course') ?? false}
+                      canReverse={capabilities.data?.includes('manage_course') ?? false}
                       onDone={() => {
                         void queryClient.invalidateQueries({ queryKey: ['session-questions', sessionId] })
                         void queryClient.invalidateQueries({ queryKey: ['live-session', sessionId] })

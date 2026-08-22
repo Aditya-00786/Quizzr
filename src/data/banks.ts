@@ -119,6 +119,23 @@ export async function createBank(input: {
   return { bankId, draftVersionId }
 }
 
+/**
+ * The course a bank belongs to, for gating /admin/banks/:bankId.
+ *
+ * Returns null when the row is not visible, which RLS makes equivalent to "not
+ * yours" — so the caller does not need to distinguish a missing bank from a
+ * forbidden one, and must not leak which it was.
+ */
+export async function getBankCourseId(bankId: string): Promise<string | null> {
+  const { data, error } = await supabase
+    .from('question_banks')
+    .select('course_id')
+    .eq('id', bankId)
+    .maybeSingle()
+  if (error) return null
+  return (data?.course_id as string | undefined) ?? null
+}
+
 export async function listVersions(bankId: string): Promise<BankVersion[]> {
   const rows = assertOk(
     await supabase

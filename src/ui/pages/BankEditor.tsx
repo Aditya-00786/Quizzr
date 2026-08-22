@@ -16,7 +16,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   createQuestion,
   deleteQuestion,
-  listBanks,
+  getBankCourseId,
   listQuestions,
   listVersions,
   publishBank,
@@ -39,28 +39,42 @@ import {
 import { MarkdownMath, findLatexErrors } from '../components/MarkdownMath.tsx'
 import { AdminShell } from '../components/AdminShell.tsx'
 import { LoadingScreen } from '../auth/AuthProvider.tsx'
+import { NotAuthorised, RequireCourseCapability } from '../auth/RequireStaff.tsx'
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
 
+/**
+ * This route had no capability check at all. The bank's contents are protected
+ * by RLS — including is_correct, which has no student-readable path (§3.7) — but
+ * the editor shell rendered for anyone with the URL.
+ */
 export function BankEditor() {
   const { bankId = '' } = useParams()
+
+  const owningCourse = useQuery({
+    queryKey: ['bank-course', bankId],
+    queryFn: () => getBankCourseId(bankId),
+    retry: false,
+  })
+
+  if (owningCourse.isLoading) return <LoadingScreen />
+  if (!owningCourse.data) {
+    return <NotAuthorised detail="This question bank is not available to your account." />
+  }
+
+  return (
+    <RequireCourseCapability courseId={owningCourse.data} capability="author_banks">
+      <BankWorkspace bankId={bankId} />
+    </RequireCourseCapability>
+  )
+}
+
+function BankWorkspace({ bankId }: { bankId: string }) {
   const queryClient = useQueryClient()
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null)
   const [editing, setEditing] = useState<QuestionDraft | 'new' | null>(null)
 
   const versions = useQuery({ queryKey: ['versions', bankId], queryFn: () => listVersions(bankId) })
-
-  // The bank row itself carries the defaults a question inherits.
-  const bank = useQuery({
-    queryKey: ['bank', bankId],
-    queryFn: async () => {
-      const all = await listBanks(
-        (await listVersions(bankId))[0]?.bankId === bankId ? '' : '',
-      ).catch(() => [])
-      return all.find((b) => b.id === bankId) ?? null
-    },
-    enabled: false,
-  })
 
   const versionId =
     selectedVersionId ?? versions.data?.find((v) => !v.isPublished)?.id ?? versions.data?.[0]?.id ?? null
@@ -223,10 +237,6 @@ export function BankEditor() {
           }}
         />
       )}
-
-      {/* Silences the unused-query warning while keeping the shape for Phase 2,
-          where bank defaults become editable here. */}
-      {bank.data === undefined && null}
     </AdminShell>
   )
 }

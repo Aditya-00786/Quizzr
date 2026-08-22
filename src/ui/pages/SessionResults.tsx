@@ -15,8 +15,8 @@ import { Link, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getLiveSession, listSessionQuestions } from '@data/liveSession.ts'
 import { getSessionResults, type CellState } from '@data/voids.ts'
-import { supabase } from '@data/client.ts'
 import { downloadCsv, exportSessionCsv } from '@data/exports.ts'
+import { myCapabilities } from '@data/courses.ts'
 import { Button, Card, EmptyState, Notice } from '../components/primitives.tsx'
 import { MarkdownMath } from '../components/MarkdownMath.tsx'
 import { VoidQuestion } from '../components/VoidQuestion.tsx'
@@ -33,16 +33,14 @@ export function SessionResults() {
     queryFn: () => getLiveSession(sessionId),
   })
 
+  // Narrowed into a local first: the query is disabled until it is known, and
+  // a non-null assertion on an optional chain is exactly the kind of "it cannot
+  // be undefined here" that stops being true after the next edit.
+  const capabilityCourseId = session.data?.courseId ?? null
   const capabilities = useQuery({
-    queryKey: ['capabilities', session.data?.courseId],
-    enabled: Boolean(session.data?.courseId),
-    queryFn: async (): Promise<Set<string>> => {
-      const { data, error } = await supabase.rpc('my_capabilities', {
-        p_course_id: session.data!.courseId,
-      })
-      if (error) throw new Error(error.message)
-      return new Set((data ?? []) as string[])
-    },
+    queryKey: ['capabilities', capabilityCourseId],
+    enabled: capabilityCourseId !== null,
+    queryFn: () => myCapabilities(capabilityCourseId as string),
   })
 
   const questions = useQuery({
@@ -69,7 +67,7 @@ export function SessionResults() {
     )
   }
 
-  if (!capabilities.data?.has('view_analytics')) {
+  if (!capabilities.data?.includes('view_analytics')) {
     return (
       <AdminShell>
         <NoCapability capability="view_analytics" />
@@ -91,7 +89,7 @@ export function SessionResults() {
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="mt-1 text-xl font-semibold tracking-tight">Session results</h1>
-          {capabilities.data?.has('export_csv') && (
+          {capabilities.data?.includes('export_csv') && (
             <Button size="sm" busy={exporting.isPending} onClick={() => exporting.mutate()}>
               Export CSV
             </Button>
@@ -208,7 +206,7 @@ export function SessionResults() {
               ))}
             </ul>
 
-            {capabilities.data?.has('void_questions') && (
+            {capabilities.data?.includes('void_questions') && (
               <div className="flex">
                 <VoidQuestion
                   sessionId={sessionId}
@@ -216,7 +214,7 @@ export function SessionResults() {
                   questionId={questionList[selected]!.questionId}
                   questionNumber={selected + 1}
                   isVoided={questionList[selected]!.voidedAt !== null}
-                  canReverse={capabilities.data.has('manage_course')}
+                  canReverse={capabilities.data.includes('manage_course')}
                   onDone={() => {
                     void queryClient.invalidateQueries({ queryKey: ['session-results', sessionId] })
                     void queryClient.invalidateQueries({ queryKey: ['session-questions', sessionId] })

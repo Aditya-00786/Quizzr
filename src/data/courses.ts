@@ -88,6 +88,23 @@ export async function getCourse(courseId: string): Promise<Course> {
  * insert has nothing to authorise against. It also means a failure halfway
  * cannot leave a course its own creator is unable to see.
  */
+export interface MyCourse {
+  course_id: string
+  course_code: string
+  course_name: string
+  role: 'owner' | 'co_instructor' | 'ta'
+  section_count: number
+  roster_count: number
+  pending_requests: number
+}
+
+/** The courses this account owns, co-teaches or assists. Empty for a student. */
+export async function myCourses(): Promise<MyCourse[]> {
+  const { data, error } = await supabase.rpc('my_courses')
+  if (error) throw new Error(`myCourses: ${error.message}`)
+  return (data ?? []) as MyCourse[]
+}
+
 /**
  * Whether this account may create courses at all.
  *
@@ -274,32 +291,19 @@ export async function removeMember(memberId: string): Promise<void> {
 /**
  * The signed-in user's capabilities for a course, read from the database rather
  * than inferred from a role name so the client and RLS cannot disagree.
+ *
+ * One call. This used to fan out into twelve has_capability() round trips, one
+ * per capability, which is presumably why every screen bypassed it and inlined
+ * my_capabilities() instead — and those inline copies were the actual problem:
+ * five of them, sharing one react-query key, disagreeing about whether the
+ * result was a Set or an array. Whichever request landed first decided the
+ * shape and the others called a method that did not exist.
+ *
+ * So the shape is fixed here, as a plain array, and every caller uses this.
+ * `includes` over `has` costs nothing at twelve entries.
  */
-export async function myCapabilities(courseId: string): Promise<Set<string>> {
-  const capabilities = [
-    'manage_members',
-    'manage_course',
-    'manage_roster',
-    'approve_access',
-    'author_banks',
-    'publish_bank',
-    'run_sessions',
-    'void_questions',
-    'view_analytics',
-    'publish_standings',
-    'export_csv',
-    'delete_entities',
-  ]
-
-  const results = await Promise.all(
-    capabilities.map(async (capability) => {
-      const { data } = await supabase.rpc('has_capability', {
-        p_course_id: courseId,
-        p_capability: capability,
-      })
-      return data === true ? capability : null
-    }),
-  )
-
-  return new Set(results.filter((c): c is string => c !== null))
+export async function myCapabilities(courseId: string): Promise<string[]> {
+  const { data, error } = await supabase.rpc('my_capabilities', { p_course_id: courseId })
+  if (error) throw new Error(`myCapabilities: ${error.message}`)
+  return (data ?? []) as string[]
 }

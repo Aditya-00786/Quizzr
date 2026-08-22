@@ -8,8 +8,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createCourse, mayCreateCourses } from '@data/courses.ts'
-import { supabase } from '@data/client.ts'
+import { createCourse, mayCreateCourses, myCourses, type MyCourse } from '@data/courses.ts'
 import {
   Badge,
   Button,
@@ -22,16 +21,6 @@ import {
 } from '../components/primitives.tsx'
 import { AdminShell } from '../components/AdminShell.tsx'
 import { LoadingScreen } from '../auth/AuthProvider.tsx'
-
-interface MyCourse {
-  course_id: string
-  course_code: string
-  course_name: string
-  role: 'owner' | 'co_instructor' | 'ta'
-  section_count: number
-  roster_count: number
-  pending_requests: number
-}
 
 const ROLE_LABEL: Record<MyCourse['role'], string> = {
   owner: 'Owner',
@@ -52,14 +41,7 @@ export function AdminHome() {
     queryFn: mayCreateCourses,
   })
 
-  const courses = useQuery({
-    queryKey: ['my-courses'],
-    queryFn: async (): Promise<MyCourse[]> => {
-      const { data, error } = await supabase.rpc('my_courses')
-      if (error) throw new Error(error.message)
-      return (data ?? []) as MyCourse[]
-    },
-  })
+  const courses = useQuery({ queryKey: ['my-courses'], queryFn: myCourses })
 
   const create = useMutation({
     mutationFn: createCourse,
@@ -110,33 +92,21 @@ export function AdminHome() {
 
       {(courses.data ?? []).length === 0 && !creating ? (
         <Card>
-          {mayCreate.data ? (
-            <EmptyState
-              title="No courses yet"
-              action={
+          {/* Reaching here means RequireStaff let them through, so this is a
+              real staff member with nothing set up yet — never a student. */}
+          <EmptyState
+            title="No courses yet"
+            action={
+              mayCreate.data ? (
                 <Button variant="primary" onClick={() => setCreating(true)}>
                   Create your first course
                 </Button>
-              }
-            >
-              A course holds sections, question banks and quizzes. Students belong to a section, not
-              to the course.
-            </EmptyState>
-          ) : (
-            /* Signed in, campus account, but on nobody's teaching staff. Saying
-               so plainly beats an empty list, which reads like a fault. */
-            <EmptyState title="Nothing here for this account">
-              <p>
-                This page is for teaching staff. You are signed in, but you are not an owner,
-                co-instructor or TA on any course.
-              </p>
-              <p className="mt-2">
-                If you are a student, go to <Link to="/" className="underline">the join page</Link>{' '}
-                and enter the code on the screen. If you should have staff access, ask the course
-                owner to add you.
-              </p>
-            </EmptyState>
-          )}
+              ) : undefined
+            }
+          >
+            A course holds sections, question banks and quizzes. Students belong to a section, not to
+            the course.
+          </EmptyState>
         </Card>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">

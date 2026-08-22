@@ -11,6 +11,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { SignIn } from './pages/SignIn.tsx'
 import { StudentJoin } from './pages/StudentJoin.tsx'
 import { LoadingScreen, RequireAuth } from './auth/AuthProvider.tsx'
+import { RequireStaff } from './auth/RequireStaff.tsx'
 
 const AdminHome = lazy(() => import('./pages/AdminHome.tsx').then((m) => ({ default: m.AdminHome })))
 const CourseDetail = lazy(() =>
@@ -59,9 +60,11 @@ export function App() {
           path="/admin"
           element={
             <RequireAuth>
-              <Suspense fallback={<LoadingScreen />}>
-                <AdminHome />
-              </Suspense>
+              <RequireStaff>
+                <Suspense fallback={<LoadingScreen />}>
+                  <AdminHome />
+                </Suspense>
+              </RequireStaff>
             </RequireAuth>
           }
         />
@@ -69,9 +72,11 @@ export function App() {
           path="/admin/courses/:courseId/*"
           element={
             <RequireAuth>
-              <Suspense fallback={<LoadingScreen />}>
-                <CourseDetail />
-              </Suspense>
+              <RequireStaff>
+                <Suspense fallback={<LoadingScreen />}>
+                  <CourseDetail />
+                </Suspense>
+              </RequireStaff>
             </RequireAuth>
           }
         />
@@ -79,9 +84,11 @@ export function App() {
           path="/admin/sessions/:sessionId/results"
           element={
             <RequireAuth>
-              <Suspense fallback={<LoadingScreen />}>
-                <SessionResults />
-              </Suspense>
+              <RequireStaff>
+                <Suspense fallback={<LoadingScreen />}>
+                  <SessionResults />
+                </Suspense>
+              </RequireStaff>
             </RequireAuth>
           }
         />
@@ -89,9 +96,11 @@ export function App() {
           path="/admin/sessions/:sessionId"
           element={
             <RequireAuth>
-              <Suspense fallback={<LoadingScreen />}>
-                <LiveControl />
-              </Suspense>
+              <RequireStaff>
+                <Suspense fallback={<LoadingScreen />}>
+                  <LiveControl />
+                </Suspense>
+              </RequireStaff>
             </RequireAuth>
           }
         />
@@ -101,9 +110,11 @@ export function App() {
           path="/project/:sessionId"
           element={
             <RequireAuth>
-              <Suspense fallback={<LoadingScreen />}>
-                <Projector />
-              </Suspense>
+              <RequireStaff>
+                <Suspense fallback={<LoadingScreen />}>
+                  <Projector />
+                </Suspense>
+              </RequireStaff>
             </RequireAuth>
           }
         />
@@ -111,9 +122,11 @@ export function App() {
           path="/admin/quizzes/:quizId/analytics"
           element={
             <RequireAuth>
-              <Suspense fallback={<LoadingScreen />}>
-                <QuizAnalytics />
-              </Suspense>
+              <RequireStaff>
+                <Suspense fallback={<LoadingScreen />}>
+                  <QuizAnalytics />
+                </Suspense>
+              </RequireStaff>
             </RequireAuth>
           }
         />
@@ -121,9 +134,11 @@ export function App() {
           path="/admin/banks/:bankId"
           element={
             <RequireAuth>
-              <Suspense fallback={<LoadingScreen />}>
-                <BankEditor />
-              </Suspense>
+              <RequireStaff>
+                <Suspense fallback={<LoadingScreen />}>
+                  <BankEditor />
+                </Suspense>
+              </RequireStaff>
             </RequireAuth>
           }
         />

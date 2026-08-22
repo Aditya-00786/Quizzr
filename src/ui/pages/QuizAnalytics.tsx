@@ -17,6 +17,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { getSectionAnalytics, type SectionAnalytics } from '@data/standings.ts'
 import { supabase } from '@data/client.ts'
+import { myCapabilities } from '@data/courses.ts'
 import { Badge, Card, EmptyState, Notice } from '../components/primitives.tsx'
 import { AdminShell, NoCapability } from '../components/AdminShell.tsx'
 import { LoadingScreen } from '../auth/AuthProvider.tsx'
@@ -40,16 +41,14 @@ export function QuizAnalytics() {
     },
   })
 
+  // Narrowed into a local first: the query is disabled until it is known, and
+  // a non-null assertion on an optional chain is exactly the kind of "it cannot
+  // be undefined here" that stops being true after the next edit.
+  const capabilityCourseId = quiz.data?.course_id ?? null
   const capabilities = useQuery({
-    queryKey: ['capabilities', quiz.data?.course_id],
-    enabled: Boolean(quiz.data?.course_id),
-    queryFn: async (): Promise<Set<string>> => {
-      const { data, error } = await supabase.rpc('my_capabilities', {
-        p_course_id: quiz.data!.course_id,
-      })
-      if (error) throw new Error(error.message)
-      return new Set((data ?? []) as string[])
-    },
+    queryKey: ['capabilities', capabilityCourseId],
+    enabled: capabilityCourseId !== null,
+    queryFn: () => myCapabilities(capabilityCourseId as string),
   })
 
   const sections = useQuery({
@@ -65,7 +64,7 @@ export function QuizAnalytics() {
     )
   }
 
-  if (!capabilities.data?.has('view_analytics')) {
+  if (!capabilities.data?.includes('view_analytics')) {
     return (
       <AdminShell>
         <NoCapability capability="view_analytics" />

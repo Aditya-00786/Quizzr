@@ -224,3 +224,20 @@ Managed with `grant_course_creation(email, note)` / `revoke_course_creation(emai
 service-role only, both audit-logged. Revoking does not touch courses already
 owned — that would orphan a running course.
 
+## 24. The staff surface is gated as a surface, not only panel by panel
+
+§3.1 defines capabilities per course, and the UI honoured that panel by panel:
+each one read `my_capabilities()` and refused individually. Nothing checked
+whether the account had ANY capability, so `/admin/courses/<id>/sections`
+rendered the shell, header and tab bar for any signed-in account, with refusals
+inside it. `/project/<id>` and `/admin/banks/<id>` had no capability check at
+all, despite §3.1 listing "open projector" as a capability.
+
+Added two gates. `RequireStaff` wraps the whole `/admin` subtree plus the
+projector, and asks whether the account is staff anywhere. `RequireCourseCapability`
+guards one course, session or bank, so a TA on one course cannot open another's.
+
+Sign-in itself is not restricted, and cannot be: a role is not known until there
+is a token to read it from. Authentication stays shared — one path, one domain
+check — and authorisation happens the instant identity is known.
+

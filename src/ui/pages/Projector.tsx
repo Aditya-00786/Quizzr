@@ -16,6 +16,9 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { LoadingScreen } from '../auth/AuthProvider.tsx'
+import { NotAuthorised, RequireCourseCapability } from '../auth/RequireStaff.tsx'
 import { QRCodeSVG } from 'qrcode.react'
 import {
   getLeaderboardTop,
@@ -35,8 +38,36 @@ import { Spinner } from '../components/primitives.tsx'
 const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
 const IDLE_LOCK_MS = 30 * 60 * 1000
 
+/**
+ * §3.1 lists "launch and run sessions, open projector" as a capability, and this
+ * route enforced none of it: anyone signed in who had the URL got the projector,
+ * including students. That matters more here than the wording suggests — the
+ * projector reveals the correct answer at SHOWING_STATS and shows the full
+ * leaderboard, where a student's own screen shows the top ten.
+ */
 export function Projector() {
   const { sessionId = '' } = useParams()
+
+  const meta = useQuery({
+    queryKey: ['session-course', sessionId],
+    queryFn: () => getLiveSession(sessionId),
+    retry: false,
+  })
+
+  if (meta.isLoading) return <LoadingScreen />
+  // Not visible is not distinguishable from not permitted, and should not be.
+  if (meta.error || !meta.data) {
+    return <NotAuthorised detail="This session is not available to your account." />
+  }
+
+  return (
+    <RequireCourseCapability courseId={meta.data.courseId} capability="run_sessions">
+      <ProjectorView sessionId={sessionId} />
+    </RequireCourseCapability>
+  )
+}
+
+function ProjectorView({ sessionId }: { sessionId: string }) {
   const { clock } = useServerClock()
   const [session, setSession] = useState<LiveSession | null>(null)
   const [questions, setQuestions] = useState<SessionQuestion[]>([])

@@ -4,16 +4,23 @@
  * Panels are gated by capability, read from my_capabilities() rather than
  * inferred from a role name — so the UI and RLS cannot drift apart. A hidden tab
  * is a courtesy; the database refuses regardless.
+ *
+ * The whole workspace is gated too, not only its panels. Gating each panel while
+ * rendering the shell around them meant a non-member saw a working dashboard
+ * full of refusals — which is how a student reached
+ * /admin/courses/<id>/sections and saw part of it.
  */
 
 import { useQuery } from '@tanstack/react-query'
 import { Navigate, Route, Routes, useParams } from 'react-router-dom'
 import { getCourse } from '@data/courses.ts'
 import { supabase } from '@data/client.ts'
+import { myCapabilities } from '@data/courses.ts'
 import { PageHeader } from '../components/primitives.tsx'
 import { AdminShell, NoCapability, Tabs, type TabDef } from '../components/AdminShell.tsx'
 import { VoidNotices } from '../components/VoidNotices.tsx'
 import { LoadingScreen } from '../auth/AuthProvider.tsx'
+import { RequireCourseCapability } from '../auth/RequireStaff.tsx'
 import { SectionsPanel } from './panels/SectionsPanel.tsx'
 import { RosterPanel } from './panels/RosterPanel.tsx'
 import { MembersPanel } from './panels/MembersPanel.tsx'
@@ -26,6 +33,17 @@ import { StandingsPanel } from './panels/StandingsPanel.tsx'
 export function CourseDetail() {
   const { courseId = '' } = useParams()
 
+  // Membership on THIS course, before anything else renders. RequireStaff only
+  // established that they are staff somewhere; a TA on one course has no
+  // business in another's workspace.
+  return (
+    <RequireCourseCapability courseId={courseId}>
+      <CourseWorkspace courseId={courseId} />
+    </RequireCourseCapability>
+  )
+}
+
+function CourseWorkspace({ courseId }: { courseId: string }) {
   const course = useQuery({
     queryKey: ['course', courseId],
     queryFn: () => getCourse(courseId),
@@ -33,16 +51,12 @@ export function CourseDetail() {
 
   const capabilities = useQuery({
     queryKey: ['capabilities', courseId],
-    queryFn: async (): Promise<Set<string>> => {
-      const { data, error } = await supabase.rpc('my_capabilities', { p_course_id: courseId })
-      if (error) throw new Error(error.message)
-      return new Set((data ?? []) as string[])
-    },
+    queryFn: () => myCapabilities(courseId!),
   })
 
   const pending = useQuery({
     queryKey: ['pending-count', courseId],
-    enabled: capabilities.data?.has('approve_access') ?? false,
+    enabled: capabilities.data?.includes('approve_access') ?? false,
     // A stuck student is waiting on this number, so it refreshes on its own.
     refetchInterval: 10_000,
     queryFn: async () => {
@@ -63,7 +77,7 @@ export function CourseDetail() {
     )
   }
 
-  const can = (capability: string) => capabilities.data?.has(capability) ?? false
+  const can = (capability: string) => capabilities.data?.includes(capability) ?? false
   const base = `/admin/courses/${courseId}`
 
   const tabs: TabDef[] = [
