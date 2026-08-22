@@ -25,8 +25,6 @@ export type ValidationCode =
   | 'ERR_TOO_MANY_OPTIONS'
   | 'ERR_EMPTY_OPTION_TEXT'
   | 'ERR_NOT_EXACTLY_ONE_CORRECT'
-  | 'ERR_TIME_LIMIT_OUT_OF_RANGE'
-  | 'ERR_BASE_POINTS_OUT_OF_RANGE'
   | 'ERR_DUPLICATE_ORDER_INDEX'
   | 'ERR_EMPTY_BANK'
 
@@ -83,27 +81,6 @@ export function validateQuestion(
     })
   }
 
-  if (
-    question.timeLimitMs !== null &&
-    (question.timeLimitMs < MIN_TIME_LIMIT_MS || question.timeLimitMs > MAX_TIME_LIMIT_MS)
-  ) {
-    issues.push({
-      ...at,
-      code: 'ERR_TIME_LIMIT_OUT_OF_RANGE',
-      detail: `Time limit must be ${MIN_TIME_LIMIT_MS / 1000}s–${MAX_TIME_LIMIT_MS / 1000}s`,
-    })
-  }
-
-  if (
-    question.basePoints !== null &&
-    (question.basePoints < MIN_BASE_POINTS || question.basePoints > MAX_BASE_POINTS)
-  ) {
-    issues.push({
-      ...at,
-      code: 'ERR_BASE_POINTS_OUT_OF_RANGE',
-      detail: `Base points must be ${MIN_BASE_POINTS}–${MAX_BASE_POINTS}`,
-    })
-  }
 
   const optionIndexes = new Set(question.options.map((o) => o.orderIndex))
   if (optionIndexes.size !== question.options.length) {

@@ -25,7 +25,12 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const DOMAIN = 'goa.bits-pilani.ac.in'
 const PASSWORD = 'quizzr123'
 const COURSE_CODE = 'DEMO-CS-F211'
-const JOIN_CODE = 'MATH44' // in the confusable-free alphabet (core/ids.ts)
+// Delivery settings now live on the quiz, not on each question. The pool is
+// deliberately larger than the draw so the exhaustion rule is visible: 5 of 8
+// means two sections get wholly different papers.
+const QUIZ_QUESTION_COUNT = 5
+const QUIZ_TIME_LIMIT_MS = 30_000
+const QUIZ_TRANSITION_MS = 5_000
 
 // ---------------------------------------------------------------------------
 // env
@@ -93,7 +98,7 @@ const STUDENTS = [
   { email: `f20230102@${DOMAIN}`, name: 'Diya Patel', display: 'Diya Patel', bits: '2023A7PS0102G', section: 'A', note: 'Normal student, Section A' },
   { email: `f20230103@${DOMAIN}`, name: 'Kabir Nair', display: 'Kabir Nair', bits: '2023A3PS0103G', section: 'A', note: 'Normal student, Section A' },
   { email: `f20230104@${DOMAIN}`, name: 'Meera Iyer', display: 'Meera Iyer', bits: '2023B3A70104G', section: 'A', note: 'Dual degree — exercises the B3A7 → f2023 email mapping' },
-  { email: `f20230105@${DOMAIN}`, name: 'Rohan Das', display: 'Rohan Das', bits: '2023A7PS0105G', section: 'B', note: `Section B — use code ${JOIN_CODE} to see ERR_WRONG_SECTION` },
+  { email: `f20230105@${DOMAIN}`, name: 'Rohan Das', display: 'Rohan Das', bits: '2023A7PS0105G', section: 'B', note: "Section B — use Section A's code to see ERR_WRONG_SECTION" },
 ]
 
 const EXTRAS = [
@@ -103,32 +108,32 @@ const EXTRAS = [
 
 const ALL = [...STAFF, ...STUDENTS, ...EXTRAS]
 
-// Five questions, deliberately mixed: plain text, inline maths, display maths,
-// and a long one — so the phone layout gets tested on more than one shape.
+// Eight questions for a quiz that delivers five. The pool is deliberately
+// larger than the draw, so the two sections get different papers and the
+// exhaustion rule is visible in the demo rather than only in the tests.
+//
+// Deliberately mixed shapes: plain text, inline maths, display maths, and a long
+// one, so the phone layout gets tested on more than one.
 const QUESTIONS = [
   {
     text: 'What is the worst-case time complexity of inserting into an unsorted array of length $n$, assuming spare capacity?',
     options: ['$O(1)$', '$O(\\log n)$', '$O(n)$', '$O(n \\log n)$'],
     correct: 0,
-    timeLimitMs: 30_000,
   },
   {
     text: 'A binary heap of $n$ elements is stored as an array. The parent of the node at index $i$ (1-indexed) is at:',
     options: ['$\\lfloor i/2 \\rfloor$', '$2i$', '$2i + 1$', '$i - 1$'],
     correct: 0,
-    timeLimitMs: 30_000,
   },
   {
     text: 'Solve the recurrence\n\n$$T(n) = 2T(n/2) + n$$\n\nwith $T(1) = 1$.',
     options: ['$\\Theta(n)$', '$\\Theta(n \\log n)$', '$\\Theta(n^2)$', '$\\Theta(\\log n)$'],
     correct: 1,
-    timeLimitMs: 45_000,
   },
   {
     text: 'Which traversal of a **binary search tree** visits keys in ascending order?',
     options: ['Pre-order', 'In-order', 'Post-order', 'Level-order'],
     correct: 1,
-    timeLimitMs: 20_000,
   },
   {
     text: 'You are given a linked list and must detect whether it contains a cycle, using $O(1)$ extra space. Which approach works?',
@@ -139,12 +144,71 @@ const QUESTIONS = [
       'Reverse the list and compare with the original',
     ],
     correct: 1,
-    timeLimitMs: 40_000,
+  },
+  {
+    text: 'What is the height of a complete binary tree with $n$ nodes?',
+    options: ['$\\Theta(\\log n)$', '$\\Theta(n)$', '$\\Theta(\\sqrt{n})$', '$\\Theta(1)$'],
+    correct: 0,
+  },
+  {
+    text: 'Which of these is **not** a stable sorting algorithm?',
+    options: ['Merge sort', 'Insertion sort', 'Quicksort', 'Counting sort'],
+    correct: 2,
+  },
+  {
+    text: 'A hash table with chaining holds $n$ keys in $m$ buckets. What is the expected cost of a lookup under simple uniform hashing?',
+    options: ['$\\Theta(1 + n/m)$', '$\\Theta(n)$', '$\\Theta(\\log n)$', '$\\Theta(m)$'],
+    correct: 0,
   },
 ]
 
 // ---------------------------------------------------------------------------
 // helpers
+
+/**
+ * Opens a session per section through the create_session Edge Function.
+ *
+ * Called as prof.demo rather than with the service key, because the function
+ * checks run_sessions on the caller — which is the behaviour worth exercising.
+ */
+async function createSessions(quizId, sections) {
+  const anonKey = env.VITE_SUPABASE_ANON_KEY
+  const asProf = createClient(URL_, anonKey, { auth: { persistSession: false } })
+  const signedIn = await asProf.auth.signInWithPassword({
+    email: STAFF[0].email,
+    password: PASSWORD,
+  })
+  if (signedIn.error) throw new Error(`sign in as prof: ${signedIn.error.message}`)
+  const token = signedIn.data.session.access_token
+
+  const created = []
+  for (const [name, sectionId] of sections) {
+    let body
+    try {
+      const response = await fetch(`${URL_}/functions/v1/create_session`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+          apikey: anonKey,
+        },
+        body: JSON.stringify({ quizId, sectionId }),
+      })
+      body = await response.json()
+    } catch (e) {
+      console.error(`\n  Could not reach create_session (${e.message}).`)
+      console.error('  Run `npx supabase functions serve`, then re-run the seed.')
+      console.error('  The course and roster are seeded; only the sessions are missing.\n')
+      return created
+    }
+    if (!body.ok) {
+      console.error(`\n  create_session refused for ${name}: ${body.error}\n`)
+      return created
+    }
+    created.push({ name, joinCode: body.joinCode, reused: body.reusedCount })
+  }
+  return created
+}
 
 const must = (result, what) => {
   if (result.error) throw new Error(`${what}: ${result.error.message}`)
@@ -267,13 +331,8 @@ async function seed() {
   const bank = must(
     await admin
       .from('question_banks')
-      .insert({
-        course_id: courseId,
-        title: 'Midsem revision (demo)',
-        default_time_limit_ms: 30_000,
-        default_base_points: 1000,
-      })
-      .select('id, default_time_limit_ms, default_base_points')
+      .insert({ course_id: courseId, title: 'Midsem revision (demo)' })
+      .select('id')
       .single(),
     'question_banks',
   )
@@ -287,23 +346,20 @@ async function seed() {
     'bank_versions',
   )
 
-  const snapshots = []
+  // No snapshots built here: create_session freezes them when it deals a
+  // section's paper, which is the only place that should decide what a session
+  // delivers.
   for (const [i, q] of QUESTIONS.entries()) {
     const question = must(
       await admin
         .from('questions')
-        .insert({
-          bank_version_id: version.id,
-          order_index: i,
-          text_md: q.text,
-          time_limit_ms: q.timeLimitMs,
-        })
+        .insert({ bank_version_id: version.id, order_index: i, text_md: q.text })
         .select('id')
         .single(),
       `questions[${i}]`,
     )
 
-    const options = must(
+    must(
       await admin
         .from('question_options')
         .insert(
@@ -314,24 +370,9 @@ async function seed() {
             is_correct: j === q.correct,
           })),
         )
-        .select('id, order_index, text_md'),
+        .select('id'),
       `options[${i}]`,
     )
-
-    // Built exactly as createSession builds it — and carrying no correctness
-    // marker, which is the whole point of the snapshot (§3.7).
-    snapshots.push({
-      questionId: question.id,
-      orderIndex: i,
-      snapshot: {
-        textMd: q.text,
-        timeLimitMs: q.timeLimitMs,
-        basePoints: bank.default_base_points,
-        options: [...options]
-          .sort((a, b) => a.order_index - b.order_index)
-          .map((o) => ({ optionId: o.id, orderIndex: o.order_index, textMd: o.text_md })),
-      },
-    })
   }
 
   must(
@@ -352,37 +393,15 @@ async function seed() {
         bank_version_id: version.id,
         scheduled_for: new Date().toISOString(),
         state: 'planned',
+        question_count: QUIZ_QUESTION_COUNT,
+        time_limit_ms: QUIZ_TIME_LIMIT_MS,
+        transition_ms: QUIZ_TRANSITION_MS,
       })
       .select('id')
       .single(),
     'quizzes',
   )
 
-  const session = must(
-    await admin
-      .from('sessions')
-      .insert({
-        quiz_id: quiz.id,
-        section_id: sectionId.A,
-        join_code: JOIN_CODE,
-        state: 'LOBBY',
-      })
-      .select('id')
-      .single(),
-    'sessions',
-  )
-
-  must(
-    await admin.from('session_questions').insert(
-      snapshots.map((s) => ({
-        session_id: session.id,
-        question_id: s.questionId,
-        order_index: s.orderIndex,
-        snapshot: s.snapshot,
-      })),
-    ),
-    'session_questions',
-  )
 
   // ---- who may create courses.
   //
@@ -408,6 +427,18 @@ async function seed() {
     if (created.error) throw new Error(`createUser(${person.email}): ${created.error.message}`)
   }
 
+  // ---- sessions, dealt by the real draw.
+  //
+  // Not written here. Each section's paper comes from create_session, which runs
+  // core/questionDraw.ts — so the demo exercises the same code as production and
+  // this script grows no second, drifting copy of the draw. It runs after the
+  // accounts exist because the function is called as prof.demo, whose
+  // run_sessions capability is the thing worth exercising.
+  const sessionsCreated = await createSessions(quiz.id, [
+    ['Section A', sectionId.A],
+    ['Section B', sectionId.B],
+  ])
+
   // ---- the persona list the dev sign-in panel offers as one-tap buttons.
   // A file rather than an env var, so re-seeding needs no dev-server restart.
   // Served by a dev-only Vite middleware (see vite.config.ts) rather than from
@@ -418,7 +449,8 @@ async function seed() {
     `${JSON.stringify(
       {
         password: PASSWORD,
-        joinCode: JOIN_CODE,
+        // Generated per section by create_session, so it changes each seed.
+        joinCodes: sessionsCreated.map((x) => ({ section: x.name, joinCode: x.joinCode })),
         personas: [
           ...STAFF.map((s) => ({ email: s.email, name: s.name, kind: 'staff', label: s.role })),
           ...STUDENTS.map((s) => ({
@@ -440,9 +472,17 @@ async function seed() {
   const pad = (s, n) => String(s).padEnd(n)
 
   console.log(`Course     ${COURSE_CODE} — Data Structures & Algorithms (demo)`)
-  console.log(`Sections   Section A (session waiting in lobby), Section B (no session)`)
-  console.log(`Quiz       Quiz 1 — 5 questions, 3 with LaTeX maths`)
-  console.log(`Join code  ${JOIN_CODE}   (Section A)`)
+  console.log(`Quiz       Quiz 1 — ${QUIZ_QUESTION_COUNT} of ${QUESTIONS.length} in the pool, ${QUIZ_TIME_LIMIT_MS / 1000}s each`)
+  if (sessionsCreated.length > 0) {
+    for (const s of sessionsCreated) {
+      console.log(
+        `           ${pad(s.name, 10)} join code ${s.joinCode}` +
+          (s.reused > 0 ? `  (${s.reused} question(s) reused from another section)` : '  (all fresh)'),
+      )
+    }
+  } else {
+    console.log(`           no sessions — open them from /admin, or serve functions and re-seed`)
+  }
   console.log(`Password   ${PASSWORD}   (every account below)\n`)
 
   console.log(`${pad('EMAIL', 38)}${pad('WHO', 20)}WHAT IT DEMONSTRATES`)

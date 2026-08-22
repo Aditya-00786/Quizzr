@@ -9,8 +9,7 @@
  */
 
 import { assertOk, supabase } from './client.ts'
-import { generateJoinCode, uuidv7 } from '../core/ids.ts'
-import type { SessionQuestionSnapshot } from '../core/types.ts'
+import { uuidv7 } from '../core/ids.ts'
 
 export interface Quiz {
   id: string
@@ -71,8 +70,20 @@ export async function createQuiz(input: {
   bankVersionId: string
   scheduledFor: string | null
   countsTowardStandings?: boolean
+  /** How many of the pool each section sits. Defaults to the whole pool. */
+  questionCount?: number
+  timeLimitMs?: number
+  transitionMs?: number
 }): Promise<string> {
   const id = uuidv7()
+
+  // Defaulting to the whole pool reproduces the pre-pool behaviour, so a quiz
+  // created without choosing a count still delivers a complete paper rather
+  // than failing a NOT NULL constraint.
+  const { count: poolSize } = await supabase
+    .from('questions')
+    .select('id', { count: 'exact', head: true })
+    .eq('bank_version_id', input.bankVersionId)
   assertOk(
     await supabase
       .from('quizzes')
@@ -83,6 +94,9 @@ export async function createQuiz(input: {
         bank_version_id: input.bankVersionId,
         scheduled_for: input.scheduledFor,
         counts_toward_standings: input.countsTowardStandings ?? true,
+        question_count: input.questionCount ?? Math.max(1, poolSize ?? 1),
+        ...(input.timeLimitMs === undefined ? {} : { time_limit_ms: input.timeLimitMs }),
+        ...(input.transitionMs === undefined ? {} : { transition_ms: input.transitionMs }),
       })
       .select('id')
       .single(),
@@ -129,98 +143,62 @@ export async function preflight(quizId: string, sectionId: string): Promise<Pref
 export async function createSession(input: {
   quizId: string
   sectionId: string
-}): Promise<{ sessionId: string; joinCode: string }> {
-  const quiz = assertOk(
-    await supabase
-      .from('quizzes')
-      .select('id, bank_version_id')
-      .eq('id', input.quizId)
-      .single(),
-    'createSession.quiz',
-  )
-
-  const questions = assertOk(
-    await supabase
-      .from('questions')
-      .select(
-        'id, order_index, text_md, time_limit_ms, base_points, question_options(id, order_index, text_md)',
-      )
-      .eq('bank_version_id', quiz.bank_version_id)
-      .order('order_index'),
-    'createSession.questions',
-  )
-
-  const bank = assertOk(
-    await supabase
-      .from('bank_versions')
-      .select('question_banks(default_time_limit_ms, default_base_points)')
-      .eq('id', quiz.bank_version_id)
-      .single(),
-    'createSession.bankDefaults',
-  )
-  const defaults = bank.question_banks as unknown as {
-    default_time_limit_ms: number
-    default_base_points: number
-  }
-
-  const sessionId = uuidv7()
-  const joinCode = await reserveJoinCode()
-
-  assertOk(
-    await supabase
-      .from('sessions')
-      .insert({
-        id: sessionId,
-        quiz_id: input.quizId,
-        section_id: input.sectionId,
-        join_code: joinCode,
-        state: 'LOBBY',
-      })
-      .select('id')
-      .single(),
-    'createSession',
-  )
-
-  const rows = questions.map((q) => {
-    const snapshot: SessionQuestionSnapshot = {
-      textMd: q.text_md,
-      timeLimitMs: q.time_limit_ms ?? defaults.default_time_limit_ms,
-      basePoints: q.base_points ?? defaults.default_base_points,
-      options: ((q.question_options ?? []) as Array<Record<string, unknown>>)
-        .map((o) => ({
-          optionId: o.id as string,
-          orderIndex: o.order_index as number,
-          textMd: o.text_md as string,
-        }))
-        .sort((a, b) => a.orderIndex - b.orderIndex),
-    }
-    return {
-      session_id: sessionId,
-      question_id: q.id,
-      order_index: q.order_index,
-      snapshot,
-    }
+}): Promise<{ sessionId: string; joinCode: string; reusedCount: number; manual: boolean }> {
+  // Server-side now. The draw decides which questions this section sits, and a
+  // browser making that choice could not support the claim that it was random —
+  // see supabase/functions/create_session. It also has to read what every other
+  // section of this quiz was already given, which students cannot see.
+  const { data, error } = await supabase.functions.invoke('create_session', {
+    body: { quizId: input.quizId, sectionId: input.sectionId },
   })
+  if (error) throw new Error(`createSession: ${error.message}`)
 
-  const { error } = await supabase.from('session_questions').insert(rows)
-  if (error) throw new Error(`createSession.snapshots: ${error.message}`)
-
-  return { sessionId, joinCode }
-}
-
-/**
- * Join codes are read off a projector and typed on a phone, so the alphabet
- * excludes confusable characters (core/ids.ts). Uniqueness is a database
- * constraint; this retries on the rare collision rather than trusting one draw.
- */
-async function reserveJoinCode(attempts = 8): Promise<string> {
-  for (let i = 0; i < attempts; i++) {
-    const code = generateJoinCode()
-    const { count } = await supabase
-      .from('sessions')
-      .select('id', { count: 'exact', head: true })
-      .eq('join_code', code)
-    if ((count ?? 0) === 0) return code
+  const result = data as {
+    ok: boolean
+    error?: string
+    sessionId?: string
+    joinCode?: string
+    reusedCount?: number
+    manual?: boolean
   }
-  throw new Error('reserveJoinCode: could not find an unused code')
+  if (!result.ok) {
+    throw Object.assign(new Error(explainDrawError(result.error)), { code: result.error })
+  }
+
+  return {
+    sessionId: result.sessionId!,
+    joinCode: result.joinCode!,
+    reusedCount: result.reusedCount ?? 0,
+    manual: result.manual ?? false,
+  }
 }
+
+/** Re-deals a section that has not started yet, after a settings change. */
+export async function redrawSession(sessionId: string): Promise<void> {
+  const { data, error } = await supabase.functions.invoke('create_session', {
+    body: { sessionId },
+  })
+  if (error) throw new Error(`redrawSession: ${error.message}`)
+  const result = data as { ok: boolean; error?: string }
+  if (!result.ok) {
+    throw Object.assign(new Error(explainDrawError(result.error)), { code: result.error })
+  }
+}
+
+function explainDrawError(code: string | undefined): string {
+  switch (code) {
+    case 'ERR_COUNT_EXCEEDS_POOL':
+      return 'This quiz asks for more questions than its bank version contains.'
+    case 'ERR_MANUAL_WRONG_COUNT':
+      return "The questions picked for this section do not match the quiz's question count."
+    case 'ERR_MANUAL_NOT_IN_POOL':
+      return 'A question picked for this section is not in the bound bank version.'
+    case 'ERR_SESSION_STARTED':
+      return 'This section has already started the quiz, so its questions cannot change.'
+    case 'ERR_NO_JOIN_CODE':
+      return 'Could not find an unused join code. Try again.'
+    default:
+      return `Could not open this section (${code ?? 'unknown error'}).`
+  }
+}
+

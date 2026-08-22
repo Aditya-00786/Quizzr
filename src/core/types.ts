@@ -239,7 +239,5 @@ export interface QuestionDraft {
   questionId: string
   orderIndex: number
   textMd: string
-  timeLimitMs: number | null
-  basePoints: number | null
   options: OptionDraft[]
 }

@@ -184,6 +184,7 @@ describe('an owner can run the whole setup flow', () => {
         course_id: fx.courseId,
         title: 'Owner quiz',
         bank_version_id: await publishedVersionId(),
+        question_count: 1,
       })
       .select('id')
       .single()
@@ -249,6 +250,7 @@ describe('a TA is allowed exactly what §3.1 says', () => {
         course_id: fx.courseId,
         title: 'TA-run quiz',
         bank_version_id: await publishedVersionId(),
+        question_count: 1,
       })
       .select('id')
       .single()

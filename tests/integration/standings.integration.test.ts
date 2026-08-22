@@ -193,6 +193,8 @@ async function seedStandings(): Promise<Fixture> {
           bank_version_id: version.id,
           scheduled_for: scheduledFor,
           state: 'complete',
+          // The fixture delivers all ten below, so the count matches.
+          question_count: 10,
         })
         .select('id')
         .single(),

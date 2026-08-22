@@ -31,7 +31,6 @@ import {
   Card,
   EmptyState,
   Field,
-  Input,
   Notice,
   Select,
   Textarea,
@@ -298,10 +297,10 @@ function QuestionRow({
             ))}
           </ul>
 
+          {/* No timing here any more: the time limit belongs to the quiz that
+              delivers this question, not to the question. A pool question can be
+              delivered by two quizzes with different limits. */}
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-ink-faint">
-            <span>{question.timeLimitMs ? `${question.timeLimitMs / 1000}s` : 'bank default time'}</span>
-            <span>·</span>
-            <span>{question.basePoints ?? 'bank default'} points</span>
             {issues.length > 0 && (
               <Badge tone="bad">
                 {issues.length} issue{issues.length === 1 ? '' : 's'}
@@ -374,14 +373,6 @@ function QuestionEditor({
   onSaved: () => void
 }) {
   const [textMd, setTextMd] = useState(question?.textMd ?? '')
-  const [timeLimitS, setTimeLimitS] = useState(
-    question?.timeLimitMs ? String(question.timeLimitMs / 1000) : '',
-  )
-  const [basePoints, setBasePoints] = useState(
-    question?.basePoints !== null && question?.basePoints !== undefined
-      ? String(question.basePoints)
-      : '',
-  )
   const [options, setOptions] = useState<OptionDraftState[]>(
     question?.options.map((o) => ({ optionId: o.optionId, textMd: o.textMd, isCorrect: o.isCorrect })) ??
       [
@@ -402,8 +393,6 @@ function QuestionEditor({
       questionId: question?.questionId ?? 'draft',
       orderIndex: question?.orderIndex ?? nextIndex,
       textMd,
-      timeLimitMs: timeLimitS ? Number(timeLimitS) * 1000 : null,
-      basePoints: basePoints ? Number(basePoints) : null,
       options: options.map((o, i) => ({
         optionId: o.optionId ?? `draft-${i}`,
         orderIndex: i,
@@ -411,7 +400,7 @@ function QuestionEditor({
         isCorrect: o.isCorrect,
       })),
     }),
-    [question, nextIndex, textMd, timeLimitS, basePoints, options],
+    [question, nextIndex, textMd, options],
   )
 
   const issues = validateQuestion(draft, draft.orderIndex + 1)
@@ -424,8 +413,6 @@ function QuestionEditor({
     mutationFn: async () => {
       const payload = {
         textMd: textMd.trim(),
-        timeLimitMs: draft.timeLimitMs,
-        basePoints: draft.basePoints,
         options: options.map((o) => ({ textMd: o.textMd.trim(), isCorrect: o.isCorrect })),
       }
       if (question) {
@@ -525,26 +512,6 @@ function QuestionEditor({
             )}
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Time limit (seconds)" hint="Empty inherits the bank default">
-              <Input
-                type="number"
-                min={5}
-                max={300}
-                value={timeLimitS}
-                onChange={(e) => setTimeLimitS(e.target.value)}
-              />
-            </Field>
-            <Field label="Base points" hint="Empty inherits the bank default">
-              <Input
-                type="number"
-                min={0}
-                max={2000}
-                value={basePoints}
-                onChange={(e) => setBasePoints(e.target.value)}
-              />
-            </Field>
-          </div>
 
           {issues.length > 0 && (
             <Notice tone="warn" title="Not publishable yet">

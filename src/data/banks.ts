@@ -14,8 +14,6 @@ export interface Bank {
   id: string
   courseId: string
   title: string
-  defaultTimeLimitMs: number
-  defaultBasePoints: number
   speedWeight: number
   latencyGraceMs: number
   draftVersionId: string | null
@@ -38,7 +36,7 @@ export async function listBanks(courseId: string): Promise<Bank[]> {
     await supabase
       .from('question_banks')
       .select(
-        'id, course_id, title, default_time_limit_ms, default_base_points, speed_weight, latency_grace_ms, bank_versions(id, version_no, is_published)',
+        'id, course_id, title, speed_weight, latency_grace_ms, bank_versions(id, version_no, is_published)',
       )
       .eq('course_id', courseId)
       .is('deleted_at', null)
@@ -70,8 +68,6 @@ export async function listBanks(courseId: string): Promise<Bank[]> {
       id: r.id,
       courseId: r.course_id,
       title: r.title,
-      defaultTimeLimitMs: r.default_time_limit_ms,
-      defaultBasePoints: r.default_base_points,
       speedWeight: Number(r.speed_weight),
       latencyGraceMs: r.latency_grace_ms,
       draftVersionId: draft?.id ?? null,
@@ -87,8 +83,6 @@ export async function listBanks(courseId: string): Promise<Bank[]> {
 export async function createBank(input: {
   courseId: string
   title: string
-  defaultTimeLimitMs?: number
-  defaultBasePoints?: number
 }): Promise<{ bankId: string; draftVersionId: string }> {
   const bankId = uuidv7()
   assertOk(
@@ -98,8 +92,6 @@ export async function createBank(input: {
         id: bankId,
         course_id: input.courseId,
         title: input.title,
-        default_time_limit_ms: input.defaultTimeLimitMs ?? 45000,
-        default_base_points: input.defaultBasePoints ?? 1000,
       })
       .select('id')
       .single(),
@@ -210,8 +202,6 @@ export async function listQuestions(versionId: string): Promise<QuestionDraft[]>
     questionId: q.id,
     orderIndex: q.order_index,
     textMd: q.text_md,
-    timeLimitMs: q.time_limit_ms,
-    basePoints: q.base_points,
     options: ((q.question_options ?? []) as Array<Record<string, unknown>>)
       .map((o) => ({
         optionId: o.id as string,
@@ -234,8 +224,6 @@ export async function createQuestion(input: {
   versionId: string
   orderIndex: number
   textMd: string
-  timeLimitMs: number | null
-  basePoints: number | null
   options: Array<{ textMd: string; isCorrect: boolean }>
 }): Promise<string> {
   const questionId = uuidv7()
@@ -247,8 +235,6 @@ export async function createQuestion(input: {
         bank_version_id: input.versionId,
         order_index: input.orderIndex,
         text_md: input.textMd,
-        time_limit_ms: input.timeLimitMs,
-        base_points: input.basePoints,
       })
       .select('id')
       .single(),
@@ -272,16 +258,12 @@ export async function createQuestion(input: {
 export async function updateQuestion(input: {
   questionId: string
   textMd: string
-  timeLimitMs: number | null
-  basePoints: number | null
   options: Array<{ optionId?: string; textMd: string; isCorrect: boolean }>
 }): Promise<void> {
   const updated = await supabase
     .from('questions')
     .update({
       text_md: input.textMd,
-      time_limit_ms: input.timeLimitMs,
-      base_points: input.basePoints,
     })
     .eq('id', input.questionId)
   if (updated.error) {

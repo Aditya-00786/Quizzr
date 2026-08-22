@@ -79,7 +79,7 @@ async function publish(
 
   const questions = await caller.asService
     .from('questions')
-    .select('id, order_index, text_md, time_limit_ms, base_points, question_options(id, order_index, text_md, is_correct)')
+    .select('id, order_index, text_md, question_options(id, order_index, text_md, is_correct)')
     .eq('bank_version_id', draft.data.id)
     .order('order_index')
 
@@ -89,8 +89,6 @@ async function publish(
     questionId: q.id as string,
     orderIndex: q.order_index as number,
     textMd: q.text_md as string,
-    timeLimitMs: q.time_limit_ms as number | null,
-    basePoints: q.base_points as number | null,
     options: ((q.question_options ?? []) as Array<Record<string, unknown>>).map((o) => ({
       optionId: o.id as string,
       orderIndex: o.order_index as number,
@@ -142,8 +140,6 @@ async function publish(
       bank_version_id: nextVersionId,
       order_index: question.orderIndex,
       text_md: question.textMd,
-      time_limit_ms: question.timeLimitMs,
-      base_points: question.basePoints,
     })
     if (insertedQuestion.error) {
       return fail('ERR_CLONE_FAILED', insertedQuestion.error.message, 500)

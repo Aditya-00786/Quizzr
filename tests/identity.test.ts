@@ -239,8 +239,6 @@ describe('validateBankForPublish (§9.2, test 30)', () => {
       questionId: 'q1',
       orderIndex: 0,
       textMd: 'Evaluate $\\int_0^1 x^2\\,dx$',
-      timeLimitMs: 45_000,
-      basePoints: 1000,
       options: [
         { optionId: 'o1', orderIndex: 0, textMd: '$1/3$', isCorrect: true },
         { optionId: 'o2', orderIndex: 1, textMd: '$1/2$', isCorrect: false },
@@ -277,20 +275,18 @@ describe('validateBankForPublish (§9.2, test 30)', () => {
     )
   })
 
-  it('rejects fewer than two options, empty text, and out-of-range settings', () => {
+  it('rejects fewer than two options and empty text', () => {
+    // Timing is no longer validated here: a question carries no time limit or
+    // base points, because those belong to the quiz that delivers it.
     const codes = validateBankForPublish([
       question({
         textMd: '   ',
-        timeLimitMs: 1_000,
-        basePoints: 5_000,
         options: [{ optionId: 'o1', orderIndex: 0, textMd: 'a', isCorrect: true }],
       }),
     ]).issues.map((i) => i.code)
 
     expect(codes).toContain('ERR_EMPTY_QUESTION_TEXT')
     expect(codes).toContain('ERR_TOO_FEW_OPTIONS')
-    expect(codes).toContain('ERR_TIME_LIMIT_OUT_OF_RANGE')
-    expect(codes).toContain('ERR_BASE_POINTS_OUT_OF_RANGE')
   })
 
   it('reports the question by its 1-based position, so an author can find it', () => {

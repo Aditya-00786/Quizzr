@@ -269,6 +269,9 @@ export async function seed(): Promise<Fixture> {
       bank_version_id: version.data.id,
       scheduled_for: new Date().toISOString(),
       state: 'in_progress',
+      // The harness writes its own session_questions below rather than going
+      // through create_session, so this is the count it delivers, not a draw.
+      question_count: 3,
     })
     .select('id')
     .single()
