@@ -25,35 +25,35 @@ colors:
   projector-amber-unlit: "#8a6414"
 typography:
   led:
-    fontFamily: "Doto Variable, ui-monospace, monospace"
+    fontFamily: "Quizzr Dots, ui-monospace, monospace"
     fontSize: "20px"
     fontWeight: 900
     lineHeight: 1
     letterSpacing: "0.02em"
     fontVariation: "'ROND' 100"
   led-cell:
-    fontFamily: "Doto Variable, ui-monospace, monospace"
+    fontFamily: "Quizzr Dots, ui-monospace, monospace"
     fontSize: "22px"
     fontWeight: 900
     lineHeight: 1
     letterSpacing: "0.02em"
     fontVariation: "'ROND' 100"
   led-code:
-    fontFamily: "Doto Variable, ui-monospace, monospace"
+    fontFamily: "Quizzr Dots, ui-monospace, monospace"
     fontSize: "34px"
     fontWeight: 900
     lineHeight: 1
     letterSpacing: "0.02em"
     fontVariation: "'ROND' 100"
   led-clock:
-    fontFamily: "Doto Variable, ui-monospace, monospace"
+    fontFamily: "Quizzr Dots, ui-monospace, monospace"
     fontSize: "56px"
     fontWeight: 900
     lineHeight: 1
     letterSpacing: "0.02em"
     fontVariation: "'ROND' 100"
   led-hall:
-    fontFamily: "Doto Variable, ui-monospace, monospace"
+    fontFamily: "Quizzr Dots, ui-monospace, monospace"
     fontSize: "8.5rem"
     fontWeight: 900
     lineHeight: 1
@@ -304,7 +304,7 @@ Warning shares Amber LED and Amber Wash. It is told apart from live by its alert
 
 **Display Font:** Barlow Semi Condensed (with Barlow, system-ui)
 **Body Font:** Barlow (with system-ui, -apple-system, Segoe UI)
-**LED Font:** Doto Variable (with ui-monospace), weight 900, `ROND` 100
+**LED Font:** Quizzr Dots (with ui-monospace), weight 900, `ROND` 100. This is Doto with one glyph redrawn: zero takes the O's round outline in place of Doto's diamond, so a 0 on a clock reads as a figure, not a shape. Built by `scripts/fonts/patch-doto.py` into `src/ui/fonts/`, OFL licence alongside. Join codes are unaffected: their alphabet excludes both O and 0.
 
 **Character:** Barlow is the signage grotesk: plain, warm, legible at arm's length and across a hall. Doto is the board's own dot-matrix characters: round, heavy dots that read as lit rather than as an outline. All three faces are self-hosted, so neither campus Wi-Fi nor a locked-down projector network waits on a font CDN.
 

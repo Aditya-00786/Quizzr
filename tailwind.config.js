@@ -52,7 +52,7 @@ export default {
         cond: ['"Barlow Semi Condensed"', 'Barlow', 'system-ui', 'sans-serif'],
         // Dot matrix. Codes, clocks, counts and the wordmark only, never prose:
         // LaTeX or a sentence set in it would be unreadable.
-        led: ['"Doto Variable"', 'ui-monospace', 'monospace'],
+        led: ['"Quizzr Dots"', 'ui-monospace', 'monospace'],
         mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
       },
       fontSize: {
