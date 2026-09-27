@@ -10,7 +10,6 @@ import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createCourse, mayCreateCourses, myCourses, type MyCourse } from '@data/courses.ts'
 import {
-  Badge,
   Button,
   Card,
   EmptyState,
@@ -20,6 +19,7 @@ import {
   PageHeader,
 } from '../components/primitives.tsx'
 import { AdminShell } from '../components/AdminShell.tsx'
+import { Lamp } from '../components/board.tsx'
 import { LoadingScreen } from '../auth/AuthProvider.tsx'
 
 const ROLE_LABEL: Record<MyCourse['role'], string> = {
@@ -109,46 +109,54 @@ export function AdminHome() {
           </EmptyState>
         </Card>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2">
-          {(courses.data ?? []).map((course) => (
-            <li key={course.course_id}>
-              <Link
-                to={`/admin/courses/${course.course_id}`}
-                className="block rounded-card border border-line bg-surface p-5 transition-colors hover:border-line-strong"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-mono text-xs text-ink-faint">{course.course_code}</p>
-                    <h2 className="mt-0.5 truncate text-[15px] font-semibold">
-                      {course.course_name}
-                    </h2>
-                  </div>
-                  <Badge>{ROLE_LABEL[course.role]}</Badge>
-                </div>
-                <dl className="mt-4 flex gap-5 text-sm">
-                  <div>
-                    <dt className="text-xs text-ink-faint">Sections</dt>
-                    <dd className="tabular font-medium">{course.section_count}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-ink-faint">Students</dt>
-                    <dd className="tabular font-medium">{course.roster_count}</dd>
-                  </div>
-                </dl>
-                {course.pending_requests > 0 && (
-                  <p className="mt-4 flex items-center gap-2 text-sm">
-                    <Badge tone="accent" className="tabular">
-                      {course.pending_requests}
-                    </Badge>
-                    <span className="text-ink-muted">
-                      access {course.pending_requests === 1 ? 'request' : 'requests'} waiting
-                    </span>
-                  </p>
-                )}
-              </Link>
-            </li>
-          ))}
-        </ul>
+        // A departure board, not a grid of tiles: one ruled row per course, the
+        // code lit on the left the way a board lists a train number, and the
+        // columns lining up so twelve courses can be compared at a glance.
+        <div className="card overflow-hidden">
+          <div className="hidden grid-cols-[11rem,1fr,8rem,6rem,6rem,11rem] gap-4 border-b border-line px-5 py-2.5 md:grid">
+            <span className="board-label">Code</span>
+            <span className="board-label">Course</span>
+            <span className="board-label">Your role</span>
+            <span className="board-label text-right">Sections</span>
+            <span className="board-label text-right">Students</span>
+            <span className="board-label">Waiting</span>
+          </div>
+          <ul>
+            {(courses.data ?? []).map((course) => (
+              <li key={course.course_id} className="border-t border-line first:border-t-0">
+                <Link
+                  to={`/admin/courses/${course.course_id}`}
+                  className="grid grid-cols-[1fr,auto] items-center gap-x-4 gap-y-1 px-5 py-4 transition-colors hover:bg-surface-raised md:grid-cols-[11rem,1fr,8rem,6rem,6rem,11rem]"
+                >
+                  <span className="led whitespace-nowrap text-[20px] text-accent">{course.course_code}</span>
+                  <span className="col-span-2 min-w-0 truncate font-cond text-lg font-semibold md:col-span-1">
+                    {course.course_name}
+                  </span>
+                  <span className="text-[14px] text-ink-muted">{ROLE_LABEL[course.role]}</span>
+                  <span className="text-right text-[15px]">
+                    {course.section_count}
+                    <span className="text-ink-faint md:hidden"> sections</span>
+                  </span>
+                  <span className="text-right text-[15px]">
+                    {course.roster_count}
+                    <span className="text-ink-faint md:hidden"> students</span>
+                  </span>
+                  <span className="col-span-2 md:col-span-1">
+                    {course.pending_requests > 0 ? (
+                      <span className="inline-flex items-center gap-2 text-[14px] text-accent">
+                        <Lamp on />
+                        {course.pending_requests} access{' '}
+                        {course.pending_requests === 1 ? 'request' : 'requests'}
+                      </span>
+                    ) : (
+                      <span className="hidden text-[14px] text-ink-faint md:inline">None</span>
+                    )}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </AdminShell>
   )

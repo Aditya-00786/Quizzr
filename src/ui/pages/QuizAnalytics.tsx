@@ -25,6 +25,7 @@ import { myCapabilities } from '@data/courses.ts'
 import { Badge, Card, EmptyState, Notice } from '../components/primitives.tsx'
 import { AdminShell, NoCapability } from '../components/AdminShell.tsx'
 import { LoadingScreen } from '../auth/AuthProvider.tsx'
+import { Icon } from '../components/board.tsx'
 
 /**
  * Percentage points between sections that is worth a second look.
@@ -97,9 +98,9 @@ export function QuizAnalytics() {
           to={`/admin/courses/${quiz.data!.course_id}/quizzes`}
           className="text-xs text-ink-muted hover:underline"
         >
-          ← Quizzes
+          <Icon name="arrowLeft" /> Quizzes
         </Link>
-        <h1 className="mt-1 text-xl font-semibold tracking-tight">{quiz.data!.title}</h1>
+        <h1 className="mt-1 font-cond text-[28px] font-semibold leading-tight">{quiz.data!.title}</h1>
         <p className="mt-1 text-sm text-ink-muted">
           Per-section comparison. Each section was dealt its own questions from the pool, so a gap
           here is most likely a difference in how hard those papers were.
@@ -140,7 +141,7 @@ export function QuizAnalytics() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="text-xs uppercase tracking-wide text-ink-faint">
+                <tr className="board-label">
                   <th className="px-5 py-2.5 font-medium">Section</th>
                   <th className="px-5 py-2.5 font-medium">Delivered</th>
                   <th className="px-3 py-2.5 text-right font-medium">Turnout</th>

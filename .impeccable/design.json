@@ -1,0 +1,535 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-09-27T17:14:45.120Z",
+  "title": "Design System: Quizzr",
+  "extensions": {
+    "colorMeta": {
+      "amber-led": {
+        "role": "primary",
+        "displayName": "Amber LED",
+        "canonical": "#ffb200",
+        "tonalRamp": [
+          "#2a1f06",
+          "#5a4210",
+          "#8a6414",
+          "#b88400",
+          "#e09f00",
+          "#ffb200",
+          "#ffc53d",
+          "#ffe29a"
+        ]
+      },
+      "amber-led-hover": {
+        "role": "primary",
+        "displayName": "Amber Hover",
+        "canonical": "#ffc53d"
+      },
+      "amber-ink": {
+        "role": "primary",
+        "displayName": "Amber Ink",
+        "canonical": "#1a1200"
+      },
+      "amber-wash": {
+        "role": "primary",
+        "displayName": "Amber Wash",
+        "canonical": "#2a1f06"
+      },
+      "amber-unlit": {
+        "role": "primary",
+        "displayName": "Unlit Amber",
+        "canonical": "rgb(var(--c-accent-dim))",
+        "projector": "#8a6414"
+      },
+      "green-led": {
+        "role": "secondary",
+        "displayName": "Green LED",
+        "canonical": "#4fd98a",
+        "tonalRamp": [
+          "#0f2619",
+          "#174a2f",
+          "#207045",
+          "#2b985d",
+          "#3cbd74",
+          "#4fd98a",
+          "#86e6ae",
+          "#c2f3d6"
+        ]
+      },
+      "green-wash": {
+        "role": "secondary",
+        "displayName": "Green Wash",
+        "canonical": "#0f2619"
+      },
+      "red-led": {
+        "role": "secondary",
+        "displayName": "Red LED",
+        "canonical": "#ff6b5a",
+        "tonalRamp": [
+          "#2c120e",
+          "#5a2019",
+          "#8a2e24",
+          "#bb3d2f",
+          "#e8513f",
+          "#ff6b5a",
+          "#ff9d91",
+          "#ffd0ca"
+        ]
+      },
+      "red-wash": {
+        "role": "secondary",
+        "displayName": "Red Wash",
+        "canonical": "#2c120e"
+      },
+      "board": {
+        "role": "neutral",
+        "displayName": "Board",
+        "canonical": "#0d0c0a",
+        "tonalRamp": [
+          "#0d0c0a",
+          "#16140f",
+          "#1f1c16",
+          "#2b2721",
+          "#4a4439",
+          "#6b6253",
+          "#8f8778",
+          "#b8b0a2"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Panel",
+        "canonical": "rgb(var(--c-surface))",
+        "projector": "#26221a"
+      },
+      "panel-raised": {
+        "role": "neutral",
+        "displayName": "Raised Panel",
+        "canonical": "#1f1c16"
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "canonical": "rgb(var(--c-line))",
+        "projector": "#4a4439"
+      },
+      "rule-strong": {
+        "role": "neutral",
+        "displayName": "Strong Rule",
+        "canonical": "#6b6253"
+      },
+      "warm-white": {
+        "role": "neutral",
+        "displayName": "Warm White",
+        "canonical": "#f3efe6",
+        "tonalRamp": [
+          "#3a3730",
+          "#5c574d",
+          "#7f796c",
+          "#a39c8d",
+          "#c3bcae",
+          "#dcd6ca",
+          "#f3efe6",
+          "#fbf9f4"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "#b8b0a2"
+      },
+      "ink-faint": {
+        "role": "neutral",
+        "displayName": "Faint Ink",
+        "canonical": "rgb(var(--c-ink-faint))",
+        "projector": "#aaa190"
+      },
+      "projector-panel": {
+        "role": "neutral",
+        "displayName": "Projector Panel",
+        "canonical": "#26221a"
+      },
+      "projector-rule": {
+        "role": "neutral",
+        "displayName": "Projector Rule",
+        "canonical": "#4a4439"
+      },
+      "projector-ink-faint": {
+        "role": "neutral",
+        "displayName": "Projector Faint Ink",
+        "canonical": "#aaa190"
+      },
+      "projector-amber-unlit": {
+        "role": "primary",
+        "displayName": "Projector Unlit Amber",
+        "canonical": "#8a6414"
+      }
+    },
+    "typographyMeta": {
+      "led": {
+        "displayName": "LED floor",
+        "purpose": "Row codes, ranks and counts at 20px, the dot-matrix floor. Doto never sets words."
+      },
+      "led-cell": {
+        "displayName": "LED Cell",
+        "purpose": "Inline course codes and the 36px letter cell (22px)."
+      },
+      "led-code": {
+        "displayName": "LED Code",
+        "purpose": "Phone join-code cells and podium ranks (34px)."
+      },
+      "led-clock": {
+        "displayName": "LED Clock",
+        "purpose": "Phone countdown and live-control tallies; the step family runs 48 to 112px."
+      },
+      "led-hall": {
+        "displayName": "LED Hall",
+        "purpose": "Projector clock (8.5rem); the projector family runs 48px to 18rem."
+      },
+      "projector-question": {
+        "displayName": "Projector Question",
+        "purpose": "Stepped by length: 6.5 / 5.25 / 4.25 / 3.25rem."
+      },
+      "projector-question-min": {
+        "displayName": "Projector Question Floor",
+        "purpose": "Smallest shipped step (52px); never below 44px."
+      },
+      "projector-stats-question": {
+        "displayName": "Projector Stats Question",
+        "purpose": "The question in muted ink above the distribution."
+      },
+      "projector-option": {
+        "displayName": "Projector Option",
+        "purpose": "Options floor on the projector (34px, at least 32px)."
+      },
+      "projector-status": {
+        "displayName": "Projector Status",
+        "purpose": "Monumental state words such as Paused."
+      },
+      "headline": {
+        "displayName": "Page Title",
+        "purpose": "Page titles, course code inline in 22px LED."
+      },
+      "verdict": {
+        "displayName": "Phone Verdict",
+        "purpose": "Correct and Incorrect, condensed caps with the icon."
+      },
+      "section-head": {
+        "displayName": "Section Head",
+        "purpose": "Panel, sign-in and phone state heads; 20 to 24px."
+      },
+      "title": {
+        "displayName": "Card Title",
+        "purpose": "Panel headers and the phone header quiz title."
+      },
+      "option": {
+        "displayName": "Option",
+        "purpose": "Question and option text on the phone."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Prose, 68ch max; tabular numerals on globally."
+      },
+      "secondary": {
+        "displayName": "Secondary",
+        "purpose": "Notice bodies, table cells, tabs, row metadata."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Hints and small button labels."
+      },
+      "label": {
+        "displayName": "Board Label",
+        "purpose": "Column heads and value captions; uppercase, faint ink; 12px text floor."
+      },
+      "field-label": {
+        "displayName": "Field Label",
+        "purpose": "Form labels, condensed caps in muted ink."
+      },
+      "badge": {
+        "displayName": "Badge",
+        "purpose": "State words in chips."
+      },
+      "button": {
+        "displayName": "Button",
+        "purpose": "Action labels; uppercase signage cut; 13 / 15 / 18px by size."
+      }
+    },
+    "typeRamp": {
+      "tailwindSteps": {
+        "xs": "12px",
+        "sm": "14px",
+        "base": "16px",
+        "lg": "18px",
+        "xl": "20px",
+        "2xl": "24px",
+        "3xl": "30px",
+        "4xl": "36px",
+        "5xl": "48px",
+        "6xl": "60px",
+        "7xl": "72px"
+      },
+      "led": [
+        "20px",
+        "22px",
+        "24px",
+        "26px",
+        "32px",
+        "34px",
+        "40px",
+        "48px",
+        "52px",
+        "56px",
+        "60px",
+        "64px",
+        "96px",
+        "112px",
+        "150px",
+        "3.5rem",
+        "7rem",
+        "8.5rem",
+        "18rem"
+      ],
+      "projectorSans": [
+        "24px",
+        "30px",
+        "36px",
+        "48px",
+        "60px",
+        "72px",
+        "2.125rem",
+        "2.5rem",
+        "3.25rem",
+        "4.25rem",
+        "4.5rem",
+        "5.25rem",
+        "6.5rem",
+        "8rem"
+      ],
+      "staffAndPhoneSans": [
+        "12px",
+        "13px",
+        "14px",
+        "15px",
+        "16px",
+        "17px",
+        "18px",
+        "20px",
+        "21px",
+        "22px",
+        "24px",
+        "28px",
+        "32px",
+        "34px"
+      ],
+      "iconExceptions": [
+        {
+          "value": "10px",
+          "where": "check icon inside the 16px manual-pick checkbox (QuizzesPanel)"
+        }
+      ],
+      "floors": {
+        "led": "20px",
+        "text": "12px",
+        "projectorQuestion": "44px",
+        "projectorOption": "32px"
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "roll-in",
+        "value": "220ms cubic-bezier(0.16, 1, 0.3, 1); translateY(-105%) to 0",
+        "purpose": "The single motion grammar: a changed character drops into its cell. Never on first render."
+      },
+      {
+        "name": "state-crossfade",
+        "value": "150ms colour transition",
+        "purpose": "Letter cells, rows and buttons changing state."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "animation and transition durations 0.01ms",
+        "purpose": "Collapses the roll to an instant swap."
+      }
+    ],
+    "focusRing": {
+      "value": "2px Amber LED ring, 2px offset against the board",
+      "purpose": "Global :focus-visible, never removed."
+    },
+    "projectorStep": {
+      "selector": ".projector",
+      "purpose": "Raises faint ink, rule, panel and unlit amber one step for daylit projection."
+    },
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one amber action on a screen; 56px full width in the phone thumb zone.",
+      "html": "<button class=\"ds-btn-primary\">Submit answer</button>",
+      "css": ":host{--c-ink-faint:143 135 120;--c-line:43 39 33;--c-surface:22 20 15;--c-accent-dim:90 66 16} .ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;border-radius:4px;font-family:'Barlow Semi Condensed',Barlow,system-ui,sans-serif;font-weight:600;text-transform:uppercase;letter-spacing:.06em;height:40px;padding:0 16px;font-size:15px;transition:background-color .15s,border-color .15s,color .15s;cursor:pointer;background:#ffb200;color:#1a1200;border:none} .ds-btn-primary:hover{background:#ffc53d} .ds-btn-primary:disabled{opacity:.4;pointer-events:none} .ds-btn-primary:focus-visible{outline:none;box-shadow:0 0 0 2px #0d0c0a,0 0 0 4px #ffb200}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Strong-rule outline for non-primary actions.",
+      "html": "<button class=\"ds-btn-secondary\">Open projector</button>",
+      "css": ":host{--c-ink-faint:143 135 120;--c-line:43 39 33;--c-surface:22 20 15;--c-accent-dim:90 66 16} .ds-btn-secondary{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;border-radius:4px;font-family:'Barlow Semi Condensed',Barlow,system-ui,sans-serif;font-weight:600;text-transform:uppercase;letter-spacing:.06em;height:40px;padding:0 16px;font-size:15px;transition:background-color .15s,border-color .15s,color .15s;cursor:pointer;background:transparent;color:#f3efe6;border:1px solid #6b6253} .ds-btn-secondary:hover{border-color:rgb(var(--c-ink-faint));background:#1f1c16} .ds-btn-secondary:focus-visible{outline:none;box-shadow:0 0 0 2px #0d0c0a,0 0 0 4px #ffb200}"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Destructive actions: red text and border, red wash on hover.",
+      "html": "<button class=\"ds-btn-danger\">End session</button>",
+      "css": ":host{--c-ink-faint:143 135 120;--c-line:43 39 33;--c-surface:22 20 15;--c-accent-dim:90 66 16} .ds-btn-danger{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;border-radius:4px;font-family:'Barlow Semi Condensed',Barlow,system-ui,sans-serif;font-weight:600;text-transform:uppercase;letter-spacing:.06em;height:40px;padding:0 16px;font-size:15px;transition:background-color .15s,border-color .15s,color .15s;cursor:pointer;background:transparent;color:#ff6b5a;border:1px solid rgba(255,107,90,.6)} .ds-btn-danger:hover{background:#2c120e} .ds-btn-danger:focus-visible{outline:none;box-shadow:0 0 0 2px #0d0c0a,0 0 0 4px #ffb200}"
+    },
+    {
+      "name": "Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Condensed caps label over a board-black input with a strong rule; amber on focus.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Join code</span><input class=\"ds-input\" placeholder=\"6 characters\"></label>",
+      "css": ":host{--c-ink-faint:143 135 120;--c-line:43 39 33;--c-surface:22 20 15;--c-accent-dim:90 66 16} .ds-field{display:block} .ds-field-label{display:block;margin-bottom:6px;font-family:'Barlow Semi Condensed',Barlow,system-ui,sans-serif;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:#b8b0a2} .ds-input{width:100%;box-sizing:border-box;border-radius:4px;border:1px solid #6b6253;background:#0d0c0a;padding:8px 12px;font-size:15px;color:#f3efe6;font-family:Barlow,system-ui,-apple-system,'Segoe UI',sans-serif} .ds-input::placeholder{color:rgb(var(--c-ink-faint))} .ds-input:focus{outline:none;border-color:#ffb200;box-shadow:0 0 0 1px #ffb200}"
+    },
+    {
+      "name": "Tabs",
+      "kind": "nav",
+      "refersTo": "tab-active",
+      "description": "Scrolling strip of condensed caps; the active tab is amber with a 2px underline.",
+      "html": "<nav class=\"ds-tabs\"><a class=\"ds-tab\" aria-current=\"page\" href=\"#\">Quizzes</a><a class=\"ds-tab\" href=\"#\">Sections</a><a class=\"ds-tab\" href=\"#\">Requests <span class=\"ds-badge\">2</span></a></nav>",
+      "css": ":host{--c-ink-faint:143 135 120;--c-line:43 39 33;--c-surface:22 20 15;--c-accent-dim:90 66 16} .ds-tabs{display:flex;gap:4px;border-bottom:1px solid rgb(var(--c-line));background:#0d0c0a} .ds-tab{margin-bottom:-1px;display:flex;align-items:center;gap:8px;border-bottom:2px solid transparent;padding:12px;font-family:'Barlow Semi Condensed',Barlow,system-ui,sans-serif;font-size:14px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:#b8b0a2;text-decoration:none;transition:color .15s} .ds-tab:hover{color:#f3efe6} .ds-tab[aria-current=page]{border-color:#ffb200;color:#ffb200} .ds-badge{display:inline-flex;border-radius:3px;border:1px solid rgba(255,178,0,.4);background:#2a1f06;color:#ffb200;padding:1px 6px;font-size:12px;letter-spacing:.08em}"
+    },
+    {
+      "name": "Badge",
+      "kind": "chip",
+      "refersTo": "badge",
+      "description": "Condensed caps state word over its tone wash.",
+      "html": "<span class=\"ds-chip ds-chip-good\">Complete</span> <span class=\"ds-chip ds-chip-warn\">Excluded</span> <span class=\"ds-chip\">Draft</span>",
+      "css": ".ds-chip{display:inline-flex;align-items:center;gap:4px;border-radius:3px;border:1px solid #6b6253;color:#b8b0a2;padding:1px 6px;font-family:'Barlow Semi Condensed',Barlow,system-ui,sans-serif;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.08em} .ds-chip-good{background:#0f2619;color:#4fd98a;border-color:rgba(79,217,138,.4)} .ds-chip-warn{background:#2a1f06;color:#ffb200;border-color:rgba(255,178,0,.4)}"
+    },
+    {
+      "name": "Ruled Board",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "A panel with fixed columns and ruled rows; staff lists, never a card grid.",
+      "html": "<div class=\"ds-board\"><div class=\"ds-board-head\"><span>Code</span><span>Course</span><span class=\"r\">Students</span></div><a class=\"ds-board-row\" href=\"#\"><span class=\"ds-led\">CS F211</span><span class=\"ds-row-title\">Data Structures</span><span class=\"r\">62</span></a><a class=\"ds-board-row\" href=\"#\"><span class=\"ds-led\">MATH F112</span><span class=\"ds-row-title\">Mathematics II</span><span class=\"r\">118</span></a></div>",
+      "css": ":host{--c-ink-faint:143 135 120;--c-line:43 39 33;--c-surface:22 20 15;--c-accent-dim:90 66 16} .ds-board{border-radius:4px;border:1px solid rgb(var(--c-line));background:rgb(var(--c-surface));overflow:hidden;color:#f3efe6;font-family:Barlow,system-ui,-apple-system,'Segoe UI',sans-serif;font-variant-numeric:tabular-nums} .ds-board-head,.ds-board-row{display:grid;grid-template-columns:9rem 1fr 6rem;gap:16px;padding:10px 20px;align-items:center} .ds-board-head span{font-family:'Barlow Semi Condensed',Barlow,system-ui,sans-serif;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.12em;color:rgb(var(--c-ink-faint))} .ds-board-row{padding:16px 20px;border-top:1px solid rgb(var(--c-line));color:inherit;text-decoration:none;transition:background-color .15s} .ds-board-row:hover{background:#1f1c16} .ds-led{font-family:'Doto Variable',ui-monospace,monospace;font-weight:900;font-variation-settings:'ROND' 100;letter-spacing:.02em;line-height:1;font-size:20px;color:#ffb200;white-space:nowrap} .ds-row-title{font-family:'Barlow Semi Condensed',Barlow,system-ui,sans-serif;font-size:18px;font-weight:600} .r{text-align:right}"
+    },
+    {
+      "name": "Option Board",
+      "kind": "custom",
+      "refersTo": "option-row-chosen",
+      "description": "Options as one ruled panel with fixed Letter Cells: idle hollow, chosen lit, correct green, wrong red.",
+      "html": "<ul class=\"ds-options\"><li><button class=\"ds-opt\"><span class=\"ds-cell\">A</span>2i</button></li><li><button class=\"ds-opt ds-opt-chosen\" aria-pressed=\"true\"><span class=\"ds-cell ds-cell-chosen\">B</span>2i + 1</button></li><li><button class=\"ds-opt\"><span class=\"ds-cell ds-cell-correct\">C</span>i / 2</button></li><li><button class=\"ds-opt\"><span class=\"ds-cell ds-cell-wrong\">D</span>i - 1</button></li></ul>",
+      "css": ":host{--c-ink-faint:143 135 120;--c-line:43 39 33;--c-surface:22 20 15;--c-accent-dim:90 66 16} .ds-options{list-style:none;margin:0;padding:0;border-radius:4px;border:1px solid rgb(var(--c-line));background:rgb(var(--c-surface));overflow:hidden} .ds-options li+li{border-top:1px solid rgb(var(--c-line))} .ds-opt{display:flex;width:100%;min-height:64px;align-items:center;gap:16px;padding:12px 14px;background:transparent;border:none;color:#f3efe6;font-size:17px;font-family:Barlow,system-ui,-apple-system,'Segoe UI',sans-serif;text-align:left;cursor:pointer;transition:background-color .15s} .ds-opt:active{background:#1f1c16} .ds-opt-chosen{background:#2a1f06} .ds-opt:focus-visible{outline:none;box-shadow:inset 0 0 0 2px #ffb200} .ds-cell{display:flex;flex-shrink:0;align-items:center;justify-content:center;width:36px;height:36px;border-radius:3px;border:2px solid rgb(var(--c-accent-dim));color:#ffb200;font-family:'Doto Variable',ui-monospace,monospace;font-weight:900;font-variation-settings:'ROND' 100;letter-spacing:.02em;line-height:1;font-size:22px;transition:background-color .15s,border-color .15s,color .15s} .ds-cell-chosen{border-color:#ffb200;background:#ffb200;color:#1a1200} .ds-cell-correct{border-color:#4fd98a;background:#4fd98a;color:#0d0c0a} .ds-cell-wrong{border-color:#ff6b5a;background:#ff6b5a;color:#0d0c0a}"
+    },
+    {
+      "name": "Stops and Clock",
+      "kind": "custom",
+      "refersTo": "led",
+      "description": "The quiz as a line of stops with the LED countdown; delivered dim, current lit, upcoming hollow.",
+      "html": "<div class=\"ds-stopbar\"><div class=\"ds-stopcol\"><p class=\"ds-label\">Question <b>2</b> of 4</p><div class=\"ds-stops\"><span class=\"ds-dot done\"></span><span class=\"ds-rail reached\"></span><span class=\"ds-dot now\"></span><span class=\"ds-rail\"></span><span class=\"ds-dot\"></span><span class=\"ds-rail\"></span><span class=\"ds-dot\"></span></div></div><span class=\"ds-clock\">27</span></div>",
+      "css": ":host{--c-ink-faint:143 135 120;--c-line:43 39 33;--c-surface:22 20 15;--c-accent-dim:90 66 16} .ds-stopbar{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;background:#0d0c0a;padding:16px} .ds-stopcol{flex:1} .ds-label{margin:0 0 10px;font-family:'Barlow Semi Condensed',Barlow,system-ui,sans-serif;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.12em;color:rgb(var(--c-ink-faint))} .ds-label b{color:#f3efe6} .ds-stops{display:flex;align-items:center;max-width:28rem} .ds-dot{width:10px;height:10px;flex-shrink:0;border-radius:9999px;border:2px solid rgb(var(--c-accent-dim));box-sizing:border-box} .ds-dot.done{background:rgb(var(--c-accent-dim))} .ds-dot.now{border-color:#ffb200;background:#ffb200} .ds-rail{flex:1;height:2px;background:rgb(var(--c-line))} .ds-rail.reached{background:rgb(var(--c-accent-dim))} .ds-clock{font-family:'Doto Variable',ui-monospace,monospace;font-weight:900;font-variation-settings:'ROND' 100;letter-spacing:.02em;line-height:1;font-size:56px;color:#ffb200}"
+    },
+    {
+      "name": "Notice",
+      "kind": "custom",
+      "refersTo": "panel",
+      "description": "Icon plus word per tone; only the title carries the colour.",
+      "html": "<div class=\"ds-notice\"><span class=\"ds-notice-icon\"><svg viewBox=\"0 0 24 24\" width=\"1em\" height=\"1em\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4.5 12.5l4.5 4.5L19.5 6.5\"/></svg></span><div><p class=\"ds-notice-title\">Answer submitted</p><p class=\"ds-notice-body\">Results appear when the instructor reveals them.</p></div></div>",
+      "css": ".ds-notice{display:flex;gap:10px;border-radius:4px;border:1px solid rgba(79,217,138,.4);background:#0f2619;color:#4fd98a;padding:12px 16px;font-size:14px;font-family:Barlow,system-ui,sans-serif} .ds-notice-icon{font-size:16px;margin-top:2px;display:inline-flex} .ds-notice-title{margin:0;font-weight:600} .ds-notice-body{margin:4px 0 0;color:rgba(243,239,230,.85);line-height:1.625}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Station Indicator Board",
+    "overview": "A session is a departure on a platform indicator board: one board, read by a whole hall at once. The ground is matte black, panels sit one step up from it, and structure comes from ruled rows and fixed columns rather than from floating cards. Amber LED marks the one thing that is live or actionable; everything read is warm white. The same board appears on a student's phone, the instructor's laptop and the projector. Staff see it with more rows.\n\nThe system is dense but calm. A screen asks for one thing at a time, and its hierarchy is carried by position, lit versus unlit, and the contrast between the dot-matrix face and the signage grotesk. Warmth comes from the warm white and the amber, not from decoration. The rejected look is the generic admin template (grey cards, rounded option tiles, an indigo button), which is what this world replaced.",
+    "keyCharacteristics": [
+      "A black board with ruled rows and fixed columns. No shadowed cards, no tile grids.",
+      "One accent, amber LED, reserved for live state, codes, clocks and the primary action.",
+      "Dot-matrix characters for codes, numbers, clocks and the wordmark only. Words are set in Barlow.",
+      "A quiz is a line of stops: delivered dim, current lit, upcoming hollow.",
+      "One motion: a changed value rolls over in its cell.",
+      "Status is always an icon plus a word, never colour alone.",
+      "The projector raises the quiet tones a step so they survive a daylit hall."
+    ],
+    "rules": [
+      {
+        "name": "The One Lamp Rule",
+        "body": "Amber means live or actionable, and nothing else. It never decorates, and a screen never has two competing amber actions.",
+        "section": "colors"
+      },
+      {
+        "name": "The Quiet Tones Rule",
+        "body": "Faint ink, rule, panel and unlit amber are CSS variables. The `.projector` wrapper raises each a step (`projector-ink-faint`, `projector-rule`, `projector-panel`, `projector-amber-unlit`) because a daylit projector lifts black to grey and these tones vanish first. Nothing bright changes.",
+        "section": "colors"
+      },
+      {
+        "name": "The Dark-on-Light QR Rule",
+        "body": "The join QR code is the one light field on the board: board-black modules on warm white. Phone cameras misread an inverted code.",
+        "section": "colors"
+      },
+      {
+        "name": "The Dots Are For Numbers Rule",
+        "body": "Doto sets codes, numbers, clocks and the wordmark only, never below 20px and never a word, a sentence or LaTeX. Below 20px the matrix stops reading as characters, so the small letter cell switches to Barlow Semi Condensed bold (14px).",
+        "section": "typography"
+      },
+      {
+        "name": "The 44px Question Rule",
+        "body": "The projector question is never below 44px at 1920x1080; its smallest shipped step is 3.25rem (52px). Projector options are never below 32px; the shipped floor is 2.125rem (34px).",
+        "section": "typography"
+      },
+      {
+        "name": "The State Is A Word Rule",
+        "body": "States (Live, Closed, Submitted, Correct, Excluded) are words in Barlow Semi Condensed caps, not dot-matrix.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Board Rule",
+        "body": "Tabular numerals are on for the whole body, not opt-in, so 5/5 sits above 12/20 and a ticking clock never jitters.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Board Rule",
+        "body": "No box-shadow on panels, rows, buttons or cells. Structure is rules and tone steps.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do reserve Amber LED for the one live or actionable thing: the clock, the code, the lit stop, the chosen cell, the primary action.",
+      "Do set codes, numbers, clocks and the wordmark in Doto at 20px or larger, and everything else in Barlow or Barlow Semi Condensed.",
+      "Do write every state as a word in Barlow Semi Condensed caps, and pair every status with an icon and that word.",
+      "Do put options in one ruled panel with a fixed Letter Cell per row, using the five cell states exactly: idle hollow, chosen lit, correct green, wrong red, muted.",
+      "Do lay staff lists out as ruled boards with fixed columns and label column heads.",
+      "Do wrap projector surfaces in `.projector` so the quiet tones rise, and size the projector question by its length, never below 44px.",
+      "Do keep the join QR dark on light (board modules on warm white).",
+      "Do let a changing value roll over in its cell, and keep state changes to 150ms colour crossfades."
+    ],
+    "donts": [
+      "Don't set words, sentences or LaTeX in Doto, or use Doto below 20px. The small letter cell uses the condensed sans.",
+      "Don't add motion other than the roll: no `animate-pulse`, bounce, slide-ins or entrance animations.",
+      "Don't convey status by colour alone.",
+      "Don't lay options out as separate rounded tiles, or staff lists as card grids.",
+      "Don't put shadows on panels, rows, buttons or cells.",
+      "Don't use Unicode glyphs (check marks, crosses) as icons; use the drawn icon set.",
+      "Don't invert the QR code onto the dark board.",
+      "Don't introduce a second accent hue, or bring back the grey-card and indigo-button admin template."
+    ]
+  }
+}

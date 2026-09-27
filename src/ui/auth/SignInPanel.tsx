@@ -17,6 +17,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { devSignIn, signInWithGoogle } from '@data/auth.ts'
 import { ALLOWED_EMAIL_DOMAIN } from '@data/client.ts'
 import { Button, Field, Input, Notice } from '../components/primitives.tsx'
+import { Wordmark } from '../components/board.tsx'
 
 /**
  * The layout every pre-auth screen shares: vertically centred, phone-width, with
@@ -29,11 +30,15 @@ import { Button, Field, Input, Notice } from '../components/primitives.tsx'
  */
 export function AuthScreen({ children }: { children: ReactNode }) {
   return (
-    <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-16">
-      <div className="mb-10">
-        <h1 className="text-2xl font-semibold tracking-tight">Quizzr</h1>
-        <p className="mt-1 text-sm text-ink-muted">Live quizzing for BITS Pilani Goa.</p>
-      </div>
+    <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-5 py-14">
+      <header className="mb-10">
+        <h1>
+          <Wordmark className="text-[52px]" />
+        </h1>
+        <p className="mt-3 font-cond text-lg font-medium text-ink-muted">
+          Live quizzing for BITS Pilani Goa.
+        </p>
+      </header>
       {children}
     </div>
   )
@@ -66,12 +71,13 @@ export function SignInPanel({
 
   return (
     <div>
-      <h2 className="text-[15px] font-semibold">{copy.heading}</h2>
-      <p className="mt-0.5 text-sm text-ink-muted">{copy.detail}</p>
+      <h2 className="font-cond text-xl font-semibold">{copy.heading}</h2>
+      <p className="mt-1 text-[15px] text-ink-muted">{copy.detail}</p>
 
       <Button
         variant="primary"
-        className="mt-4 w-full"
+        size="lg"
+        className="mt-5 w-full"
         busy={busy}
         onClick={() => {
           setBusy(true)
@@ -85,7 +91,7 @@ export function SignInPanel({
         Sign in with Google
       </Button>
 
-      <p className="mt-3 text-center text-xs text-ink-faint">
+      <p className="mt-3 text-center text-[13px] text-ink-faint">
         Campus accounts only (@{ALLOWED_EMAIL_DOMAIN}).
       </p>
 
@@ -134,8 +140,8 @@ function DevSignIn({
   }
 
   return (
-    <details className="mt-8 rounded-md border border-dashed border-line-strong p-4">
-      <summary className="cursor-pointer text-xs font-medium uppercase tracking-wide text-ink-faint">
+    <details className="mt-8 rounded-card border border-dashed border-line-strong p-4">
+      <summary className="board-label cursor-pointer">
         Dev sign-in (local only)
       </summary>
       <div className="mt-3 space-y-3">
@@ -148,7 +154,7 @@ function DevSignIn({
             people from testing on the device that actually matters. */}
         {seeded && (
           <div>
-            <p className="text-xs font-medium text-ink-muted">Seeded accounts</p>
+            <p className="board-label">Seeded accounts</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {seeded.personas.map((p) => (
                 <button
@@ -156,7 +162,7 @@ function DevSignIn({
                   type="button"
                   disabled={busy}
                   onClick={() => signIn(p.email, seeded.password)}
-                  className="rounded border border-line-strong px-2 py-1 text-left text-[11px] leading-tight hover:bg-surface-sunken disabled:opacity-50"
+                  className="rounded-[3px] border border-line-strong px-2 py-1 text-left text-[12px] leading-tight hover:border-accent hover:bg-surface-raised disabled:opacity-50"
                   title={p.email}
                 >
                   <span className="block font-medium">{p.name}</span>
@@ -164,9 +170,9 @@ function DevSignIn({
                 </button>
               ))}
             </div>
-            <p className="mt-2 text-[11px] text-ink-faint">
-              Join code <span className="font-mono">{seeded.joinCode}</span> · password{' '}
-              <span className="font-mono">{seeded.password}</span>
+            <p className="mt-2 text-[12px] text-ink-faint">
+              Join code <span className="font-mono text-ink-muted">{seeded.joinCode}</span> · password{' '}
+              <span className="font-mono text-ink-muted">{seeded.password}</span>
             </p>
           </div>
         )}

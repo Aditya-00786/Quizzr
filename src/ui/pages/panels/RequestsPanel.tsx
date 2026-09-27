@@ -179,7 +179,7 @@ function RequestCard({
 
       {panel === 'none' && (
         <div className="px-5 py-4">
-          <p className="mb-3 text-xs font-medium uppercase tracking-wide text-ink-faint">
+          <p className="mb-3 board-label">
             Suggested matches
           </p>
 
@@ -257,7 +257,7 @@ function SuggestionRow({
   onBind: () => void
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line px-4 py-3">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line px-4 py-3">
       <div className="min-w-0">
         <p className="text-sm font-medium">{suggestion.studentName}</p>
         <p className="mt-0.5 text-xs text-ink-muted">

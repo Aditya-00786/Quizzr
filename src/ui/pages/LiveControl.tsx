@@ -36,7 +36,8 @@ import { VoidNotices } from '../components/VoidNotices.tsx'
 import { DeleteWithImpact } from '../components/DeleteWithImpact.tsx'
 import { AdminShell, NoCapability } from '../components/AdminShell.tsx'
 import { LoadingScreen } from '../auth/AuthProvider.tsx'
-import { useCountdown, useServerClock, formatSeconds } from '../hooks/useServerClock.ts'
+import { formatClock, useCountdown, useServerClock } from '../hooks/useServerClock.ts'
+import { Icon, Lamp, LetterCell, Roll, Stops } from '../components/board.tsx'
 
 // Was a constant here. It is a quiz setting now, so two quizzes in the same
 // course can pace differently; this only remains as the fallback for a session
@@ -183,26 +184,28 @@ export function LiveControl() {
     <AdminShell>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <Link to={`/admin/courses/${live.courseId}/quizzes`} className="text-xs text-ink-muted hover:underline">
-            ← {live.quizTitle}
+          <Link
+            to={`/admin/courses/${live.courseId}/quizzes`}
+            className="inline-flex items-center gap-1.5 text-[14px] text-ink-muted hover:text-ink"
+          >
+            <Icon name="arrowLeft" />
+            {live.quizTitle}
           </Link>
-          <h1 className="mt-1 flex items-center gap-3 text-xl font-semibold tracking-tight">
+          <h1 className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 font-cond text-[28px] font-semibold leading-tight">
             {live.sectionName}
             <StateBadge state={live.state} />
           </h1>
-          <p className="mt-1 text-sm text-ink-muted">
-            Join code{' '}
-            <code className="tabular rounded bg-surface-sunken px-1.5 py-0.5 font-mono tracking-widest">
-              {live.joinCode}
-            </code>
+          <p className="mt-2 flex items-center gap-3 text-[14px] text-ink-muted">
+            <span className="board-label">Join code</span>
+            <span className="led text-[24px] tracking-[0.14em] text-accent">{live.joinCode}</span>
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {(pending.data ?? 0) > 0 && (
             <Link
               to={`/admin/courses/${live.courseId}/requests`}
-              className="flex items-center gap-2 rounded-md border border-accent/30 bg-accent-wash px-3 py-1.5 text-sm text-accent hover:bg-accent-wash/70"
+              className="flex h-10 items-center gap-2 rounded-card border border-accent/50 bg-accent-wash px-3 text-[14px] text-accent hover:border-accent"
             >
               <Badge tone="accent" className="tabular">
                 {pending.data}
@@ -212,7 +215,7 @@ export function LiveControl() {
           )}
           <Link
             to={`/admin/sessions/${sessionId}/results`}
-            className="inline-flex h-10 items-center rounded-md border border-line-strong px-4 text-[15px] font-medium hover:bg-surface-sunken"
+            className="inline-flex h-10 items-center rounded-card border border-line-strong px-4 font-cond text-[15px] font-semibold uppercase tracking-[0.06em] hover:border-ink-faint hover:bg-surface-raised"
           >
             Results
           </Link>
@@ -228,6 +231,7 @@ export function LiveControl() {
                 : 'Close the session to students who have not joined yet'
             }
           >
+            <Icon name={live.entryLocked ? 'lock' : 'unlock'} />
             {live.entryLocked ? 'Entry locked' : 'Lock entry'}
           </Button>
           <Button
@@ -235,6 +239,7 @@ export function LiveControl() {
               window.open(`/project/${sessionId}`, 'quizzr-projector', 'width=1920,height=1080')
             }
           >
+            <Icon name="projector" />
             Open projector
           </Button>
         </div>
@@ -261,39 +266,53 @@ export function LiveControl() {
             <div className="p-5">
               {live.state === 'LOBBY' && (
                 <div>
-                  <p className="text-sm text-ink-muted">
+                  <p className="text-[15px] text-ink-muted">
                     Waiting to start. Students are joining with the code above.
                   </p>
-                  <p className="mt-4 text-3xl font-semibold tabular">
-                    {participants.data?.length ?? 0}
-                    <span className="ml-2 text-sm font-normal text-ink-muted">joined</span>
+                  <p className="mt-5 flex items-baseline gap-3">
+                    <Roll
+                      value={String(participants.data?.length ?? 0)}
+                      className="led text-[56px] text-accent"
+                    />
+                    <span className="font-cond text-xl font-medium text-ink-muted">joined</span>
                   </p>
+                  <Stops total={questionList.length} current={null} className="mt-6 max-w-md" />
                 </div>
               )}
 
               {current && live.state !== 'LOBBY' && (
                 <div>
-                  <div className="flex items-baseline justify-between gap-4">
-                    <p className="text-xs font-medium uppercase tracking-wide text-ink-faint">
-                      Question {(live.currentIndex ?? 0) + 1} of {questionList.length}
-                    </p>
-                    {live.state === 'QUESTION_ACTIVE' && (
-                      <p className="tabular text-2xl font-semibold">
-                        {formatSeconds(remainingMs)}s
+                  <div className="flex items-end justify-between gap-6">
+                    <div className="min-w-0 flex-1 pb-1">
+                      <p className="board-label">
+                        Question <span className="text-ink">{(live.currentIndex ?? 0) + 1}</span>{' '}
+                        of {questionList.length}
                       </p>
+                      <Stops
+                        total={questionList.length}
+                        current={live.currentIndex}
+                        className="mt-2.5 max-w-md"
+                      />
+                    </div>
+                    {live.state === 'QUESTION_ACTIVE' && (
+                      <Roll value={formatClock(remainingMs)} className="led text-[48px] text-accent" />
                     )}
                     {live.state === 'TRANSITION_COUNTDOWN' && (
-                      <p className="tabular text-sm text-ink-muted">
-                        next in {formatSeconds(countdown.remainingMs)}s
+                      <p className="flex items-baseline gap-2 text-[14px] text-ink-muted">
+                        next in
+                        <Roll
+                          value={formatClock(countdown.remainingMs)}
+                          className="led text-[32px] text-accent"
+                        />
                       </p>
                     )}
                   </div>
 
-                  <div className="mt-3 text-[17px]">
+                  <div className="mt-5 font-cond text-[21px] font-medium leading-snug">
                     <MarkdownMath source={current.snapshot.textMd} block />
                   </div>
 
-                  <ul className="mt-4 space-y-2">
+                  <ul className="mt-4 overflow-hidden rounded-card border border-line">
                     {current.snapshot.options.map((option, i) => {
                       const isCorrect =
                         live.revealPayload?.correctOptionIds.includes(option.optionId) ?? false
@@ -305,27 +324,27 @@ export function LiveControl() {
                         <li
                           key={option.optionId}
                           className={[
-                            'flex items-center gap-3 rounded-md border px-3 py-2 text-sm',
-                            live.revealPayload && isCorrect
-                              ? 'border-good bg-good-wash'
-                              : 'border-line',
+                            'flex items-center gap-3 border-t border-line px-3 py-2.5 text-[15px] first:border-t-0',
+                            live.revealPayload && isCorrect ? 'bg-good-wash' : '',
                           ].join(' ')}
                         >
-                          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-line text-xs font-medium">
-                            {'ABCDEF'[i]}
-                          </span>
+                          <LetterCell
+                            letter={'ABCDEF'[i] ?? '?'}
+                            size="sm"
+                            state={live.revealPayload ? (isCorrect ? 'correct' : 'muted') : 'idle'}
+                          />
                           <span className="min-w-0 flex-1">
                             <MarkdownMath source={option.textMd} />
                           </span>
                           {/* The distribution appears only after the question
                               closes — never while it is open (§4.1). */}
                           {live.revealPayload && (
-                            <span className="tabular shrink-0 text-xs text-ink-muted">
+                            <span className="shrink-0 text-[13px] text-ink-muted">
                               {count} · {share}%
                             </span>
                           )}
                           {live.revealPayload && isCorrect && (
-                            <span className="shrink-0 text-good">✓</span>
+                            <Icon name="check" className="text-good" aria-label="Correct" />
                           )}
                         </li>
                       )
@@ -365,6 +384,16 @@ export function LiveControl() {
                   Results are frozen. Standings are recomputed for the course.
                 </Notice>
               )}
+
+              {/* Abandoned before a question was reached (the idle watchdog, or
+                  an older Abandon), so there is no current question to show.
+                  Said plainly rather than leaving an empty board. */}
+              {live.state === 'ABANDONED' && !current && (
+                <Notice tone="neutral" title="Session abandoned">
+                  It never reached a question, so nobody was marked. It counts toward no one's
+                  standing. Delete it below to free the section to be opened again.
+                </Notice>
+              )}
             </div>
           </Card>
 
@@ -377,32 +406,18 @@ export function LiveControl() {
             onAction={(action) => advance.mutate(action)}
           />
 
-          {/* Deleting is the other way to stop a session, and the only one that
-              releases the section — abandoning is terminal and keeps the slot.
-              Owner-only (§3.1 delete_entities), with §10's impact preview. */}
-          {capabilities.data?.includes('delete_entities') && (
-            <div className="flex flex-wrap items-center gap-3">
-              <DeleteWithImpact
-                target="session"
-                id={sessionId}
-                label={`${live.sectionName} — ${live.quizTitle}`}
-                onDone={() => navigate(`/admin/courses/${live.courseId}/quizzes`)}
-              />
-              <span className="text-xs text-ink-faint">
-                Removes this session and frees the section to be opened again.
-              </span>
-            </div>
-          )}
         </div>
 
         <div className="space-y-4">
           <Card title="Answered">
             <div className="p-5">
-              <p className="tabular text-3xl font-semibold">
-                {progress.data?.answered ?? 0}
-                <span className="text-ink-faint"> / {progress.data?.participants ?? 0}</span>
+              <p className="flex items-baseline gap-2">
+                <Roll value={String(progress.data?.answered ?? 0)} className="led text-[48px] text-accent" />
+                <span className="font-cond text-xl font-medium text-ink-faint">
+                  / {progress.data?.participants ?? 0}
+                </span>
               </p>
-              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-sunken">
+              <div className="mt-4 h-1.5 overflow-hidden bg-line">
                 <div
                   className="h-full bg-accent transition-all"
                   style={{
@@ -414,7 +429,7 @@ export function LiveControl() {
                   }}
                 />
               </div>
-              <p className="mt-2 text-xs text-ink-faint">
+              <p className="mt-3 text-[13px] text-ink-faint">
                 Updates about once a second. Individual answers are never shown live.
               </p>
             </div>
@@ -422,20 +437,21 @@ export function LiveControl() {
 
           <Card title={live.state === 'LOBBY' ? 'Joined' : 'Participants'}>
             {(participants.data ?? []).length === 0 ? (
-              <p className="px-5 py-6 text-sm text-ink-muted">Nobody has joined yet.</p>
+              <p className="px-5 py-6 text-[15px] text-ink-muted">Nobody has joined yet.</p>
             ) : (
               <ul className="max-h-96 overflow-y-auto">
                 {(participants.data ?? []).map((p) => (
                   <li
                     key={p.studentId}
-                    className="flex items-center justify-between gap-2 border-t border-line px-5 py-2 text-sm first:border-t-0"
+                    className="flex items-center justify-between gap-2 border-t border-line px-5 py-2.5 text-[15px] first:border-t-0"
                   >
                     <span className="truncate">{p.displayName}</span>
                     <span className="flex shrink-0 items-center gap-2">
                       {p.lateJoin && <Badge>late</Badge>}
                       {p.sessionRank !== null && (
-                        <span className="tabular text-xs text-ink-muted">
-                          #{p.sessionRank} · {p.totalPoints}
+                        <span className="text-[13px] text-ink-muted">
+                          <span className="led text-[20px] text-accent">{p.sessionRank}</span> ·{' '}
+                          {p.totalPoints}
                         </span>
                       )}
                     </span>
@@ -451,9 +467,13 @@ export function LiveControl() {
         <Table head={['#', 'Question', 'Answered', 'State']}>
           {questionList.map((q, i) => (
             <tr key={q.questionId} className="data-row">
-              <td className="tabular px-5 py-2 text-xs text-ink-faint">{i + 1}</td>
+              <td className="px-5 py-2.5">
+                <span className="led text-[20px] text-accent">{i + 1}</span>
+              </td>
+              {/* One line per row, display maths included: a $$…$$ block
+                  would otherwise break the row height of the whole table. */}
               <td className="max-w-md truncate px-5 py-2">
-                <MarkdownMath source={q.snapshot.textMd} />
+                <MarkdownMath source={q.snapshot.textMd} singleLine />
               </td>
               <td className="tabular px-5 py-2">{q.answeredCount}</td>
               <td className="px-5 py-2">
@@ -471,6 +491,26 @@ export function LiveControl() {
           ))}
         </Table>
       </Card>
+
+      {/* Kept at the foot of the page, away from Force close and Void: during a
+          live question those are what hands are reaching for.
+
+          Deleting is the other way to stop a session, and the only one that
+          releases the section — abandoning is terminal and keeps the slot.
+          Owner-only (§3.1 delete_entities), with §10's impact preview. */}
+      {capabilities.data?.includes('delete_entities') && (
+        <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-line pt-6">
+          <DeleteWithImpact
+            target="session"
+            id={sessionId}
+            label={`${live.sectionName} — ${live.quizTitle}`}
+            onDone={() => navigate(`/admin/courses/${live.courseId}/quizzes`)}
+          />
+          <span className="text-[13px] text-ink-faint">
+            Removes this session and frees the section to be opened again.
+          </span>
+        </div>
+      )}
     </AdminShell>
   )
 }
@@ -545,13 +585,13 @@ function Controls({
           confirming === action ? (
             <span
               key={action}
-              className="flex flex-wrap items-center gap-2 rounded-md bg-bad-wash px-3 py-2"
+              className="flex flex-wrap items-center gap-2 rounded-card border border-bad/50 bg-bad-wash px-3 py-2"
             >
-              <span className="text-sm text-bad">{label}?</span>
+              <span className="text-[15px] font-semibold text-bad">{label}?</span>
               {/* The consequence, not just the question. A confirmation that
                   only says "are you sure?" is one that gets clicked through. */}
               {confirmHint && (
-                <span className="w-full max-w-prose text-xs text-bad/80">{confirmHint}</span>
+                <span className="w-full max-w-prose text-[13px] text-ink/85">{confirmHint}</span>
               )}
               <Button size="sm" variant="danger" busy={busy} onClick={() => onAction(action)}>
                 Confirm
@@ -585,7 +625,25 @@ function StateBadge({ state }: { state: SessionState }) {
         : state === 'QUESTION_ACTIVE'
           ? 'accent'
           : 'good'
-  return <Badge tone={tone}>{state.replace(/_/g, ' ').toLowerCase()}</Badge>
+  // Said as the board says it: a lamp and the state in lit characters. Solid
+  // when something is happening, hollow when it has stopped.
+  const live = tone === 'accent' || tone === 'good'
+  return (
+    <span
+      className={[
+        'inline-flex items-center gap-2 rounded-[3px] border px-2 py-1',
+        live ? 'border-accent/50 text-accent' : tone === 'warn' ? 'border-warn/50 text-warn' : 'border-line-strong text-ink-muted',
+      ].join(' ')}
+    >
+      <Lamp on={live} />
+      {/* A state is a word, so it is set in the signage face; it still rolls
+          over in place when the session moves on. */}
+      <Roll
+        value={state.replace(/_/g, ' ')}
+        className="font-cond text-[15px] font-semibold uppercase tracking-[0.08em]"
+      />
+    </span>
+  )
 }
 
 function explainTransitionError(code?: string): string {

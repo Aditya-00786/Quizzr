@@ -1,0 +1,62 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Users
+
+- **Students** at BITS Pilani Goa, on their own phones, sitting in a lecture hall during class. They join a live quiz with a code off the projector, pick an option, submit, and see whether they were right. Often one-handed, often on campus Wi-Fi, always under a countdown.
+- **Instructors and TAs**, on a laptop at the front of the room. Between classes they build a question pool, set up quizzes and manage rosters and sections; during class they run a session (start, reveal, next, void, end) while the room watches the projector.
+- **The room**, watching the projector from up to 15 m away: the question, the countdown, the distribution of answers, the leaderboard.
+
+## Product Purpose
+
+An instructor-paced live quizzing platform for in-class, graded multiple-choice quizzes. One staff member drives a server-authoritative state machine; the projector renders public state; each phone renders that student's private state. Success is a class of ~60 running a quiz with zero incidents where a student's answer is lost, mis-marked, or visible to someone it shouldn't be.
+
+## Positioning
+
+A graded instrument, not a game. The question appears only on the projector and the options only on the phone, so being in the room matters. Each section draws its own paper from a shared pool, so a leaked code or question hurts less. Standings are correct-of-delivered across quizzes with drop-lowest-n, and the published standing is authoritative over the live board.
+
+## Operating Context
+
+- Lecture halls with a projector at 1920x1080, often daylit.
+- Student phones of every size and age, on congested campus Wi-Fi.
+- Staff laptop at the lectern; the projector window runs under the same staff account and is never touched during class.
+- Google sign-in restricted to the `goa.bits-pilani.ac.in` domain.
+
+## Capabilities and Constraints
+
+- Surfaces: student join and live session (`/`, `/join/:code`), student history (`/my/:courseId`), staff admin (`/admin/...`: courses, sections, roster, question banks, quizzes, members, requests, standings, settings, analytics, results), live control (`/admin/sessions/:id`), projector (`/project/:id`).
+- Stack: React 18 + Vite + TypeScript + Tailwind; Supabase. `ui/` may import only `core/` and `data/`.
+- Questions and options render Markdown + LaTeX (KaTeX).
+- Phone bundle budget 250 KB gzipped; the admin surface is lazy-loaded.
+- Projector: question at least 44px, options at least 32px at 1920x1080, legible at 15 m.
+- Students are shown by full name on the projector and boards.
+- Leaderboard shows correct/total, never points.
+
+## Brand Commitments
+
+- Quizzr is its own brand; no BITS logo or colours required.
+- Clean and minimal (the user's standing instruction for every surface).
+- Must not read as a generic SaaS dashboard: the stock admin-template look of grey cards and indigo buttons is roughly what the current UI is, and it is what the redesign replaces.
+- Must not be austere or clinical: minimal must still feel warm and finished, especially to students.
+- Game-show energy and dark mode were offered as things to avoid and were not chosen, so neither is ruled out.
+
+## Evidence on Hand
+
+- Seeded demo course `DEMO-CS-F211` with realistic names and LaTeX questions (`scripts/seed-dev.mjs`).
+- No logo, illustrations, photography, testimonials or usage metrics exist. Do not invent them.
+
+## Product Principles
+
+1. The room is the proof of presence: what belongs on the projector stays off the phone, and the reverse.
+2. A student must always know what state they are in: choosing, submitted, waiting, right, wrong.
+3. Staff controls are for a person being watched by a hundred people: nothing ambiguous, nothing that fires by accident.
+4. Honest numbers: correct-of-delivered, provisional boards labelled as provisional.
+
+## Accessibility & Inclusion
+
+WCAG 2.1 AA. At least 4.5:1 contrast. Options distinguishable without colour (letter and shape). Status never conveyed by colour alone.

@@ -67,7 +67,7 @@ export function VoidNotices({ courseId }: { courseId: string }) {
               {notice.payload.sessionId && (
                 <a
                   href={`/admin/sessions/${notice.payload.sessionId}/results`}
-                  className="inline-flex h-8 items-center rounded-md border border-warn/30 px-3 text-sm font-medium hover:bg-warn/10"
+                  className="inline-flex h-8 items-center rounded-card border border-warn/30 px-3 text-sm font-medium hover:bg-warn/10"
                 >
                   Review
                 </a>

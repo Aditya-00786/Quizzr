@@ -24,6 +24,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { Icon } from './board.tsx'
 
 const DISMISS_AFTER_MS = 6000
 
@@ -91,10 +92,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={toast.id}
             className={[
-              'pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-md border px-4 py-3 shadow-lg',
+              // No shadow: the board is flat. A toast is lifted off the page by
+              // a full-strength border instead.
+              'pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-card border-2 px-4 py-3',
               toast.tone === 'warn'
-                ? 'border-warn/40 bg-warn-wash text-warn'
-                : 'border-line-strong bg-surface text-ink',
+                ? 'border-warn bg-warn-wash text-warn'
+                : 'border-line-strong bg-surface-raised text-ink',
             ].join(' ')}
           >
             <div className="min-w-0 flex-1">
@@ -113,7 +116,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               aria-label="Dismiss"
               className="shrink-0 text-xs opacity-60 hover:opacity-100"
             >
-              ✕
+              <Icon name="cross" className="text-sm" />
             </button>
           </div>
         ))}

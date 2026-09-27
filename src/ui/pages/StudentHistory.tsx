@@ -51,7 +51,7 @@ export function StudentHistory() {
 
   return (
     <div className="mx-auto max-w-2xl px-5 py-8">
-      <h1 className="text-xl font-semibold tracking-tight">Your results</h1>
+      <h1 className="font-cond text-[28px] font-semibold leading-tight">Your results</h1>
       <p className="mt-1 text-sm text-ink-muted">
         Every number here is computed from your own answers. Nothing is hidden.
       </p>
@@ -74,7 +74,10 @@ export function StudentHistory() {
         ) : (
           <div className="space-y-4 px-5 py-5">
             <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
-              <p className="tabular text-4xl font-semibold">#{data.standing.standing}</p>
+              <p className="flex items-baseline gap-3">
+                <span className="board-label">Standing</span>
+                <span className="led text-[56px] text-accent">{data.standing.standing}</span>
+              </p>
               <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
                 <div>
                   <dt className="text-xs text-ink-faint">Correct this semester</dt>

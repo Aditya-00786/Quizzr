@@ -10,7 +10,7 @@
  * rows and a plain table stops being usable well before that.
  */
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getLiveSession, listSessionQuestions } from '@data/liveSession.ts'
@@ -22,6 +22,7 @@ import { MarkdownMath } from '../components/MarkdownMath.tsx'
 import { VoidQuestion } from '../components/VoidQuestion.tsx'
 import { AdminShell, NoCapability } from '../components/AdminShell.tsx'
 import { LoadingScreen } from '../auth/AuthProvider.tsx'
+import { Icon } from '../components/board.tsx'
 
 export function SessionResults() {
   const { sessionId = '' } = useParams()
@@ -85,10 +86,10 @@ export function SessionResults() {
     <AdminShell>
       <div className="mb-6">
         <Link to={`/admin/sessions/${sessionId}`} className="text-xs text-ink-muted hover:underline">
-          ← {live.quizTitle} · {live.sectionName}
+          <Icon name="arrowLeft" /> {live.quizTitle} · {live.sectionName}
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="mt-1 text-xl font-semibold tracking-tight">Session results</h1>
+          <h1 className="mt-1 font-cond text-[28px] font-semibold leading-tight">Session results</h1>
           {capabilities.data?.includes('export_csv') && (
             <Button size="sm" busy={exporting.isPending} onClick={() => exporting.mutate()}>
               Export CSV
@@ -121,7 +122,7 @@ export function SessionResults() {
             <table className="w-full border-separate border-spacing-0 text-sm">
               <thead className="sticky top-0 z-10 bg-surface">
                 <tr>
-                  <th className="sticky left-0 z-20 border-b border-line bg-surface px-4 py-2 text-left text-xs font-medium uppercase tracking-wide text-ink-faint">
+                  <th className="sticky left-0 z-20 border-b border-line bg-surface px-4 py-2 text-left board-label">
                     Student
                   </th>
                   {grid!.questions.map((q, i) => (
@@ -133,7 +134,7 @@ export function SessionResults() {
                         type="button"
                         onClick={() => setSelected(selected === i ? null : i)}
                         className={[
-                          'rounded px-1.5 py-0.5 hover:bg-surface-sunken',
+                          'rounded px-1.5 py-0.5 hover:bg-surface-raised',
                           q.voided ? 'text-warn line-through' : '',
                           !q.delivered ? 'opacity-40' : '',
                         ].join(' ')}
@@ -146,7 +147,7 @@ export function SessionResults() {
                   {['Correct', 'Points', 'Marks', 'Rank'].map((h) => (
                     <th
                       key={h}
-                      className="border-b border-line px-3 py-2 text-right text-xs font-medium uppercase tracking-wide text-ink-faint"
+                      className="border-b border-line px-3 py-2 text-right board-label"
                     >
                       {h}
                     </th>
@@ -155,7 +156,7 @@ export function SessionResults() {
               </thead>
               <tbody>
                 {grid!.rows.map((row) => (
-                  <tr key={row.studentId} className="hover:bg-surface-sunken">
+                  <tr key={row.studentId} className="hover:bg-surface-raised">
                     <td className="sticky left-0 z-10 border-b border-line bg-surface px-4 py-2">
                       <span className="font-medium">{row.studentName}</span>
                     </td>
@@ -229,12 +230,12 @@ export function SessionResults() {
   )
 }
 
-const CELL_STYLE: Record<CellState, { glyph: string; className: string }> = {
-  // Glyph plus colour, never colour alone (§13).
-  correct: { glyph: '✓', className: 'bg-good-wash text-good' },
-  incorrect: { glyph: '✗', className: 'bg-bad-wash text-bad' },
+const CELL_STYLE: Record<CellState, { glyph: ReactNode; className: string }> = {
+  // Shape plus colour, never colour alone (§13).
+  correct: { glyph: <Icon name="check" />, className: 'bg-good-wash text-good' },
+  incorrect: { glyph: <Icon name="cross" />, className: 'bg-bad-wash text-bad' },
   unanswered: { glyph: '·', className: 'text-ink-faint' },
-  voided: { glyph: '—', className: 'bg-warn-wash text-warn' },
+  voided: { glyph: <Icon name="minus" />, className: 'bg-warn-wash text-warn' },
 }
 
 function Cell({

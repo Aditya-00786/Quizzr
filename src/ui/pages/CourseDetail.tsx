@@ -95,7 +95,7 @@ function CourseWorkspace({ courseId }: { courseId: string }) {
 
   return (
     <AdminShell>
-      <PageHeader eyebrow={course.data?.courseCode} title={course.data?.courseName ?? 'Course'} />
+      <PageHeader code={course.data?.courseCode} title={course.data?.courseName ?? 'Course'} />
       <Tabs tabs={tabs} />
 
       {/* A TA's void has already changed marks by the time this renders, so it

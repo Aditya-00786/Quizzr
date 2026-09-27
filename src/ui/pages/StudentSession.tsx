@@ -48,9 +48,10 @@ import {
   type PublicSessionState,
 } from '@data/student.ts'
 import { getLeaderboardTop, getOwnStanding, type LeaderboardRow, type OwnStanding } from '@data/liveSession.ts'
-import { Badge, Button, Notice, Spinner } from '../components/primitives.tsx'
+import { Button, Notice, cx } from '../components/primitives.tsx'
+import { Icon, Lamp, LetterCell, Roll, Stops, type CellState } from '../components/board.tsx'
 import { MarkdownMath, preloadMathFonts } from '../components/MarkdownMath.tsx'
-import { useCountdown, useServerClock, formatSeconds } from '../hooks/useServerClock.ts'
+import { formatClock, useCountdown, useServerClock } from '../hooks/useServerClock.ts'
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
 
@@ -174,33 +175,35 @@ export function StudentSession({
 
   const answerState = answerStateFor(answers, question?.questionId ?? null)
 
-  if (!session) return <Frame courseCode={courseCode} quizTitle={quizTitle}><Loading label="Connecting" /></Frame>
+  const frame = { courseCode, quizTitle }
+
+  if (!session) return <Frame {...frame}><Loading label="Connecting" /></Frame>
 
   switch (session.state) {
     case 'LOBBY':
       return (
-        <Frame courseCode={courseCode} quizTitle={quizTitle}>
-          <Notice tone="good" title="You're in">
-            Waiting for the instructor to start.
-          </Notice>
-          <p className="mt-4 text-sm text-ink-muted">
-            You'll appear on the board as <strong>{displayName}</strong>.
-          </p>
+        <Frame {...frame}>
+          <BoardMessage lamp title="You're in" detail="Waiting for the instructor to start.">
+            <p className="mt-10 border-t border-line pt-5 text-[15px] text-ink-muted">
+              You'll appear on the board as{' '}
+              <strong className="font-semibold text-ink">{displayName}</strong>.
+            </p>
+          </BoardMessage>
         </Frame>
       )
 
     case 'QUESTION_ACTIVE':
-      if (!question) return <Frame courseCode={courseCode} quizTitle={quizTitle}><Loading label="Loading question" /></Frame>
+      if (!question) return <Frame {...frame}><Loading label="Loading question" /></Frame>
       // Submitted: the question goes away and the wait begins. Deciding is over.
       if (answerState.submitted) {
         return (
-          <Frame courseCode={courseCode} quizTitle={quizTitle}>
+          <Frame {...frame}>
             <SubmittedView question={question} remainingMs={remainingMs} />
           </Frame>
         )
       }
       return (
-        <Frame courseCode={courseCode} quizTitle={quizTitle}>
+        <Frame {...frame}>
           <QuestionView
             question={question}
             studentId={studentId}
@@ -214,7 +217,7 @@ export function StudentSession({
 
     case 'SHOWING_STATS':
       return (
-        <Frame courseCode={courseCode} quizTitle={quizTitle}>
+        <Frame {...frame}>
           <RevealView
             session={session}
             pickedOptionId={pickedOptionIdFor(session, answers.accepted)}
@@ -225,45 +228,45 @@ export function StudentSession({
 
     case 'TRANSITION_COUNTDOWN':
       return (
-        <Frame courseCode={courseCode} quizTitle={quizTitle}>
-          <div className="py-8 text-center">
-            <p className="text-sm text-ink-muted">Next question in</p>
-            <p className="tabular mt-2 text-6xl font-semibold">
-              {formatSeconds(transition.remainingMs)}
-            </p>
+        <Frame {...frame}>
+          <div className="flex flex-1 flex-col items-center justify-center pb-16 text-center">
+            <p className="board-label">Next question in</p>
+            <Roll
+              value={formatClock(transition.remainingMs)}
+              className="led mt-4 text-[112px] text-accent"
+            />
           </div>
         </Frame>
       )
 
     case 'LEADERBOARD':
       return (
-        <Frame courseCode={courseCode} quizTitle={quizTitle}>
+        <Frame {...frame}>
           <LeaderboardView sessionId={sessionId} />
         </Frame>
       )
 
     case 'PAUSED':
       return (
-        <Frame courseCode={courseCode} quizTitle={quizTitle}>
-          <div className="py-10 text-center">
-            <Badge tone="warn">Paused</Badge>
-            <p className="mt-3 text-sm text-ink-muted">
-              The instructor paused the quiz. Your time is not running.
-            </p>
-          </div>
+        <Frame {...frame}>
+          <BoardMessage
+            icon="pause"
+            title="Paused"
+            detail="The instructor paused the quiz. Your time is not running."
+          />
         </Frame>
       )
 
     case 'ENDED':
       return (
-        <Frame courseCode={courseCode} quizTitle={quizTitle}>
+        <Frame {...frame}>
           <FinalView sessionId={sessionId} />
         </Frame>
       )
 
     case 'ABANDONED':
       return (
-        <Frame courseCode={courseCode} quizTitle={quizTitle}>
+        <Frame {...frame}>
           <Notice tone="neutral" title="This session was abandoned">
             It does not count toward your standing, and it uses none of your dropped-quiz
             allowance.
@@ -272,7 +275,7 @@ export function StudentSession({
       )
 
     default:
-      return <Frame courseCode={courseCode} quizTitle={quizTitle}><Loading label="Waiting" /></Frame>
+      return <Frame {...frame}><Loading label="Waiting" /></Frame>
   }
 }
 
@@ -303,58 +306,50 @@ function QuestionView({
 
   const total = question.timeLimitMs
   const fraction = remainingMs !== null && total > 0 ? remainingMs / total : 1
+  const low = fraction < 0.25
 
   return (
-    <div>
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <span className="text-xs font-medium uppercase tracking-wide text-ink-faint">
-          Question {question.index + 1} of {question.total}
-        </span>
-        <span className="tabular text-xl font-semibold">{formatSeconds(remainingMs)}</span>
-      </div>
-
-      <div className="mb-4 h-1 overflow-hidden rounded-full bg-surface-sunken">
-        <div
-          className={`h-full transition-[width] duration-100 ${fraction < 0.25 ? 'bg-bad' : 'bg-accent'}`}
-          style={{ width: `${Math.max(0, fraction * 100)}%` }}
-        />
-      </div>
+    <div className="flex flex-1 flex-col">
+      <QuestionHeader
+        index={question.index}
+        total={question.total}
+        remainingMs={remainingMs}
+        fraction={fraction}
+        low={low}
+      />
 
       {/* No question text: it is on the projector. Said plainly, because a
           phone showing only four options with no explanation looks broken. */}
-      <p className="rounded-md border border-line bg-surface-sunken px-3 py-2.5 text-center text-sm text-ink-muted">
+      <p className="mt-5 flex items-center gap-2 text-[15px] text-ink-muted">
+        <Icon name="projector" className="text-lg text-ink-faint" />
         The question is on the screen at the front.
       </p>
 
-      <ul className="mt-5 space-y-2.5">
+      {/* One board, ruled into rows — not four floating tiles. The chosen row
+          lights its cell and takes the amber wash; nothing else moves. */}
+      <ul className="mt-4 overflow-hidden rounded-card border border-line bg-surface">
         {options.map((option, i) => {
           const isChosen = selectedOptionId === option.optionId
+          const cell: CellState = isChosen ? 'chosen' : locked ? 'muted' : 'idle'
           return (
-            <li key={option.optionId}>
+            <li key={option.optionId} className="border-t border-line first:border-t-0">
               <button
                 type="button"
                 disabled={locked}
                 onClick={() => onSelect(option.optionId)}
                 aria-pressed={isChosen}
-                className={[
-                  'flex w-full items-start gap-3 rounded-md border px-4 py-3.5 text-left text-[15px] transition-colors',
+                className={cx(
+                  'flex min-h-16 w-full items-center gap-4 px-3.5 py-3 text-left text-[17px] leading-snug transition-colors duration-150',
                   isChosen
-                    ? 'border-accent bg-accent-wash ring-1 ring-accent'
+                    ? 'bg-accent-wash'
                     : locked
-                      ? 'border-line opacity-50'
-                      : 'border-line-strong active:bg-surface-sunken',
-                ].join(' ')}
+                      ? 'opacity-50'
+                      : 'active:bg-surface-raised',
+                )}
               >
-                {/* Letter + border, so options are distinguishable without
-                    colour (§13, WCAG 2.1 AA). */}
-                <span
-                  className={[
-                    'mt-px flex h-6 w-6 shrink-0 items-center justify-center rounded border text-xs font-semibold',
-                    isChosen ? 'border-accent bg-accent text-white' : 'border-line-strong text-ink-muted',
-                  ].join(' ')}
-                >
-                  {OPTION_LETTERS[i]}
-                </span>
+                {/* Letter in a fixed cell, so options are distinguishable
+                    without colour (§13, WCAG 2.1 AA). */}
+                <LetterCell letter={OPTION_LETTERS[i] ?? '?'} state={cell} />
                 <span className="min-w-0 flex-1">
                   <MarkdownMath source={option.textMd} />
                 </span>
@@ -364,32 +359,78 @@ function QuestionView({
         })}
       </ul>
 
-      {/* The Submit button appears only once something is chosen, so the screen
-          asks for one thing at a time: choose, then confirm. */}
-      <div className="mt-5">
-        {selectedOptionId ? (
-          <Button
-            variant="primary"
-            className="w-full"
-            busy={sendingOptionId !== null}
-            disabled={locked}
-            onClick={() => onSubmit(selectedOptionId)}
-          >
-            {sendingOptionId ? 'Submitting' : 'Submit answer'}
-          </Button>
-        ) : (
-          <p className="py-2 text-center text-sm text-ink-faint">
-            Choose an answer, then press Submit.
-          </p>
-        )}
-      </div>
+      {/* Submit is always there and always in the same place, under the thumb.
+          It stays unlit until something is chosen, so the screen still asks for
+          one thing at a time — choose, then confirm — without the button
+          appearing out of nowhere and moving the layout. */}
+      <div className="sticky bottom-0 -mx-5 -mb-6 mt-auto bg-surface-sunken px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-5">
+        <Button
+          variant="primary"
+          size="lg"
+          className="w-full"
+          busy={sendingOptionId !== null}
+          disabled={locked || !selectedOptionId}
+          onClick={() => selectedOptionId && onSubmit(selectedOptionId)}
+        >
+          {sendingOptionId ? 'Submitting' : 'Submit answer'}
+        </Button>
 
-      <div className="mt-3 min-h-5 text-center text-sm" aria-live="polite">
-        {refusedReason ? (
-          <span className="text-bad">{explainSubmitError(refusedReason)}</span>
-        ) : selectedOptionId && !locked ? (
-          <span className="text-ink-faint">You can change your choice until you submit.</span>
-        ) : null}
+        <p className="mt-2.5 min-h-5 text-center text-[14px]" aria-live="polite">
+          {refusedReason ? (
+            <span className="inline-flex items-center gap-1.5 text-bad">
+              <Icon name="cross" />
+              {explainSubmitError(refusedReason)}
+            </span>
+          ) : selectedOptionId && !locked ? (
+            <span className="text-ink-faint">You can change your choice until you submit.</span>
+          ) : (
+            <span className="text-ink-faint">Choose an answer, then submit.</span>
+          )}
+        </p>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Where the student is, and how long they have: the stop line on the left, the
+ * clock on the right, and a single rule under both that drains as time runs.
+ */
+function QuestionHeader({
+  index,
+  total,
+  remainingMs,
+  fraction,
+  low,
+}: {
+  index: number
+  total: number
+  remainingMs: number | null
+  fraction: number
+  low: boolean
+}) {
+  return (
+    <div>
+      <div className="flex items-end gap-5">
+        <div className="min-w-0 flex-1 pb-1.5">
+          <p className="board-label">
+            Question <span className="text-ink">{index + 1}</span> of {total}
+          </p>
+          <Stops total={total} current={index} className="mt-2.5" />
+        </div>
+        <div className="text-right">
+          <span className="sr-only">Seconds left</span>
+          <Roll
+            value={formatClock(remainingMs)}
+            className={cx('led text-[56px] leading-none', low ? 'text-bad' : 'text-accent')}
+          />
+        </div>
+      </div>
+      <div className="mt-3 h-1 overflow-hidden bg-line" aria-hidden="true">
+        <div
+          className={cx('h-full transition-[width] duration-100 ease-linear', low ? 'bg-bad' : 'bg-accent')}
+          style={{ width: `${Math.max(0, fraction * 100)}%` }}
+        />
       </div>
     </div>
   )
@@ -416,18 +457,22 @@ function SubmittedView({
   remainingMs: number | null
 }) {
   return (
-    <div className="py-6">
-      <div className="text-center">
-        <p className="text-lg font-semibold text-good">✓ Answer submitted</p>
-        <p className="mt-1 text-sm text-ink-muted">
-          Question {question.index + 1} of {question.total}
+    <div className="flex flex-1 flex-col">
+      <div>
+        <p className="board-label">
+          Question <span className="text-ink">{question.index + 1}</span> of {question.total}
         </p>
+        <Stops total={question.total} current={question.index} className="mt-2.5" />
       </div>
 
-      <div className="mt-10 text-center">
-        <p className="text-sm text-ink-muted">Results in</p>
-        <p className="tabular mt-1 text-5xl font-semibold">{formatSeconds(remainingMs)}</p>
-        <p className="mt-4 text-xs text-ink-faint">
+      <div className="flex flex-1 flex-col items-center justify-center pb-16 text-center">
+        <p className="flex items-center gap-2 font-cond text-2xl font-semibold text-good">
+          <Icon name="check" />
+          Answer submitted
+        </p>
+        <p className="mt-10 board-label">Results in</p>
+        <Roll value={formatClock(remainingMs)} className="led mt-3 text-[96px] text-accent" />
+        <p className="mt-8 max-w-xs text-[15px] text-ink-muted">
           Waiting for the rest of the room. You can put your phone down.
         </p>
       </div>
@@ -470,43 +515,52 @@ function RevealView({
     )
   }
 
-  if (pickedOptionId === null) {
-    return (
-      <div>
-        <Notice tone="neutral" title="No answer recorded">
-          This one counts as unanswered.
-        </Notice>
-        <QuestionStatement textMd={payload.textMd} className="mt-4" />
-        <Distribution payload={payload} pickedOptionId={null} studentId={studentId} />
-      </div>
-    )
-  }
-
   // The verdict is a local comparison. No extra query, and nothing about other
   // students.
-  const correct = payload.correctOptionIds.includes(pickedOptionId)
+  const verdict =
+    pickedOptionId === null
+      ? 'none'
+      : payload.correctOptionIds.includes(pickedOptionId)
+        ? 'correct'
+        : 'incorrect'
 
   return (
     <div>
       {/* Verdict first. It is the one thing the student opened this screen to
           learn, and it should not be below a paragraph they have to read past. */}
-      <div
-        className={[
-          'rounded-md border px-4 py-5 text-center',
-          correct ? 'border-good bg-good-wash' : 'border-bad bg-bad-wash',
-        ].join(' ')}
-      >
-        <p className={`text-2xl font-semibold ${correct ? 'text-good' : 'text-bad'}`}>
-          {correct ? '✓ Correct' : '✗ Incorrect'}
-        </p>
-      </div>
+      <Verdict verdict={verdict} />
 
       {/* Then the question. It was withheld while the question was open so that
           being in the room mattered; once closed, that reason is gone and a
           distribution over an unseen question is unreadable. */}
-      <QuestionStatement textMd={payload.textMd} className="mt-4" />
+      <QuestionStatement textMd={payload.textMd} className="mt-5" />
 
       <Distribution payload={payload} pickedOptionId={pickedOptionId} studentId={studentId} />
+    </div>
+  )
+}
+
+function Verdict({ verdict }: { verdict: 'correct' | 'incorrect' | 'none' }) {
+  const look = {
+    correct: { icon: 'check', text: 'Correct', tone: 'border-good bg-good-wash text-good' },
+    incorrect: { icon: 'cross', text: 'Incorrect', tone: 'border-bad bg-bad-wash text-bad' },
+    none: { icon: 'info', text: 'No answer recorded', tone: 'border-line-strong text-ink-muted' },
+  } as const
+  const v = look[verdict]
+  return (
+    <div className={cx('rounded-card border-2 px-4 py-5 text-center', v.tone)}>
+      <p
+        className={cx(
+          'flex items-center justify-center gap-2.5 font-cond font-bold uppercase leading-none tracking-[0.04em]',
+          verdict === 'none' ? 'text-[22px]' : 'text-[32px]',
+        )}
+      >
+        <Icon name={v.icon} className={verdict === 'none' ? 'text-[20px]' : 'text-[28px]'} />
+        {v.text}
+      </p>
+      {verdict === 'none' && (
+        <p className="mt-2 text-[14px] text-ink-muted">This one counts as unanswered.</p>
+      )}
     </div>
   )
 }
@@ -526,9 +580,8 @@ function QuestionStatement({
 }) {
   if (!textMd) return null
   return (
-    <div
-      className={`rounded-md border border-line bg-surface-sunken px-3.5 py-3 text-[15px] leading-snug ${className}`}
-    >
+    <div className={cx('text-[17px] leading-snug', className)}>
+      <p className="board-label mb-2">The question</p>
       <MarkdownMath source={textMd} block />
     </div>
   )
@@ -579,11 +632,14 @@ function Distribution({
     'participants' in payload ? (payload as { participants: number }).participants : null
 
   return (
-    <div className="mt-5">
-      <p className="mb-2.5 text-xs font-medium uppercase tracking-wide text-ink-faint">
-        How the room answered
-      </p>
-      <ul className="space-y-2.5">
+    <div className="mt-6">
+      <div className="mb-2.5 flex items-baseline justify-between gap-3">
+        <p className="board-label">How the room answered</p>
+        <p className="text-[13px] text-ink-faint">
+          {payload.answered} of {participants ?? '—'} answered
+        </p>
+      </div>
+      <ul className="overflow-hidden rounded-card border border-line bg-surface">
         {rows.map((row, i) => {
           const count = payload.distribution[row.optionId] ?? 0
           const isCorrect = payload.correctOptionIds.includes(row.optionId)
@@ -593,33 +649,19 @@ function Distribution({
           // reader to work out by elimination which row was theirs, on the one
           // screen where that is the thing they came to find out.
           const isMyMistake = isMine && !isCorrect
+          const cell: CellState = isCorrect ? 'correct' : isMyMistake ? 'wrong' : 'muted'
 
           return (
             <li
               key={row.optionId}
-              className={[
-                'rounded-md border px-3 py-2.5',
-                isCorrect
-                  ? 'border-good bg-good-wash'
-                  : isMyMistake
-                    ? 'border-bad bg-bad-wash'
-                    : 'border-line',
-              ].join(' ')}
+              className={cx(
+                'border-t border-line px-3 py-3 first:border-t-0',
+                isCorrect ? 'bg-good-wash' : isMyMistake ? 'bg-bad-wash' : undefined,
+              )}
             >
-              <div className="flex items-start gap-2.5">
-                <span
-                  className={[
-                    'mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded border text-[11px] font-semibold',
-                    isCorrect
-                      ? 'border-good text-good'
-                      : isMyMistake
-                        ? 'border-bad text-bad'
-                        : 'border-line-strong text-ink-muted',
-                  ].join(' ')}
-                >
-                  {OPTION_LETTERS[i]}
-                </span>
-                <span className="min-w-0 flex-1 text-sm">
+              <div className="flex items-start gap-3">
+                <LetterCell letter={OPTION_LETTERS[i] ?? '?'} state={cell} size="sm" />
+                <span className="min-w-0 flex-1 text-[15px] leading-snug">
                   {row.textMd === null ? (
                     <span className="text-ink-faint">Option {OPTION_LETTERS[i]}</span>
                   ) : (
@@ -629,28 +671,32 @@ function Distribution({
                 {/* "your answer" rather than "you", because on a red row the
                     bare pronoun could be read as naming who got it right. */}
                 {isCorrect && (
-                  <span className="shrink-0 text-xs font-medium text-good">
-                    {isMine ? 'correct · your answer' : 'correct'}
+                  <span className="flex shrink-0 items-center gap-1 font-cond text-[13px] font-semibold uppercase tracking-[0.06em] text-good">
+                    <Icon name="check" />
+                    {isMine ? 'Your answer' : 'Correct'}
                   </span>
                 )}
                 {isMyMistake && (
-                  <span className="shrink-0 text-xs font-medium text-bad">your answer</span>
+                  <span className="flex shrink-0 items-center gap-1 font-cond text-[13px] font-semibold uppercase tracking-[0.06em] text-bad">
+                    <Icon name="cross" />
+                    Your answer
+                  </span>
                 )}
               </div>
-              <div className="mt-2 flex items-center gap-2">
-                <span className="h-2 flex-1 overflow-hidden rounded-full bg-surface-sunken">
+              <div className="mt-2.5 flex items-center gap-3 pl-9">
+                <span className="h-1.5 flex-1 overflow-hidden bg-line">
                   <span
-                    className={[
-                      'block h-full rounded-full',
-                      isCorrect ? 'bg-good' : isMyMistake ? 'bg-bad' : 'bg-line-strong',
-                    ].join(' ')}
+                    className={cx(
+                      'block h-full',
+                      isCorrect ? 'bg-good' : isMyMistake ? 'bg-bad' : 'bg-ink-faint',
+                    )}
                     style={{ width: `${(count / max) * 100}%` }}
                   />
                 </span>
                 {/* Fixed width for the same reason as the projector's tick:
                     an unreserved count makes a one-digit row's bar longer than a
                     two-digit row's, for no reason a reader could guess. */}
-                <span className="tabular w-6 shrink-0 text-right text-xs text-ink-muted">
+                <span className="led w-8 shrink-0 text-right text-[20px] text-ink-muted">
                   {count}
                 </span>
               </div>
@@ -658,9 +704,6 @@ function Distribution({
           )
         })}
       </ul>
-      <p className="mt-3 text-xs text-ink-faint">
-        {payload.answered} of {participants ?? '—'} answered
-      </p>
     </div>
   )
 }
@@ -683,23 +726,33 @@ function LeaderboardView({ sessionId }: { sessionId: string }) {
           is arithmetically true and reads as a joke at their expense — and the
           rank out of the participant count already says the same thing without
           needing to be decoded. */}
-      {own?.rank && (
-        <div className="mb-5 rounded-md border border-accent/20 bg-accent-wash px-4 py-3 text-center">
-          <p className="tabular text-3xl font-semibold text-accent">#{own.rank}</p>
-          <p className="mt-0.5 text-sm text-accent">of {own.participants}</p>
-          <p className="mt-1 text-xs text-accent/80">
-            {own.correctCount}/{own.deliveredCount} correct
-          </p>
-        </div>
-      )}
+      {own?.rank && <OwnRank own={own} />}
 
-      <p className="mb-2.5 text-xs font-medium uppercase tracking-wide text-ink-faint">Top 10</p>
+      <p className="board-label mb-3 mt-7">Top 10</p>
       <TopThree rows={top} />
 
-      <p className="mt-4 text-xs text-ink-faint">
+      <p className="mt-6 text-[13px] leading-relaxed text-ink-faint">
         The live board is provisional — voids and dropped quizzes can move it. The published
         standing is the authoritative one.
       </p>
+    </div>
+  )
+}
+
+function OwnRank({ own }: { own: OwnStanding }) {
+  return (
+    <div className="flex items-center justify-between gap-4 rounded-card border border-accent/50 bg-accent-wash px-4 py-4">
+      <div>
+        <p className="board-label text-accent/80">Your place</p>
+        <p className="mt-1 text-[15px] text-ink-muted">
+          of {own.participants} ·{' '}
+          <span className="text-ink">
+            {own.correctCount}/{own.deliveredCount}
+          </span>{' '}
+          correct
+        </p>
+      </div>
+      <Roll value={String(own.rank)} className="led text-[64px] text-accent" />
     </div>
   )
 }
@@ -718,42 +771,46 @@ function TopThree({ rows }: { rows: LeaderboardRow[] }) {
 
   return (
     <div>
-      <div className="flex items-end justify-center gap-2">
-        {podiumDisplayOrder(steps).map((step) => (
-          <div key={step.rank} className="flex min-w-0 flex-1 flex-col items-center">
-            <div className="mb-1.5 w-full text-center">
-              {/* Names wrap rather than truncate. A step is a third of a phone
-                  screen, and "Venkataraman ..." loses the surname — the exact
-                  ambiguity full names were adopted to remove. A taller label
-                  costs nothing here: the steps align on their bottoms.
-                  Wrapping at spaces only; break-words would split the word. */}
-              {step.entries.map((entry) => (
-                <p key={entry.displayName} className="text-[13px] font-semibold leading-tight">
-                  {entry.displayName}
+      {/* Fixed-width steps on a base rule that is exactly as wide as they
+          are, so one finisher is one step and not a banner. */}
+      <div className="flex justify-center">
+        <div className="flex items-end gap-2 border-b-2 border-accent-dim">
+          {podiumDisplayOrder(steps).map((step) => (
+            <div key={step.rank} className="flex w-[6.5rem] min-w-0 flex-col items-center">
+              <div className="mb-2 w-full text-center">
+                {/* Names wrap rather than truncate. A step is a third of a phone
+                    screen, and "Venkataraman ..." loses the surname — the exact
+                    ambiguity full names were adopted to remove. A taller label
+                    costs nothing here: the steps align on their bottoms.
+                    Wrapping at spaces only; break-words would split the word. */}
+                {step.entries.map((entry) => (
+                  <p key={entry.displayName} className="font-cond text-[15px] font-semibold leading-tight">
+                    {entry.displayName}
+                  </p>
+                ))}
+                <p className="mt-0.5 text-[13px] text-ink-muted">
+                  {step.entries[0]!.correctCount}/{step.entries[0]!.deliveredCount}
                 </p>
-              ))}
-              <p className="tabular text-xs text-ink-muted">
-                {step.entries[0]!.correctCount}/{step.entries[0]!.deliveredCount}
-              </p>
-            </div>
-            <div
-              className={[
-                'flex w-full items-start justify-center rounded-t-md',
-                step.rank === 1 ? 'bg-accent' : 'bg-line-strong',
-              ].join(' ')}
-              style={{ height: `${podiumHeight(step.rank) * 4.5}rem` }}
-            >
-              <span
-                className={[
-                  'tabular pt-1.5 text-2xl font-bold leading-none',
-                  step.rank === 1 ? 'text-white' : 'text-ink',
-                ].join(' ')}
+              </div>
+              <div
+                className={cx(
+                  'flex w-full items-start justify-center rounded-t-[3px] border-2 border-b-0',
+                  step.rank === 1 ? 'border-accent bg-accent' : 'border-accent-dim bg-accent-wash',
+                )}
+                style={{ height: `${podiumHeight(step.rank) * 4.5}rem` }}
               >
-                {step.rank}
-              </span>
+                <span
+                  className={cx(
+                    'led pt-2 text-[34px]',
+                    step.rank === 1 ? 'text-accent-ink' : 'text-accent',
+                  )}
+                >
+                  {step.rank}
+                </span>
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
 
       {rest.length > 0 && (
@@ -767,17 +824,17 @@ function TopThree({ rows }: { rows: LeaderboardRow[] }) {
 
 function LeaderRows({ rows }: { rows: PodiumEntry[] }) {
   return (
-    <ol className="space-y-1">
+    <ol>
       {rows.map((row, i) => (
         <li
           key={`${row.rank}-${row.displayName}-${i}`}
-          className="flex items-center gap-3 border-t border-line py-2 text-sm first:border-t-0"
+          className="flex items-center gap-4 border-t border-line py-2.5 text-[15px] first:border-t-0"
         >
-          <span className="tabular w-6 shrink-0 text-ink-faint">{row.rank}</span>
+          <span className="led w-7 shrink-0 text-right text-[20px] text-accent">{row.rank}</span>
           <span className="min-w-0 flex-1 truncate">{row.displayName}</span>
           {/* Points order the board; the score a student can actually check is
               how many they got right, out of how many were asked. */}
-          <span className="tabular shrink-0 font-medium">
+          <span className="shrink-0 font-semibold">
             {row.correctCount}/{row.deliveredCount}
           </span>
         </li>
@@ -794,24 +851,25 @@ function FinalView({ sessionId }: { sessionId: string }) {
   }, [sessionId])
 
   return (
-    <div className="text-center">
-      <p className="text-sm font-medium">Quiz finished</p>
+    <div className="flex flex-1 flex-col items-center justify-center pb-16 text-center">
+      <p className="font-cond text-2xl font-semibold">Quiz finished</p>
       {own?.rank ? (
         <>
-          <p className="tabular mt-4 text-5xl font-semibold">#{own.rank}</p>
-          <p className="mt-1 text-sm text-ink-muted">of {own.participants}</p>
+          <p className="board-label mt-10">Your place</p>
+          <p className="led mt-3 text-[112px] text-accent">{own.rank}</p>
+          <p className="mt-2 text-[15px] text-ink-muted">of {own.participants}</p>
           {/* One number, not two. A points total next to a rank invited
               arithmetic that does not work — the marks are accuracy-based
               (§6.3), so points explain the ORDER and nothing else. */}
-          <dl className="mt-6 rounded-md border border-line px-3 py-2.5 text-left">
-            <dt className="text-xs text-ink-faint">Correct</dt>
-            <dd className="tabular text-lg font-semibold">
+          <dl className="mt-8 flex items-baseline gap-3 border-t border-line pt-4">
+            <dt className="board-label">Correct</dt>
+            <dd className="font-cond text-2xl font-semibold">
               {own.correctCount}/{own.deliveredCount}
             </dd>
           </dl>
         </>
       ) : (
-        <p className="mt-3 text-sm text-ink-muted">Your results will appear in your history.</p>
+        <p className="mt-3 text-[15px] text-ink-muted">Your results will appear in your history.</p>
       )}
     </div>
   )
@@ -827,6 +885,7 @@ function pickedOptionIdFor(
   if (!payload?.questionId) return null
   return accepted[payload.questionId] ?? null
 }
+
 
 function explainSubmitError(reason: string): string {
   switch (reason) {
@@ -849,8 +908,37 @@ function explainSubmitError(reason: string): string {
 
 function Loading({ label }: { label: string }) {
   return (
-    <div className="flex items-center justify-center gap-2 py-10 text-sm text-ink-muted">
-      <Spinner /> {label}
+    <div role="status" className="flex flex-1 items-center justify-center pb-16">
+      <span className="font-cond text-xl font-semibold uppercase tracking-[0.1em] text-ink-muted">
+        {label}
+      </span>
+    </div>
+  )
+}
+
+/** A state the student is waiting in, said as a sentence on the board. */
+function BoardMessage({
+  title,
+  detail,
+  lamp = false,
+  icon,
+  children,
+}: {
+  title: string
+  detail: string
+  lamp?: boolean
+  icon?: 'pause'
+  children?: React.ReactNode
+}) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center pb-10 text-center">
+      <p className="flex items-center gap-3 font-cond text-[34px] font-semibold leading-none">
+        {lamp && <Lamp on className="h-3 w-3" />}
+        {icon && <Icon name={icon} className="text-accent" />}
+        {title}
+      </p>
+      <p className="mt-3 text-[17px] text-ink-muted">{detail}</p>
+      {children}
     </div>
   )
 }
@@ -874,14 +962,12 @@ function Frame({
   children: React.ReactNode
 }) {
   return (
-    <div className="mx-auto flex min-h-screen max-w-md flex-col px-5 py-6">
-      <div className="mb-5 flex items-baseline justify-between gap-3">
-        <span className="shrink-0 font-mono text-xs uppercase tracking-widest text-ink-muted">
-          {courseCode}
-        </span>
-        <span className="min-w-0 truncate text-sm font-semibold">{quizTitle}</span>
-      </div>
-      <div className="flex-1">{children}</div>
+    <div className="mx-auto flex min-h-[100dvh] max-w-md flex-col">
+      <header className="flex h-14 items-center justify-between gap-4 border-b border-line px-5">
+        <span className="led shrink-0 text-[22px] text-accent">{courseCode}</span>
+        <span className="min-w-0 truncate font-cond text-[17px] font-semibold">{quizTitle}</span>
+      </header>
+      <main className="flex flex-1 flex-col px-5 pb-6 pt-5">{children}</main>
     </div>
   )
 }

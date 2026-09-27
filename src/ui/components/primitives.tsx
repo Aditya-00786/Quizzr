@@ -1,13 +1,14 @@
 /**
- * Interface primitives. Deliberately few and deliberately plain.
+ * Interface primitives, drawn as parts of the station board.
  *
- * The brief is clean and minimal, which here means: one accent colour, borders
- * instead of shadows, generous spacing, and no component that exists only to
- * look designed. Status is never conveyed by colour alone (§13 — WCAG 2.1 AA),
- * so every tone carries a word or a glyph as well.
+ * Clean and minimal here means: a flat black board, rules instead of shadows,
+ * amber for the one thing that is live or actionable, and no component that
+ * exists only to look designed. Status is never conveyed by colour alone (§13 —
+ * WCAG 2.1 AA), so every tone carries a word or an icon as well.
  */
 
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
+import { Icon, type IconName } from './board.tsx'
 
 type Tone = 'neutral' | 'good' | 'warn' | 'bad' | 'accent'
 
@@ -19,7 +20,8 @@ export function cx(...parts: Array<string | false | null | undefined>): string {
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger'
-  size?: 'sm' | 'md'
+  /** lg is the thumb-zone action on a phone: Submit, Join. */
+  size?: 'sm' | 'md' | 'lg'
   busy?: boolean
 }
 
@@ -32,14 +34,20 @@ export function Button({
   disabled,
   ...rest
 }: ButtonProps) {
+  // Semi-condensed caps: the signage cut. A button names its action the way a
+  // platform sign names a destination — short, upper case, unmistakable.
   const base =
-    'inline-flex items-center justify-center gap-2 rounded-md font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none'
-  const sizes = { sm: 'h-8 px-3 text-sm', md: 'h-10 px-4 text-[15px]' }
+    'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-card font-cond font-semibold uppercase tracking-[0.06em] transition-colors duration-150 disabled:opacity-40 disabled:pointer-events-none'
+  const sizes = {
+    sm: 'h-8 px-3 text-[13px]',
+    md: 'h-10 px-4 text-[15px]',
+    lg: 'h-14 px-6 text-lg',
+  }
   const variants = {
-    primary: 'bg-accent text-white hover:bg-accent-hover',
-    secondary: 'border border-line-strong bg-surface text-ink hover:bg-surface-sunken',
-    ghost: 'text-ink-muted hover:bg-surface-sunken hover:text-ink',
-    danger: 'border border-bad/30 bg-bad/5 text-bad hover:bg-bad/10',
+    primary: 'bg-accent text-accent-ink hover:bg-accent-hover active:bg-accent',
+    secondary: 'border border-line-strong text-ink hover:border-ink-faint hover:bg-surface-raised',
+    ghost: 'text-ink-muted hover:bg-surface-raised hover:text-ink',
+    danger: 'border border-bad/60 text-bad hover:bg-bad-wash',
   }
 
   return (
@@ -85,8 +93,8 @@ export function Field({
       {children}
       {hint && !error && <span className="mt-1 block text-xs text-ink-faint">{hint}</span>}
       {error && (
-        <span className="mt-1 block text-xs text-bad">
-          <span aria-hidden="true">✗ </span>
+        <span className="mt-1 flex items-center gap-1 text-xs text-bad">
+          <Icon name="cross" />
           {error}
         </span>
       )}
@@ -122,16 +130,16 @@ export function Badge({
   className?: string
 }) {
   const tones = {
-    neutral: 'bg-surface-sunken text-ink-muted border-line',
-    good: 'bg-good-wash text-good border-good/20',
-    warn: 'bg-warn-wash text-warn border-warn/20',
-    bad: 'bg-bad-wash text-bad border-bad/20',
-    accent: 'bg-accent-wash text-accent border-accent/20',
+    neutral: 'text-ink-muted border-line-strong',
+    good: 'bg-good-wash text-good border-good/40',
+    warn: 'bg-warn-wash text-warn border-warn/40',
+    bad: 'bg-bad-wash text-bad border-bad/40',
+    accent: 'bg-accent-wash text-accent border-accent/40',
   }
   return (
     <span
       className={cx(
-        'inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-xs font-medium',
+        'inline-flex items-center gap-1 rounded-[3px] border px-1.5 py-px font-cond text-[12px] font-semibold uppercase tracking-[0.08em]',
         tones[tone],
         className,
       )}
@@ -159,7 +167,9 @@ export function Card({
       {(title || actions) && (
         <header className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
           <div className="min-w-0">
-            {title && <h2 className="text-[15px] font-semibold">{title}</h2>}
+            {title && (
+              <h2 className="font-cond text-[17px] font-semibold tracking-[0.01em]">{title}</h2>
+            )}
             {description && (
               <p className="mt-0.5 max-w-readable text-sm text-ink-muted">{description}</p>
             )}
@@ -188,23 +198,39 @@ export function Notice({
   className?: string
 }) {
   const tones = {
-    neutral: 'border-line bg-surface-sunken text-ink-muted',
-    good: 'border-good/20 bg-good-wash text-good',
-    warn: 'border-warn/20 bg-warn-wash text-warn',
-    bad: 'border-bad/20 bg-bad-wash text-bad',
-    accent: 'border-accent/20 bg-accent-wash text-accent',
+    neutral: 'border-line-strong/60 bg-surface text-ink-muted',
+    good: 'border-good/40 bg-good-wash text-good',
+    warn: 'border-warn/40 bg-warn-wash text-warn',
+    bad: 'border-bad/40 bg-bad-wash text-bad',
+    accent: 'border-accent/40 bg-accent-wash text-accent',
   }
-  const glyphs = { neutral: 'i', good: '✓', warn: '!', bad: '✗', accent: 'i' }
+  const icons: Record<Tone, IconName> = {
+    neutral: 'info',
+    good: 'check',
+    warn: 'alert',
+    bad: 'cross',
+    accent: 'info',
+  }
 
   return (
-    <div className={cx('rounded-md border px-4 py-3 text-sm', tones[tone], className)}>
+    <div className={cx('rounded-card border px-4 py-3 text-sm', tones[tone], className)}>
       <div className="flex gap-2.5">
-        <span aria-hidden="true" className="font-semibold">
-          {glyphs[tone]}
-        </span>
+        <Icon name={icons[tone]} className="mt-0.5 text-base" />
         <div className="min-w-0 flex-1">
-          {title && <p className="font-medium">{title}</p>}
-          {children && <div className={cx(title ? 'mt-1' : undefined, 'text-[13px] leading-relaxed')}>{children}</div>}
+          {title && <p className="font-semibold">{title}</p>}
+          {/* The body is warm white on every tone: a paragraph in amber or red
+              is shouting, and only the title needs to carry the tone. */}
+          {children && (
+            <div
+              className={cx(
+                title ? 'mt-1' : undefined,
+                'text-[14px] leading-relaxed',
+                tone !== 'neutral' && 'text-ink/85',
+              )}
+            >
+              {children}
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -222,7 +248,7 @@ export function EmptyState({
 }) {
   return (
     <div className="px-5 py-12 text-center">
-      <p className="text-sm font-medium text-ink">{title}</p>
+      <p className="font-cond text-base font-semibold text-ink">{title}</p>
       {children && <p className="mx-auto mt-1 max-w-md text-sm text-ink-muted">{children}</p>}
       {action && <div className="mt-4 flex justify-center">{action}</div>}
     </div>
@@ -234,9 +260,9 @@ export function Table({ head, children }: { head: ReactNode[]; children: ReactNo
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
         <thead>
-          <tr className="text-xs uppercase tracking-wide text-ink-faint">
+          <tr className="board-label">
             {head.map((h, i) => (
-              <th key={i} className="px-5 py-2.5 font-medium">
+              <th key={i} className="px-5 py-2.5 font-semibold">
                 {h}
               </th>
             ))}
@@ -248,13 +274,18 @@ export function Table({ head, children }: { head: ReactNode[]; children: ReactNo
   )
 }
 
+/**
+ * The top of a screen. A course code, when there is one, sits on the title line
+ * as a lit board code — not above it as a label, where it would compete with
+ * the title for which line is the heading.
+ */
 export function PageHeader({
-  eyebrow,
+  code,
   title,
   actions,
   children,
 }: {
-  eyebrow?: ReactNode
+  code?: ReactNode
   title: ReactNode
   actions?: ReactNode
   children?: ReactNode
@@ -262,9 +293,11 @@ export function PageHeader({
   return (
     <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        {eyebrow && <p className="text-xs font-medium uppercase tracking-wide text-ink-faint">{eyebrow}</p>}
-        <h1 className="mt-0.5 text-xl font-semibold tracking-tight">{title}</h1>
-        {children && <p className="mt-1 max-w-readable text-sm text-ink-muted">{children}</p>}
+        <h1 className="flex flex-wrap items-baseline gap-x-3 gap-y-1 font-cond text-[28px] font-semibold leading-tight tracking-[0.005em]">
+          {code && <span className="led text-[22px] text-accent">{code}</span>}
+          <span className="min-w-0">{title}</span>
+        </h1>
+        {children && <p className="mt-1.5 max-w-readable text-[15px] text-ink-muted">{children}</p>}
       </div>
       {actions && <div className="flex items-center gap-2">{actions}</div>}
     </header>

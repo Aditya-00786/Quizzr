@@ -39,6 +39,7 @@ import { MarkdownMath, findLatexErrors } from '../components/MarkdownMath.tsx'
 import { AdminShell } from '../components/AdminShell.tsx'
 import { LoadingScreen } from '../auth/AuthProvider.tsx'
 import { NotAuthorised, RequireCourseCapability } from '../auth/RequireStaff.tsx'
+import { Icon } from '../components/board.tsx'
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
 
@@ -117,9 +118,9 @@ function BankWorkspace({ bankId }: { bankId: string }) {
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <Link to="/admin" className="text-xs text-ink-muted hover:underline">
-            ← Courses
+            <Icon name="arrowLeft" /> Courses
           </Link>
-          <h1 className="mt-1 text-xl font-semibold tracking-tight">Question bank</h1>
+          <h1 className="mt-1 font-cond text-[28px] font-semibold leading-tight">Question bank</h1>
           <p className="mt-1 text-sm text-ink-muted">
             {list.length} question{list.length === 1 ? '' : 's'}
             {readOnly && ' · this version is published and read-only'}
@@ -291,7 +292,7 @@ function QuestionRow({
                 </span>
                 <span className={option.isCorrect ? 'font-medium' : 'text-ink-muted'}>
                   <MarkdownMath source={option.textMd} />
-                  {option.isCorrect && <span className="ml-1.5 text-good">✓</span>}
+                  {option.isCorrect && <Icon name="check" className="ml-1.5 text-good" aria-label="Correct" />}
                 </span>
               </li>
             ))}
@@ -312,7 +313,7 @@ function QuestionRow({
           {issues.length > 0 && (
             <ul className="mt-2 space-y-0.5 text-xs text-bad">
               {issues.map((issue, i) => (
-                <li key={i}>✗ {issue.detail}</li>
+                <li key={i} className="flex items-start gap-1.5"><Icon name="cross" className="mt-0.5" /> {issue.detail}</li>
               ))}
             </ul>
           )}
@@ -495,7 +496,7 @@ function QuestionEditor({
                       }
                       aria-label={`Remove option ${OPTION_LETTERS[index]}`}
                     >
-                      ✕
+                      <Icon name="cross" />
                     </Button>
                   )}
                 </li>
@@ -562,7 +563,7 @@ function QuestionEditor({
               {options.map((option, i) => (
                 <li
                   key={i}
-                  className="flex items-start gap-2 rounded-md border border-line px-3 py-2 text-sm"
+                  className="flex items-start gap-2 rounded-card border border-line px-3 py-2 text-sm"
                 >
                   <span className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded border border-line text-xs font-medium">
                     {OPTION_LETTERS[i]}
@@ -607,8 +608,8 @@ function Preview({
 }) {
   return (
     <div>
-      <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-ink-faint">{label}</p>
-      <div className={`overflow-hidden rounded-md border border-line bg-surface p-4 ${width}`}>
+      <p className="mb-1.5 board-label">{label}</p>
+      <div className={`overflow-hidden rounded-card border border-line bg-surface p-4 ${width}`}>
         {children}
       </div>
     </div>

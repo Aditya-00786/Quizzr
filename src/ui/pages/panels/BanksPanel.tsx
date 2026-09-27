@@ -112,7 +112,7 @@ export function BanksPanel({
                         button is invalid markup and breaks keyboard semantics. */}
                     <Link
                       to={`/admin/banks/${bank.id}`}
-                      className="inline-flex h-8 items-center rounded-md px-3 text-sm font-medium text-ink-muted hover:bg-surface-sunken hover:text-ink"
+                      className="inline-flex h-8 items-center rounded-card px-3 text-sm font-medium text-ink-muted hover:bg-surface-raised hover:text-ink"
                     >
                       Edit
                     </Link>

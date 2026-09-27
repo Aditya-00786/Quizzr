@@ -38,6 +38,7 @@ import {
 } from '../../components/primitives.tsx'
 import { LoadingScreen } from '../../auth/AuthProvider.tsx'
 import { NoCapability } from '../../components/AdminShell.tsx'
+import { Icon, type IconName } from '../../components/board.tsx'
 
 export function RosterPanel({ courseId, canManage }: { courseId: string; canManage: boolean }) {
   const queryClient = useQueryClient()
@@ -349,7 +350,7 @@ function CsvUpload({
               if (file) parseFile(file)
             }}
             className={[
-              'rounded-md border border-dashed px-6 py-10 text-center transition-colors',
+              'rounded-card border border-dashed px-6 py-10 text-center transition-colors',
               dragging ? 'border-accent bg-accent-wash' : 'border-line-strong',
             ].join(' ')}
           >
@@ -375,9 +376,9 @@ function CsvUpload({
         {preview && !result && (
           <>
             <div className="flex flex-wrap gap-2">
-              <Badge tone="good">✓ {countBy(preview, 'derived')} derived</Badge>
+              <Badge tone="good"><Icon name="check" /> {countBy(preview, 'derived')} derived</Badge>
               <Badge tone="accent">✎ {countBy(preview, 'overridden')} overridden</Badge>
-              <Badge tone="bad">✗ {countBy(preview, 'unparseable')} unparseable</Badge>
+              <Badge tone="bad"><Icon name="cross" /> {countBy(preview, 'unparseable')} unparseable</Badge>
               {countBy(preview, 'duplicate') > 0 && (
                 <Badge tone="warn">⧗ {countBy(preview, 'duplicate')} duplicate</Badge>
               )}
@@ -390,7 +391,7 @@ function CsvUpload({
               </Notice>
             )}
 
-            <div className="max-h-80 overflow-y-auto rounded-md border border-line">
+            <div className="max-h-80 overflow-y-auto rounded-card border border-line">
               <Table head={['Row', 'Name', 'BITS ID', 'Resolved email', 'Status']}>
                 {preview.rows.map((row) => (
                   <tr key={row.rowNumber} className="data-row">
@@ -459,17 +460,17 @@ function countBy(preview: RosterPreview, status: string): number {
 }
 
 function StatusCell({ status, message }: { status: string; message?: string | undefined }) {
-  const map: Record<string, { glyph: string; tone: 'good' | 'accent' | 'bad' | 'warn' }> = {
-    derived: { glyph: '✓', tone: 'good' },
-    overridden: { glyph: '✎', tone: 'accent' },
-    unparseable: { glyph: '✗', tone: 'bad' },
-    duplicate: { glyph: '⧗', tone: 'warn' },
+  const map: Record<string, { icon: IconName; tone: 'good' | 'accent' | 'bad' | 'warn' }> = {
+    derived: { icon: 'check', tone: 'good' },
+    overridden: { icon: 'pencil', tone: 'accent' },
+    unparseable: { icon: 'cross', tone: 'bad' },
+    duplicate: { icon: 'copy', tone: 'warn' },
   }
-  const { glyph, tone } = map[status] ?? { glyph: '?', tone: 'warn' as const }
+  const { icon, tone } = map[status] ?? { icon: 'alert' as const, tone: 'warn' as const }
   return (
     <span className="flex items-center gap-2">
       <Badge tone={tone}>
-        {glyph} {status}
+        <Icon name={icon} /> {status}
       </Badge>
       {message && <span className="text-xs text-ink-muted">{message}</span>}
     </span>

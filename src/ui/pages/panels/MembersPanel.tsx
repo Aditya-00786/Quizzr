@@ -25,6 +25,7 @@ import {
   Table,
 } from '../../components/primitives.tsx'
 import { LoadingScreen } from '../../auth/AuthProvider.tsx'
+import { Icon } from '../../components/board.tsx'
 
 const ROLE_LABEL: Record<MemberRole, string> = {
   owner: 'Owner',
@@ -136,7 +137,7 @@ export function MembersPanel({ courseId }: { courseId: string }) {
               {row.roles.map((allowed, i) => (
                 <td key={i} className="px-5 py-2.5">
                   <span className={allowed ? 'text-good' : 'text-ink-faint'}>
-                    {allowed ? '✓' : '✗'}
+                    <Icon name={allowed ? 'check' : 'minus'} aria-label={allowed ? 'Allowed' : 'Not allowed'} />
                   </span>
                 </td>
               ))}

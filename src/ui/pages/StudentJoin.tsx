@@ -221,7 +221,7 @@ function RequestAccess({
           <Spinner />
           <Badge tone="warn">Pending</Badge>
         </div>
-        <h2 className="mt-3 text-[15px] font-semibold">Waiting for your instructor</h2>
+        <h2 className="mt-3 font-cond text-xl font-semibold">Waiting for your instructor</h2>
         <p className="mt-1 text-sm text-ink-muted">
           They can see your request on their screen. When they approve it, this page moves you
           straight into the quiz — no need to re-enter the code.
@@ -289,7 +289,7 @@ function RequestAccess({
 
   return (
     <Shell code={joinCode}>
-      <h2 className="text-[15px] font-semibold">Request access</h2>
+      <h2 className="font-cond text-xl font-semibold">Request access</h2>
       <p className="mt-0.5 text-sm text-ink-muted">
         This goes to your instructor with your name and email.
       </p>
@@ -386,7 +386,7 @@ function Shell({ code, children }: { code: string; children: React.ReactNode }) 
     <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
       <div className="mb-6 flex items-baseline justify-between">
         <span className="text-sm font-semibold">Quizzr</span>
-        <span className="font-mono text-xs uppercase tracking-widest text-ink-faint">{code}</span>
+        <span className="led text-[20px] text-accent">{code}</span>
       </div>
       <div className="card p-5">{children}</div>
     </div>

@@ -19,7 +19,7 @@ import {
 import { useLocation } from 'react-router-dom'
 import { getSession, onAuthChange, signOut, toIdentity, type Identity } from '@data/auth.ts'
 import { ALLOWED_EMAIL_DOMAIN } from '@data/client.ts'
-import { Button, Notice, Spinner } from '../components/primitives.tsx'
+import { Button, Notice } from '../components/primitives.tsx'
 import { AuthScreen, SignInPanel } from './SignInPanel.tsx'
 
 interface AuthState {
@@ -77,9 +77,12 @@ export function useAuth(): AuthState {
 
 export function LoadingScreen({ label = 'Loading' }: { label?: string }) {
   return (
-    <div className="flex min-h-[60vh] items-center justify-center gap-2 text-sm text-ink-muted">
-      <Spinner />
-      {label}
+    // The board's own "please wait": the word, lit and pulsing, where the
+    // content will be. No spinner — nothing on a station board spins.
+    <div role="status" className="flex min-h-[60vh] items-center justify-center">
+      <span className="font-cond text-xl font-semibold uppercase tracking-[0.1em] text-ink-muted">
+        {label}
+      </span>
     </div>
   )
 }

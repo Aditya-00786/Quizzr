@@ -42,12 +42,12 @@ export function NotAuthorised({ detail }: { detail?: string }) {
   return (
     <AuthScreen>
       <div className="card p-5">
-        <h2 className="text-[15px] font-semibold">You are not authorised to view this page</h2>
-        <p className="mt-1.5 text-sm text-ink-muted">
+        <h2 className="font-cond text-xl font-semibold">You are not authorised to view this page</h2>
+        <p className="mt-1.5 text-[15px] text-ink-muted">
           {detail ?? 'This area is for teaching staff.'}
         </p>
 
-        <div className="mt-5 space-y-3 border-t border-line pt-4 text-sm">
+        <div className="mt-5 space-y-3 border-t border-line pt-4 text-[15px]">
           <p className="text-ink-muted">
             <strong className="font-medium text-ink">If you are a student</strong>, go to{' '}
             <Link to="/" className="text-accent underline">
@@ -63,7 +63,7 @@ export function NotAuthorised({ detail }: { detail?: string }) {
       </div>
 
       {identity && (
-        <div className="mt-6 flex items-center justify-between gap-3 text-xs text-ink-faint">
+        <div className="mt-6 flex items-center justify-between gap-3 text-[13px] text-ink-faint">
           <span className="truncate">{signedInName(identity)}</span>
           <button
             type="button"

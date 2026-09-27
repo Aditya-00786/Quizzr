@@ -181,17 +181,24 @@ export function MarkdownMath({
   source,
   className,
   block = false,
+  singleLine = false,
 }: {
   source: string
   className?: string
   /** Render paragraphs and line breaks; off for a single-line option. */
   block?: boolean
+  /**
+   * Set display maths inline, for a one-line summary such as a table row, where
+   * a $$…$$ block would otherwise break the row onto three lines.
+   */
+  singleLine?: boolean
 }) {
   const segments = splitMath(source)
 
   const rendered = segments.map((segment, index) => {
     if (segment.kind === 'math') {
-      const { html, error } = renderMath(segment.value, segment.display === true)
+      const display = segment.display === true && !singleLine
+      const { html, error } = renderMath(segment.value, display)
       if (error) {
         return (
           <span
@@ -206,7 +213,7 @@ export function MarkdownMath({
       return (
         <span
           key={index}
-          className={segment.display ? 'my-2 block overflow-x-auto' : undefined}
+          className={display ? 'my-2 block overflow-x-auto' : undefined}
           // KaTeX output only. No author-supplied markup reaches this.
           dangerouslySetInnerHTML={{ __html: html }}
         />

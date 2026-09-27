@@ -74,7 +74,7 @@ export function VoidQuestion({
   const failed = act.data && !act.data.ok ? act.data : null
 
   return (
-    <div className="w-full space-y-3 rounded-md border border-line bg-surface-sunken p-4">
+    <div className="w-full space-y-3 rounded-card border border-line bg-surface-sunken p-4">
       <p className="text-sm font-medium">
         {isVoided ? 'Un-void' : 'Void'} question {questionNumber}
       </p>

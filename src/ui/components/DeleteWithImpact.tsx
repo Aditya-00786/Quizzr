@@ -93,7 +93,7 @@ export function DeleteWithImpact({
     (target === 'course' && typed.trim() !== courseCode)
 
   return (
-    <div className="w-full space-y-3 rounded-md border border-bad/30 bg-bad-wash/40 p-4">
+    <div className="w-full space-y-3 rounded-card border border-bad/30 bg-bad-wash/40 p-4">
       <p className="text-sm font-medium">Delete {label}?</p>
 
       {impact.isLoading && <p className="text-sm text-ink-muted">Working out the impact…</p>}

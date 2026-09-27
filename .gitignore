@@ -9,3 +9,9 @@ supabase/.branches/
 
 # Written by scripts/seed-dev.mjs. Local demo accounts; never shipped.
 .dev-personas.json
+
+# Impeccable working files: review captures, the direction-round pages and
+# their question state. DESIGN.md, design.json and the surface brief are kept.
+.impeccable/review/
+.impeccable/decision/
+.impeccable/questions/

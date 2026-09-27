@@ -27,6 +27,7 @@ import {
 import { downloadCsv, exportCourseCsv } from '@data/exports.ts'
 import { Badge, Button, Card, EmptyState, Notice } from '../../components/primitives.tsx'
 import { LoadingScreen } from '../../auth/AuthProvider.tsx'
+import { Icon } from '../../components/board.tsx'
 
 export function StandingsPanel({
   courseId,
@@ -180,7 +181,7 @@ export function StandingsPanel({
               title={`${disagreements.length} student${disagreements.length === 1 ? '' : 's'} land differently under accuracy-only ranking`}
             >
               The cutoff is not identical under both rankings. These are exactly the students a
-              contested boundary would be about — they are marked with a ⚠ below.
+              contested boundary would be about — they are marked with a warning below.
             </Notice>
           )}
           {cutoff !== null && disagreements.length === 0 && rows.length > 0 && (
@@ -218,7 +219,7 @@ export function StandingsPanel({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="text-xs uppercase tracking-wide text-ink-faint">
+                <tr className="board-label">
                   <th className="px-5 py-2.5 font-medium">#</th>
                   <th className="px-5 py-2.5 font-medium">Student</th>
                   <th className="px-3 py-2.5 text-right font-medium">Correct</th>
@@ -319,7 +320,7 @@ function StandingRowView({
           )}
           {disagrees && (
             <Badge tone="bad" className="ml-2" >
-              ⚠ shadow differs
+              <Icon name="alert" /> shadow differs
             </Badge>
           )}
         </td>
@@ -341,7 +342,7 @@ function StandingRowView({
       {expanded && (
         <tr className="border-t border-line bg-surface-sunken">
           <td colSpan={7} className="px-5 py-3 text-sm">
-            <p className="text-xs font-medium uppercase tracking-wide text-ink-faint">
+            <p className="board-label">
               Dropped quizzes
             </p>
             {row.droppedQuizzes.length === 0 ? (

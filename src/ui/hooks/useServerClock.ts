@@ -69,3 +69,12 @@ export function formatSeconds(ms: number | null): string {
   if (ms === null) return '—'
   return String(Math.ceil(ms / 1000))
 }
+
+/**
+ * Seconds for a board clock. Always two cells, so "9" does not jump left of
+ * where "10" was, and "--" rather than a dash the dot-matrix face lacks.
+ */
+export function formatClock(ms: number | null): string {
+  if (ms === null) return '--'
+  return String(Math.max(0, Math.ceil(ms / 1000))).padStart(2, '0')
+}
