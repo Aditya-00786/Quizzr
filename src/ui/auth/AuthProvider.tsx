@@ -16,7 +16,8 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { getSession, onAuthChange, signOut, toIdentity, type Identity } from '@data/auth.ts'
 import { ALLOWED_EMAIL_DOMAIN } from '@data/client.ts'
 import { Button, Notice } from '../components/primitives.tsx'
@@ -69,6 +70,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+
+/**
+ * Signing out on purpose: land on the entry page for the surface you were on —
+ * the staff sign-in at /admin, the join page at / — not on the deep link you
+ * left. A lapsed session is different, and does not come through here:
+ * RequireAuth signs in in place, so a lapse mid-lecture returns to the session
+ * or projector it interrupted.
+ *
+ * The query cache goes too. A lab machine is shared, and the next person to
+ * sign in should not see the last one's courses while their own load.
+ */
+export function useSignOut(): () => Promise<void> {
+  const { signOut: doSignOut } = useAuth()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const { pathname } = useLocation()
+  const staff = pathname.startsWith('/admin') || pathname.startsWith('/project')
+
+  return useCallback(async () => {
+    await doSignOut()
+    queryClient.clear()
+    navigate(staff ? '/admin' : '/', { replace: true })
+  }, [doSignOut, queryClient, navigate, staff])
 }
 
 export function useAuth(): AuthState {
@@ -151,7 +176,8 @@ export function RequireAuth({
   children: ReactNode
   audience?: 'student' | 'staff'
 }) {
-  const { identity, loading, signOut: doSignOut } = useAuth()
+  const { identity, loading } = useAuth()
+  const signOutToEntry = useSignOut()
   const location = useLocation()
 
   if (loading) return <LoadingScreen />
@@ -166,7 +192,7 @@ export function RequireAuth({
   }
 
   if (!identity.domainOk) {
-    return <DomainRejected email={identity.email} onSignOut={() => void doSignOut()} />
+    return <DomainRejected email={identity.email} onSignOut={() => void signOutToEntry()} />
   }
   return <>{children}</>
 }

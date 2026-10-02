@@ -27,7 +27,7 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { mayCreateCourses, myCapabilities, myCourses } from '@data/courses.ts'
 import { AuthScreen } from './SignInPanel.tsx'
-import { LoadingScreen, signedInName, useAuth } from './AuthProvider.tsx'
+import { LoadingScreen, signedInName, useAuth, useSignOut } from './AuthProvider.tsx'
 
 /**
  * The refusal itself.
@@ -37,7 +37,8 @@ import { LoadingScreen, signedInName, useAuth } from './AuthProvider.tsx'
  * half-dashboard this is meant to remove.
  */
 export function NotAuthorised({ detail }: { detail?: string }) {
-  const { identity, signOut } = useAuth()
+  const { identity } = useAuth()
+  const signOut = useSignOut()
 
   return (
     <AuthScreen>

@@ -21,7 +21,7 @@ import { myRequestStatus, requestAccess, watchMyRequest, type MyRequestStatus } 
 import { Badge, Button, Field, Input, Notice, Spinner, Textarea } from '../components/primitives.tsx'
 import { preloadMathFonts } from '../components/MarkdownMath.tsx'
 import { Shape, Wordmark } from '../components/board.tsx'
-import { useAuth } from '../auth/AuthProvider.tsx'
+import { useAuth, useSignOut } from '../auth/AuthProvider.tsx'
 import { SignInPanel } from '../auth/SignInPanel.tsx'
 import { StudentSession } from './StudentSession.tsx'
 import { DomainRejected, LoadingScreen } from '../auth/AuthProvider.tsx'
@@ -30,7 +30,8 @@ import { describeError } from '../errors.ts'
 export function StudentJoin() {
   const { joinCode = '' } = useParams()
   const navigate = useNavigate()
-  const { identity, loading, signOut } = useAuth()
+  const { identity, loading } = useAuth()
+  const signOut = useSignOut()
   const [result, setResult] = useState<JoinResult | null>(null)
   const [joining, setJoining] = useState(false)
 

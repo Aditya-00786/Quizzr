@@ -18,12 +18,19 @@ import { useNavigate } from 'react-router-dom'
 import { isValidJoinCode } from '@core/ids.ts'
 import { Button } from '../components/primitives.tsx'
 import { CodeCells, Icon, Shape } from '../components/board.tsx'
-import { DomainRejected, LoadingScreen, signedInName, useAuth } from '../auth/AuthProvider.tsx'
+import {
+  DomainRejected,
+  LoadingScreen,
+  signedInName,
+  useAuth,
+  useSignOut,
+} from '../auth/AuthProvider.tsx'
 import { AuthScreen, SignInPanel } from '../auth/SignInPanel.tsx'
 
 export function SignIn() {
   const navigate = useNavigate()
-  const { identity, loading, signOut } = useAuth()
+  const { identity, loading } = useAuth()
+  const signOut = useSignOut()
 
   if (loading) return <LoadingScreen />
 

@@ -1,27 +1,22 @@
 /**
- * Chrome shared by every admin screen. One top bar and the black spine down the
- * left edge; no sidebar — a course has seven panels, which is a tab strip, not a
- * navigation tree.
+ * Chrome shared by every admin screen: one top bar, and no sidebar — a course
+ * has seven panels, which is a tab strip, not a navigation tree.
  */
 
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Badge, Button } from './primitives.tsx'
 import { Wordmark } from './board.tsx'
-import { signedInName, useAuth } from '../auth/AuthProvider.tsx'
+import { signedInName, useAuth, useSignOut } from '../auth/AuthProvider.tsx'
 import { ToastProvider } from './Toast.tsx'
 
 export function AdminShell({ children }: { children: ReactNode }) {
-  const { identity, signOut } = useAuth()
+  const { identity } = useAuth()
+  const signOut = useSignOut()
 
   return (
     <ToastProvider>
-      <div className="relative min-h-screen bg-paper pl-3 sm:pl-[34px]">
-        {/* The page's spine: a black bar down the left edge capped by a red
-            square, the one fixed piece of the composition on every admin
-            screen. */}
-        <span aria-hidden="true" className="fixed inset-y-0 left-0 w-3 bg-ink sm:w-[34px]" />
-        <span aria-hidden="true" className="fixed left-3 top-0 h-3 w-3 bg-shape-red sm:left-[34px] sm:h-[34px] sm:w-[34px]" />
+      <div className="min-h-screen bg-paper">
         <header>
           <div className="mx-auto flex h-[72px] max-w-6xl items-center justify-between px-6 sm:px-10">
             <Link to="/admin" aria-label="Quizzr — all courses">

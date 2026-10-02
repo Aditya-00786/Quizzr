@@ -500,7 +500,7 @@ Every size below is a named step in the frontmatter. Phone and staff sizes are i
 
 ## Layout
 
-The admin frame is a black spine down the left edge (12px on phones, 34px from sm up) with a red square capping its top. Content sits in a centred container of up to 72rem with 24px side padding, rising to 40px from sm up. The header is 72px tall. Navigation tabs sit on a 3px black base rule. Spacing follows Tailwind's 4px scale. The steps you see most are 8 and 16px gaps inside controls and 24 and 32px between blocks, with 32px under page heads. Data tables use explicit grid columns that collapse to two columns below md.
+The admin frame has no side chrome: a 72px header, then content. Content sits in a centred container of up to 72rem with 24px side padding, rising to 40px from sm up. Navigation tabs sit on a 3px black base rule. Spacing follows Tailwind's 4px scale. The steps you see most are 8 and 16px gaps inside controls and 24 and 32px between blocks, with 32px under page heads. Data tables use explicit grid columns that collapse to two columns below md.
 
 The student phone is one column with 24px gutters. The option list bleeds 14px into the gutters, and the Submit bar is sticky at the bottom, respecting the safe-area inset. The projector is a full-viewport stage: a header row with a 10px-tall black bar under it, the question and answers, and a 10px black rule above the footer. The clock's slot is reserved whenever the header is hero-sized, so nothing shifts when a question opens. Breakpoints are Tailwind's defaults (sm 640, md 768, lg 1024).
 
