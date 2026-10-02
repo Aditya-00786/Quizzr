@@ -438,7 +438,7 @@ A poster palette: one warm paper, one ink, and three flat primaries kept at full
 - **Blue Wash** (action-blue-wash): the tint behind good notices.
 
 ### Tertiary
-- **Signal Yellow** (shape-yellow): attention. It fills warning badges and toasts, the C triangle, the third podium step, text selection, and the reveal-state composition circle on the projector. It is never used for text on paper.
+- **Signal Yellow** (shape-yellow): attention. It fills warning badges and toasts, the C triangle, the third podium step, the drained part of the clock disc, text selection, and the reveal-state composition circle on the projector. It is never used for text on paper.
 - **Ochre Text** (warn-text): yellow's job when it has to be text on paper.
 - **Yellow Wash** (warn-wash): the tint behind warning notices.
 
@@ -448,7 +448,7 @@ A poster palette: one warm paper, one ink, and three flat primaries kept at full
 - **Muted Ink** (ink-muted): secondary text and descriptions.
 - **Faint Ink** (ink-faint): column labels and placeholders. On the projector it deepens to #55514a.
 - **Hairline** (line): the 1px divider between data rows. It is decorative, so it may fall below 3:1. On the projector it deepens to #b3ada1.
-- **Raised Paper** (surface-raised): row hover, empty bar tracks, and the drained part of the clock disc.
+- **Raised Paper** (surface-raised): row hover and empty bar tracks.
 - **Field White** (surface-field): inside inputs, one shade lighter than the paper so a field reads as a hole to type into.
 
 ### Named Rules
@@ -486,9 +486,9 @@ Every size below is a named step in the frontmatter. Phone and staff sizes are i
 **Staff numerals.** 800 weight, -0.02em, line-height 0.95. These carry the `.led` class, a legacy name that is now pure Jost.
 - 20px for row counts, 24px with 0.08em tracking for join codes in live control, 26px for course counts, 64px for headline counts and standings, 96px for the largest. 4.5rem is the hall-scale count. 140px is the projector join-code cell.
 
-**Projector.** Sized for 1920×1080 and read from 15m. The floors are a 44px question and 32px options.
+**Projector.** Laid out on a 1920×1080 board and read from 15m; the board is scaled as one piece to the window, so a 1280×720 projector shows the same layout smaller, never a cramped one. It takes the screen's shape instead of letterboxing: at least 1920×1080, growing in the longer direction (1920×1200 on a 16:10 laptop), so it always fills the screen. The floors are a 44px question and 32px options.
 - Labels (700, 0.16em, uppercase): 1.5rem for meta lines, 1.75rem for captions and leaderboard rows, 2rem for between-question captions, 2.5rem for the loading / status word.
-- **Option** 2.125rem. **Leader name** (700) 2.25rem. **Stats-view question** (500) 2.75rem: the question repeated above the distribution, exactly at the 44px floor.
+- **Option** 2.125rem. **Leader name** (700) 2.25rem. **Stats-view question** (700, ink) 4.25rem: the question repeated above the distribution, taking the height the answers leave and stepping down to fit, to a 36px floor. The open question steps down the same way from its length-based size, to the 44px floor, and is centred in its space without ever rising past the header.
 - **Question** (900, uppercase) is fitted to its length. 6.5rem up to 90 characters, 5.25rem up to 170, 4.25rem up to 300, and 4.5rem is the base `projector-q` scale.
 - **Display:** 6rem for the lobby head, 7.5rem for the section name, 8rem for headline states. The question number in the header is 9rem, or 11.25rem when the header is hero-sized.
 - **Numerals:** 7rem for the joined count (in live-red) and for every podium step.
@@ -558,7 +558,7 @@ These are full-width rows ruled with 3px ink lines, at least 68px tall, rather t
 Progress is a row of squares: delivered questions are solid ink, the current one is Poster Red, and upcoming ones are hollow ink outlines. The md size is 16px squares with a 2.5px border. The lg size is 28px squares with a 3px border. A square that changes state crossfades over 300ms.
 
 ### Clock Disc (signature)
-The outer ring is Poster Red (ink is the alternative tone) and drains clockwise to raised paper through a conic gradient as time runs out. The inner disc is Signal Red (live-red), because it carries the paper text: the seconds as a 900-weight numeral at 45% of the disc and a spaced "SEC" label at 8.5% of the disc, never below 12px. It is 128px on the phone and larger at hall scale.
+The outer ring is Poster Red (ink is the alternative tone) and drains clockwise to Signal Yellow through a conic gradient as time runs out. The inner disc is Signal Red (live-red), because it carries the paper text: the seconds as a 900-weight numeral at 45% of the disc and a spaced "SEC" label at 8.5% of the disc, never below 12px. It is 128px on the phone and larger at hall scale.
 
 ### Code Cells
 A code is shown one character to a square cell. Filled cells are solid ink with paper characters. Empty cells are an ink outline. The cell taking the next character is outlined in red with a red caret bar. Cells are 46×60px with 3px borders, or 150×190px with 6px borders and 140px characters on the projector.
@@ -571,6 +571,9 @@ The left third is a Bauhaus Blue field with the section name; the join code is s
 
 ### Sign-in
 The framed sheet, the same object on a phone and a laptop. The composition fills the screen and bleeds off its corners: a Poster Red circle off the top right, a Bauhaus Blue square off the bottom left and a Signal Yellow triangle standing near the bottom right (300, 200 and 150×130px on a phone; 640, 380 and 300×260px from lg up). The sign-in is one sheet laid over it: field white inside a 6px ink frame, the wordmark with its mark at the head (32px, 64px from lg up), the tagline, a heavy ink rule, then the form. The sheet is centred in the first screen the browser shows (100svh, the height with the toolbars out, falling back to 100vh), once, on opening; after that it grows downward only. The circle stays at the top of the page, and the square and triangle ride on a band under the sheet's bottom edge, so when the sheet grows (the dev sign-in, a long notice) they move down with it rather than being covered. Where a shape and the sheet overlap, the shape is underneath. On a phone the sheet runs the width with a 20px gutter and the shapes scale with the screen height, capped at the sizes above; from lg up the sheet is 560px wide. The not-authorised and wrong-domain screens use the same sheet.
+
+### Projector full screen
+Full screen is manual: the button, or F to toggle. A browser allows it only from a gesture in the page, so Open projector cannot open it full screen. Whenever it is not full screen, an ink "Full screen · F" button sits in the window's bottom-right corner, outside the scaled board; it shows on load and while the mouse moves, and fades after a few idle seconds so it does not sit over the board.
 
 ### Lamp, Wordmark, Loading
 The Lamp is a 10px circle beside a state word: solid red when live, a hollow ink ring when not, so it survives greyscale. The wordmark is a red circle, a blue square and a yellow triangle followed by "QUIZZR" in black weight. Loading shows three outlined shapes (a red circle, a blue square and a yellow triangle) that fill one after another with their colour on a 1.2s loop, above a spaced uppercase label.

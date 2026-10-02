@@ -11,6 +11,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { SignIn } from './pages/SignIn.tsx'
 import { StudentJoin } from './pages/StudentJoin.tsx'
 import { LoadingScreen, RequireAuth } from './auth/AuthProvider.tsx'
+import { FreshStart } from './auth/FreshStart.tsx'
 import { RequireStaff } from './auth/RequireStaff.tsx'
 
 const AdminHome = lazy(() => import('./pages/AdminHome.tsx').then((m) => ({ default: m.AdminHome })))
@@ -41,110 +42,112 @@ const StudentHistory = lazy(() =>
 export function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<SignIn />} />
-        <Route path="/join/:joinCode" element={<StudentJoin />} />
-        {/* A student's own results (§8.5). Behind auth, own row only by RLS. */}
-        <Route
-          path="/my/:courseId"
-          element={
-            <RequireAuth audience="student">
-              <Suspense fallback={<LoadingScreen />}>
-                <StudentHistory />
-              </Suspense>
-            </RequireAuth>
-          }
-        />
+      <FreshStart>
+        <Routes>
+          <Route path="/" element={<SignIn />} />
+          <Route path="/join/:joinCode" element={<StudentJoin />} />
+          {/* A student's own results (§8.5). Behind auth, own row only by RLS. */}
+          <Route
+            path="/my/:courseId"
+            element={
+              <RequireAuth audience="student">
+                <Suspense fallback={<LoadingScreen />}>
+                  <StudentHistory />
+                </Suspense>
+              </RequireAuth>
+            }
+          />
 
-        <Route
-          path="/admin"
-          element={
-            <RequireAuth>
-              <RequireStaff>
-                <Suspense fallback={<LoadingScreen />}>
-                  <AdminHome />
-                </Suspense>
-              </RequireStaff>
-            </RequireAuth>
-          }
-        />
-        <Route
-          path="/admin/courses/:courseId/*"
-          element={
-            <RequireAuth>
-              <RequireStaff>
-                <Suspense fallback={<LoadingScreen />}>
-                  <CourseDetail />
-                </Suspense>
-              </RequireStaff>
-            </RequireAuth>
-          }
-        />
-        <Route
-          path="/admin/sessions/:sessionId/results"
-          element={
-            <RequireAuth>
-              <RequireStaff>
-                <Suspense fallback={<LoadingScreen />}>
-                  <SessionResults />
-                </Suspense>
-              </RequireStaff>
-            </RequireAuth>
-          }
-        />
-        <Route
-          path="/admin/sessions/:sessionId"
-          element={
-            <RequireAuth>
-              <RequireStaff>
-                <Suspense fallback={<LoadingScreen />}>
-                  <LiveControl />
-                </Suspense>
-              </RequireStaff>
-            </RequireAuth>
-          }
-        />
-        {/* §3.6 — under the running staff member's own session. No separate
-            token, no second identity, and leaving the route re-authenticates. */}
-        <Route
-          path="/project/:sessionId"
-          element={
-            <RequireAuth>
-              <RequireStaff>
-                <Suspense fallback={<LoadingScreen />}>
-                  <Projector />
-                </Suspense>
-              </RequireStaff>
-            </RequireAuth>
-          }
-        />
-        <Route
-          path="/admin/quizzes/:quizId/analytics"
-          element={
-            <RequireAuth>
-              <RequireStaff>
-                <Suspense fallback={<LoadingScreen />}>
-                  <QuizAnalytics />
-                </Suspense>
-              </RequireStaff>
-            </RequireAuth>
-          }
-        />
-        <Route
-          path="/admin/banks/:bankId"
-          element={
-            <RequireAuth>
-              <RequireStaff>
-                <Suspense fallback={<LoadingScreen />}>
-                  <BankEditor />
-                </Suspense>
-              </RequireStaff>
-            </RequireAuth>
-          }
-        />
+          <Route
+            path="/admin"
+            element={
+              <RequireAuth>
+                <RequireStaff>
+                  <Suspense fallback={<LoadingScreen />}>
+                    <AdminHome />
+                  </Suspense>
+                </RequireStaff>
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/admin/courses/:courseId/*"
+            element={
+              <RequireAuth>
+                <RequireStaff>
+                  <Suspense fallback={<LoadingScreen />}>
+                    <CourseDetail />
+                  </Suspense>
+                </RequireStaff>
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/admin/sessions/:sessionId/results"
+            element={
+              <RequireAuth>
+                <RequireStaff>
+                  <Suspense fallback={<LoadingScreen />}>
+                    <SessionResults />
+                  </Suspense>
+                </RequireStaff>
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/admin/sessions/:sessionId"
+            element={
+              <RequireAuth>
+                <RequireStaff>
+                  <Suspense fallback={<LoadingScreen />}>
+                    <LiveControl />
+                  </Suspense>
+                </RequireStaff>
+              </RequireAuth>
+            }
+          />
+          {/* §3.6 — under the running staff member's own session. No separate
+              token, no second identity, and leaving the route re-authenticates. */}
+          <Route
+            path="/project/:sessionId"
+            element={
+              <RequireAuth>
+                <RequireStaff>
+                  <Suspense fallback={<LoadingScreen />}>
+                    <Projector />
+                  </Suspense>
+                </RequireStaff>
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/admin/quizzes/:quizId/analytics"
+            element={
+              <RequireAuth>
+                <RequireStaff>
+                  <Suspense fallback={<LoadingScreen />}>
+                    <QuizAnalytics />
+                  </Suspense>
+                </RequireStaff>
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/admin/banks/:bankId"
+            element={
+              <RequireAuth>
+                <RequireStaff>
+                  <Suspense fallback={<LoadingScreen />}>
+                    <BankEditor />
+                  </Suspense>
+                </RequireStaff>
+              </RequireAuth>
+            }
+          />
 
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </FreshStart>
     </BrowserRouter>
   )
 }

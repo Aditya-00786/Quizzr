@@ -20,7 +20,7 @@
  * ≥ 32px (§13). Those are the `projector-q` and `projector-o` scales.
  */
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -207,11 +207,11 @@ function ProjectorView({ sessionId }: { sessionId: string }) {
 
               It also buys legibility. With the option list gone the question has
               the whole board, which is the thing §13 needs readable at 15 m. */}
-          <div className="flex min-h-0 flex-1 items-center">
-            <div className={cx('font-bold tracking-[-0.01em]', questionSize(current.snapshot.textMd))}>
-              <MarkdownMath source={current.snapshot.textMd} block />
-            </div>
-          </div>
+          <FittedQuestion
+            textMd={current.snapshot.textMd}
+            className={cx('font-bold tracking-[-0.01em]', questionSize(current.snapshot.textMd))}
+            floorPx={44}
+          />
           {/* Answered count only — never the distribution while the question is
               open, which would tell the room what to pick (§4.1). */}
           <Footer>
@@ -241,13 +241,15 @@ function ProjectorView({ sessionId }: { sessionId: string }) {
             </Centred>
           ) : (
             <>
-              {/* The question again, at the 44px projector floor (§13), with
-                  the answers straight under it. Only a question too long for
-                  the board gives up height — the answers and the footer never
-                  do. */}
-              <div className="min-h-0 max-w-[60ch] shrink overflow-hidden text-[2.75rem] font-medium leading-snug text-ink-muted">
-                <MarkdownMath source={current.snapshot.textMd} block />
-              </div>
+              {/* The question again, so the room reads the answers against it.
+                  It takes the height the answers and the footer leave, and steps
+                  its size down to fit rather than giving the space up: a long
+                  question with six options still shows, smaller. */}
+              <FittedQuestion
+                textMd={current.snapshot.textMd}
+                className="max-w-[64ch] text-[4.25rem] font-bold leading-[1.1] tracking-[-0.01em]"
+                floorPx={36}
+              />
               <ul className="mt-8 shrink-0">
                 {current.snapshot.options.map((option, i) => {
                   const count = payload?.distribution[option.optionId] ?? 0
@@ -390,66 +392,252 @@ function Lobby({ session, joined }: { session: LiveSession; joined: number }) {
   const joinUrl = `${window.location.origin}/join/${session.joinCode}`
 
   return (
-    <div className="projector relative flex h-screen w-screen overflow-hidden bg-paper text-ink">
-      {/* The left third is a blue field carrying the section's name; a yellow
-          disc laid over its lower edge holds the two halves together. */}
-      <div className="relative flex w-[33%] shrink-0 flex-col bg-shape-blue px-16 py-14 text-paper">
-        <h1 className="display text-[7.5rem]">{session.sectionName}</h1>
-        <p className="mt-6 text-[1.75rem] font-bold leading-snug">{session.quizTitle}</p>
-      </div>
-      <Shape
-        kind="circle"
-        colour="yellow"
-        size={380}
-        className="absolute bottom-[-150px] left-[calc(33%-300px)]"
-      />
+    <BoardCanvas>
+      <div className="projector relative flex h-full w-full overflow-hidden bg-paper text-ink">
+        {/* The left third is a blue field carrying the section's name; a yellow
+            disc laid over its lower edge holds the two halves together. */}
+        <div className="relative flex w-[33%] shrink-0 flex-col bg-shape-blue px-16 py-14 text-paper">
+          <h1 className="display text-[7.5rem]">{session.sectionName}</h1>
+          <p className="mt-6 text-[1.75rem] font-bold leading-snug">{session.quizTitle}</p>
+        </div>
+        <Shape
+          kind="circle"
+          colour="yellow"
+          size={380}
+          className="absolute bottom-[-150px] left-[calc(33%-300px)]"
+        />
 
-      <div className="relative flex min-w-0 flex-1 flex-col px-20 py-14">
-        <div className="flex items-start gap-16">
-          <div>
-            <CodeCells value={session.joinCode} size="xl" align="start" className="w-[486px] flex-wrap" />
-            <span className="sr-only">Join code {session.joinCode}</span>
-            <p aria-hidden="true" className="mt-6 text-[1.75rem] font-bold uppercase tracking-[0.16em]">Join code</p>
-          </div>
-
-          <div className="flex flex-col items-start">
-            {/* The code stays dark-on-light. Phone cameras read an inverted QR
-                code unreliably, and a failed scan in a hall of sixty is sixty
-                people typing the code instead. */}
-            {/* As large as the board allows beside the code, so it scans from the
-                back rows: 520px is about 16px a module. The quiet zone is part of the code, two
-                modules of paper inside the frame, so a camera does not read the
-                black frame as part of the pattern. */}
-            <div className="border-[6px] border-ink bg-paper">
-              <QRCodeSVG
-                value={joinUrl}
-                size={520}
-                marginSize={2}
-                level="M"
-                bgColor="#f1efe9"
-                fgColor="#151515"
-              />
+        <div className="relative flex min-w-0 flex-1 flex-col px-20 py-14">
+          <div className="flex items-start gap-16">
+            <div>
+              <CodeCells value={session.joinCode} size="xl" align="start" className="w-[486px] flex-wrap" />
+              <span className="sr-only">Join code {session.joinCode}</span>
+              <p aria-hidden="true" className="mt-6 text-[1.75rem] font-bold uppercase tracking-[0.16em]">Join code</p>
             </div>
-            <p className="mt-6 max-w-[30rem] text-[1.5rem] leading-snug text-ink-muted">
-              Scan, or go to <span className="font-bold text-ink">{window.location.host}</span> and enter
-              the code
-            </p>
+
+            <div className="flex flex-col items-start">
+              {/* The code stays dark-on-light. Phone cameras read an inverted QR
+                  code unreliably, and a failed scan in a hall of sixty is sixty
+                  people typing the code instead. */}
+              {/* As large as the board allows beside the code, so it scans from the
+                  back rows: 520px is about 16px a module. The quiet zone is part of the code, two
+                  modules of paper inside the frame, so a camera does not read the
+                  black frame as part of the pattern. */}
+              <div className="border-[6px] border-ink bg-paper">
+                <QRCodeSVG
+                  value={joinUrl}
+                  size={520}
+                  marginSize={2}
+                  level="M"
+                  bgColor="#f1efe9"
+                  fgColor="#151515"
+                />
+              </div>
+              <p className="mt-6 max-w-[30rem] text-[1.5rem] leading-snug text-ink-muted">
+                Scan, or go to <span className="font-bold text-ink">{window.location.host}</span> and enter
+                the code
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-auto flex items-baseline gap-6 border-t-[10px] border-ink pt-6">
+            <Roll value={String(joined)} className="led text-[7rem] text-accent" />
+            <span className="text-[2.5rem] font-bold uppercase tracking-[0.04em]">joined</span>
           </div>
         </div>
-
-        <div className="mt-auto flex items-baseline gap-6 border-t-[10px] border-ink pt-6">
-          <Roll value={String(joined)} className="led text-[7rem] text-accent" />
-          <span className="text-[2.5rem] font-bold uppercase tracking-[0.04em]">joined</span>
-        </div>
       </div>
+    </BoardCanvas>
+  )
+}
+
+/**
+ * The board is laid out for 1920×1080 (§13) and scaled as one piece to the
+ * window, so a projector at 1280×720 shows the board that was checked at full
+ * size rather than the same rem sizes crammed into less height (which is how a
+ * long question came to run up over the header).
+ *
+ * The board takes the screen's shape rather than letterboxing it: it is at
+ * least 1920 wide and 1080 tall, and grows in whichever direction the screen is
+ * longer — a 16:10 laptop gets a 1920×1200 board, an ultrawide a wider one — so
+ * the layout uses the extra room and the board always fills the screen.
+ */
+const BOARD_W = 1920
+const BOARD_H = 1080
+
+function boardSize() {
+  const aspect = window.innerWidth / window.innerHeight
+  const width = Math.max(BOARD_W, BOARD_H * aspect)
+  const height = Math.max(BOARD_H, BOARD_W / aspect)
+  return { width, height, scale: window.innerWidth / width }
+}
+
+function BoardCanvas({ children }: { children: React.ReactNode }) {
+  const [board, setBoard] = useState(boardSize)
+  useEffect(() => {
+    const onResize = () => setBoard(boardSize())
+    window.addEventListener('resize', onResize)
+    // Entering and leaving full screen resizes the window, but some browsers
+    // report the new size only after the change event; measure on both.
+    document.addEventListener('fullscreenchange', onResize)
+    return () => {
+      window.removeEventListener('resize', onResize)
+      document.removeEventListener('fullscreenchange', onResize)
+    }
+  }, [])
+  return (
+    <div className="fixed inset-0 overflow-hidden bg-paper">
+      <div
+        className="absolute left-0 top-0 origin-top-left"
+        style={{ width: board.width, height: board.height, transform: `scale(${board.scale})` }}
+      >
+        {children}
+      </div>
+      <FullscreenControl />
     </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Full screen
+//
+// A browser lets a page go full screen only from a click or key press inside
+// that page, so "Open projector" cannot open it full screen. It is manual: the
+// button in the corner whenever the board is not full screen, or F.
+// ---------------------------------------------------------------------------
+
+type FullscreenDocument = Document & { webkitFullscreenElement?: Element | null }
+type FullscreenElement = HTMLElement & { webkitRequestFullscreen?: () => void }
+
+function isFullscreen(): boolean {
+  const doc = document as FullscreenDocument
+  return Boolean(doc.fullscreenElement ?? doc.webkitFullscreenElement)
+}
+
+function enterFullscreen() {
+  if (isFullscreen()) return
+  const root = document.documentElement as FullscreenElement
+  if (root.requestFullscreen) void root.requestFullscreen().catch(() => undefined)
+  else root.webkitRequestFullscreen?.()
+}
+
+function exitFullscreen() {
+  if (isFullscreen()) void document.exitFullscreen?.().catch(() => undefined)
+}
+
+function FullscreenControl() {
+  const [on, setOn] = useState(isFullscreen)
+  // The button sits over the board's corner, so it shows only while someone
+  // is using the mouse (and for a moment after the board opens), then fades.
+  const [awake, setAwake] = useState(true)
+
+  useEffect(() => {
+    let timer = window.setTimeout(() => setAwake(false), 4000)
+    const wake = () => {
+      setAwake(true)
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => setAwake(false), 3000)
+    }
+    window.addEventListener('pointermove', wake)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('pointermove', wake)
+    }
+  }, [])
+
+  useEffect(() => {
+    const sync = () => setOn(isFullscreen())
+    document.addEventListener('fullscreenchange', sync)
+    document.addEventListener('webkitfullscreenchange', sync)
+
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'f' && event.key !== 'F') return
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+      if (isFullscreen()) exitFullscreen()
+      else enterFullscreen()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('fullscreenchange', sync)
+      document.removeEventListener('webkitfullscreenchange', sync)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [])
+
+  if (on) return null
+  return (
+    <button
+      type="button"
+      onClick={enterFullscreen}
+      className={cx(
+        'fixed bottom-6 right-6 z-50 flex h-12 items-center gap-3 bg-ink px-5 text-[14px] font-bold uppercase tracking-[0.14em] text-paper transition-opacity duration-300 hover:bg-shape-blue focus-visible:opacity-100',
+        awake ? 'opacity-100' : 'pointer-events-none opacity-0',
+      )}
+    >
+      <Icon name="expand" className="text-[18px]" />
+      Full screen
+      <span className="border-l border-paper/40 pl-3 text-paper/70">F</span>
+    </button>
   )
 }
 
 function Stage({ children }: { children: React.ReactNode }) {
   return (
-    <div className="projector relative flex h-screen w-screen flex-col overflow-hidden bg-paper px-[4.5rem] py-12 text-ink">
-      <div className="relative flex min-h-0 flex-1 flex-col">{children}</div>
+    <BoardCanvas>
+      <div className="projector relative flex h-full w-full flex-col overflow-hidden bg-paper px-[4.5rem] py-12 text-ink">
+        <div className="relative flex min-h-0 flex-1 flex-col">{children}</div>
+      </div>
+    </BoardCanvas>
+  )
+}
+
+/**
+ * A question set as large as its class says, then stepped down until it fits
+ * the height it has been given, never below floorPx. Centred in that height;
+ * if even the floor does not fit, it starts at the top and the overflow is cut
+ * at the bottom, so it can never paint over the header above it.
+ */
+function FittedQuestion({
+  textMd,
+  className,
+  floorPx,
+}: {
+  textMd: string
+  className: string
+  floorPx: number
+}) {
+  const box = useRef<HTMLDivElement | null>(null)
+  const text = useRef<HTMLDivElement | null>(null)
+
+  useLayoutEffect(() => {
+    const fitNow = () => {
+      const outer = box.current
+      const inner = text.current
+      if (!outer || !inner) return
+      inner.style.fontSize = ''
+      const base = parseFloat(getComputedStyle(inner).fontSize)
+      let size = base
+      while (inner.offsetHeight > outer.clientHeight && size > floorPx) {
+        size = Math.max(floorPx, size * 0.92)
+        inner.style.fontSize = `${size}px`
+      }
+    }
+    fitNow()
+    // KaTeX and Jost change the measure when they finish loading.
+    void document.fonts?.ready.then(fitNow)
+  }, [textMd, className, floorPx])
+
+  return (
+    <div
+      ref={box}
+      data-fitted-question
+      className="flex min-h-0 flex-1 flex-col justify-center overflow-hidden"
+      // "safe" keeps a question taller than its box from centring up past the
+      // top; a browser without it centres, and overflow-hidden still clips.
+      style={{ justifyContent: 'safe center' }}
+    >
+      <div ref={text} className={className}>
+        <MarkdownMath source={textMd} block />
+      </div>
     </div>
   )
 }

@@ -373,7 +373,7 @@ export function LiveControl() {
               )}
 
               {live.state === 'ENDED' && (
-                <Notice tone="good" title="Session ended">
+                <Notice tone="good" title="Session ended" className="mt-6">
                   Results are frozen. Standings are recomputed for the course.
                 </Notice>
               )}

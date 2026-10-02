@@ -31,6 +31,7 @@ const PATHS = {
   arrowUp: 'M12 19V5M6 11l6-6 6 6',
   arrowDown: 'M12 5v14M18 13l-6 6-6-6',
   external: 'M14 5h5v5M19 5l-8 8M18 14v5H5V6h5',
+  expand: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
   alert: 'M12 8v5M12 16.5v.5M12 3 2 20.5h20z',
   info: 'M12 11v6M12 7.5v.5M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
   lock: 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z',
@@ -373,15 +374,16 @@ export function ClockDisc({
   tone?: 'red' | 'ink'
 }) {
   const left = fraction === null || fraction === undefined ? 1 : Math.max(0, Math.min(1, fraction))
-  // The ring drains in the full-strength red; the inner disc carries the
-  // number and the label, so it is the deeper red that holds AA for small text.
+  // The ring drains in the full-strength red, uncovering yellow; the inner disc
+  // carries the number and the label, so it is the deeper red that holds AA for
+  // small text.
   const fill = tone === 'red' ? '#e03a2f' : '#151515'
   const inner = tone === 'red' ? '#c62f24' : '#151515'
   const style: CSSProperties & { '--drain': string } = {
     width: size,
     height: size,
     '--drain': `${(1 - left) * 100}%`,
-    background: `conic-gradient(from 0deg, #e7e3da 0 var(--drain), ${fill} var(--drain) 100%)`,
+    background: `conic-gradient(from 0deg, #f2b91d 0 var(--drain), ${fill} var(--drain) 100%)`,
     transition: '--drain 1000ms linear',
   }
   return (

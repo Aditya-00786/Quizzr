@@ -101,7 +101,7 @@ export function AuthScreen({
             <Wordmark className="text-[32px] lg:text-[64px]" />
           </h1>
           <p className="mt-2 text-[15px] font-medium leading-snug text-ink-muted lg:mt-3 lg:text-lg">
-            Live quizzing for BITS Pilani Goa.
+            Live Quizzing for BITS Goa
           </p>
           <span aria-hidden="true" className="mb-[22px] mt-5 block h-1 bg-ink lg:mb-8 lg:mt-7 lg:h-1.5" />
         </header>
@@ -272,7 +272,8 @@ function DevSignIn({
     void devSignIn(withEmail, withPassword)
       .then(() => {
         if (onSignedIn) onSignedIn()
-        else window.location.assign(redirectTo)
+        // Replace, so Back from the signed-in page does not return to the form.
+        else window.location.replace(redirectTo)
       })
       .catch((e: Error) => setError(e.message))
       .finally(() => setBusy(false))

@@ -13,10 +13,11 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { getSession, onAuthChange, signOut, toIdentity, type Identity } from '@data/auth.ts'
 import { ALLOWED_EMAIL_DOMAIN } from '@data/client.ts'
@@ -35,12 +36,62 @@ const AuthContext = createContext<AuthState>({
   signOut: async () => {},
 })
 
+/** Where a surface starts: the staff sign-in, or the student join page. */
+export function entryFor(pathname: string): '/admin' | '/' {
+  return pathname.startsWith('/admin') || pathname.startsWith('/project') ? '/admin' : '/'
+}
+
+// Set when this tab signs out on purpose, cleared by the next sign-in. Per tab
+// (sessionStorage), because Back is per tab. Storage can be blocked, and then
+// the app behaves as it did before: sign-in in place.
+const SIGNED_OUT_KEY = 'quizzr:signed-out'
+
+function markSignedOut(on: boolean) {
+  try {
+    if (on) sessionStorage.setItem(SIGNED_OUT_KEY, '1')
+    else sessionStorage.removeItem(SIGNED_OUT_KEY)
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+function signedOutOnPurpose(): boolean {
+  try {
+    return sessionStorage.getItem(SIGNED_OUT_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [identity, setIdentity] = useState<Identity | null>(null)
   const [loading, setLoading] = useState(true)
+  const queryClient = useQueryClient()
+  const lastUserId = useRef<string | null>(null)
+
+  // Whatever was cached belongs to the account that fetched it. When the
+  // account changes — signed out, or a different person signed in, possibly
+  // in another tab — none of it may be shown to the next one.
+  useEffect(() => {
+    const userId = identity?.userId ?? null
+    if (lastUserId.current !== null && lastUserId.current !== userId) queryClient.clear()
+    lastUserId.current = userId
+    if (identity) markSignedOut(false)
+  }, [identity, queryClient])
 
   useEffect(() => {
     let cancelled = false
+
+    // A page the browser restores from its back-forward cache comes back with
+    // its state frozen: a sign-in form after you signed in, or someone's
+    // signed-in screen after they signed out. Ask again whenever that happens.
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return
+      void getSession().then((session) => {
+        if (!cancelled) setIdentity(toIdentity(session?.user ?? null))
+      })
+    }
+    window.addEventListener('pageshow', onPageShow)
 
     void getSession().then((session) => {
       if (cancelled) return
@@ -56,6 +107,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true
       unsubscribe()
+      window.removeEventListener('pageshow', onPageShow)
     }
   }, [])
 
@@ -87,13 +139,14 @@ export function useSignOut(): () => Promise<void> {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { pathname } = useLocation()
-  const staff = pathname.startsWith('/admin') || pathname.startsWith('/project')
+  const entry = entryFor(pathname)
 
   return useCallback(async () => {
+    markSignedOut(true)
     await doSignOut()
     queryClient.clear()
-    navigate(staff ? '/admin' : '/', { replace: true })
-  }, [doSignOut, queryClient, navigate, staff])
+    navigate(entry, { replace: true })
+  }, [doSignOut, queryClient, navigate, entry])
 }
 
 export function useAuth(): AuthState {
@@ -183,6 +236,13 @@ export function RequireAuth({
   if (loading) return <LoadingScreen />
 
   if (!identity) {
+    // Back after signing out on purpose walks through pages you can no longer
+    // see. Send each of them to the entry page rather than showing sign-in on
+    // an old deep link — but only after a deliberate sign-out: a session that
+    // lapses mid-lecture still signs in in place and returns to the session.
+    const entry = entryFor(location.pathname)
+    if (signedOutOnPurpose() && location.pathname !== entry) return <Navigate to={entry} replace />
+
     const here = `${location.pathname}${location.search}`
     return (
       <AuthScreen>

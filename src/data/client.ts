@@ -61,6 +61,14 @@ export const supabase = createClient(url, anonKey, {
     persistSession: true,
     autoRefreshToken: true,
     detectSessionInUrl: true,
+    // PKCE rather than the implicit default. The implicit flow returns with the
+    // tokens in the URL (#access_token=…) and clears them by assigning
+    // location.hash, which PUSHES a history entry: Back right after signing in
+    // then did nothing visible except put the access token in the address bar,
+    // and a second Back reached Google. PKCE returns with a one-time ?code= and
+    // removes it with history.replaceState, so the callback leaves one entry
+    // and no token is ever in the URL.
+    flowType: 'pkce',
   },
   realtime: {
     // Students subscribe to exactly one row (§12); nothing here needs a high

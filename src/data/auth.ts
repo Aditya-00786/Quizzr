@@ -15,6 +15,11 @@ export interface Identity {
   displayName: string | null
   /** False → the account is off-domain and must be signed out (§8.1). */
   domainOk: boolean
+  /**
+   * When this sign-in happened. A token refresh keeps it; signing in again
+   * changes it, so with userId it names one sign-in.
+   */
+  signedInAt: string | null
 }
 
 export function toIdentity(user: User | null): Identity | null {
@@ -28,6 +33,7 @@ export function toIdentity(user: User | null): Identity | null {
       (user.user_metadata?.name as string | undefined) ??
       null,
     domainOk: email.endsWith(`@${ALLOWED_EMAIL_DOMAIN}`),
+    signedInAt: user.last_sign_in_at ?? null,
   }
 }
 
