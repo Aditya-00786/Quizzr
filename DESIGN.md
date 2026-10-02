@@ -102,7 +102,7 @@ typography:
     lineHeight: 1
   phone-podium-third:
     fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
-    fontSize: "30px"
+    fontSize: "40px"
     fontWeight: 800
     lineHeight: 0.95
     letterSpacing: "-0.02em"
@@ -119,7 +119,7 @@ typography:
     lineHeight: 1
   phone-podium-second:
     fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
-    fontSize: "36px"
+    fontSize: "40px"
     fontWeight: 800
     lineHeight: 0.95
     letterSpacing: "-0.02em"
@@ -267,7 +267,7 @@ typography:
     letterSpacing: "-0.01em"
   projector-podium-third:
     fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
-    fontSize: "5.5rem"
+    fontSize: "7rem"
     fontWeight: 800
     lineHeight: 0.95
     letterSpacing: "-0.02em"
@@ -431,14 +431,14 @@ A poster palette: one warm paper, one ink, and three flat primaries kept at full
 
 ### Primary
 - **Signal Red, live** (live-red): what is live now. This covers the active tab's top bar, a running section, the current-question square, the caret in a code cell, error text and danger outlines. It is deep enough to carry small paper-coloured text, so Badges and the accent button use it.
-- **Poster Red** (shape-red): the full-strength red for things that carry no small text. That means the A circle and E dome, the clock disc, the current Stops square, the Lamp, the admin shell's corner square and the big composition circles.
+- **Poster Red** (shape-red): the full-strength red for things that carry no small text. That means the A circle and E dome, the clock disc, the current Stops square, the Lamp, the first podium step and the big composition circles.
 
 ### Secondary
-- **Bauhaus Blue** (action-blue): the action and the right answer. It fills primary buttons (Submit, Join, Save), the focus ring, the B square and F wedge, the answered meter, the correct verdict and good badges. One button colour runs across the whole product.
+- **Bauhaus Blue** (action-blue): the action and the right answer. It fills primary buttons (Submit, Join, Save), the focus ring, the B square and F wedge, the second podium step, the answered meter, the correct verdict and good badges. One button colour runs across the whole product.
 - **Blue Wash** (action-blue-wash): the tint behind good notices.
 
 ### Tertiary
-- **Signal Yellow** (shape-yellow): attention. It fills warning badges and toasts, the C triangle, text selection, and the reveal-state composition circle on the projector. It is never used for text on paper.
+- **Signal Yellow** (shape-yellow): attention. It fills warning badges and toasts, the C triangle, the third podium step, text selection, and the reveal-state composition circle on the projector. It is never used for text on paper.
 - **Ochre Text** (warn-text): yellow's job when it has to be text on paper.
 - **Yellow Wash** (warn-wash): the tint behind warning notices.
 
@@ -478,7 +478,7 @@ Every size below is a named step in the frontmatter. Phone and staff sizes are i
 **Phone.**
 - **Option** (500, 19px, 1.375): the text of a live option row.
 - **Row numeral** (800, 20px): rank columns in board rows. **Verdict** (900, 24px, uppercase): verdict and "no answer" heads. **State head** (900, 26px, uppercase): waiting and join heads. **Section head** (900, 28px, uppercase): "Top 10" and similar heads. The 28px step is also the admin-header wordmark.
-- **Podium** (800): first 40px, second 36px, third 30px. **Stat numeral** (800, 32px): results figures. **Code cell** (900, 34px): characters in a 46×60px code cell.
+- **Podium** (800): 40px on every step. **Stat numeral** (800, 32px): results figures. **Code cell** (900, 34px): characters in a 46×60px code cell.
 
 **Display.** 900 weight, uppercase, line-height 0.9, -0.02em.
 - 40px is a page head on phones, 52px from sm up. Section names on live control are 44 / 56px. "Quiz finished" uses 56px. 64px is the admin-home head on phones. 96px is the student "Q3", the student's own final rank and the projector's closed / ended states.
@@ -562,6 +562,9 @@ The outer ring is Poster Red (ink is the alternative tone) and drains clockwise 
 
 ### Code Cells
 A code is shown one character to a square cell. Filled cells are solid ink with paper characters. Empty cells are an ink outline. The cell taking the next character is outlined in red with a red caret bar. Cells are 46×60px with 3px borders, or 150×190px with 6px borders and 140px characters on the projector.
+
+### Pedestal
+The top three stand on solid blocks in the order of the answer shapes: first Poster Red, second Bauhaus Blue, third Signal Yellow, with the rank numeral at the top of each in paper (ink on yellow). Heights follow the podium ratio 1 : 0.72 : 0.55, ordered second, first, third, and the steps stand on one ink base rule exactly as wide as they are (10px on the projector, 6px on the phone). Names and scores sit above each block and wrap rather than truncate. Steps are 22rem wide and up to 26rem tall on the projector, 6.5rem wide and up to 7.5rem tall on the phone; the remainder of the board are ruled rows beside (projector) or below (phone) the pedestal.
 
 ### Lamp, Wordmark, Loading
 The Lamp is a 10px circle beside a state word: solid red when live, a hollow ink ring when not, so it survives greyscale. The wordmark is a red circle, a blue square and a yellow triangle followed by "QUIZZR" in black weight. Loading shows three outlined shapes (a red circle, a blue square and a yellow triangle) that fill one after another with their colour on a 1.2s loop, above a spaced uppercase label.

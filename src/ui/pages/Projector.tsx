@@ -45,7 +45,17 @@ import {
 import { formatClock, useCountdown, useServerClock } from '../hooks/useServerClock.ts'
 import { MarkdownMath, preloadMathFonts } from '../components/MarkdownMath.tsx'
 import { cx } from '../components/primitives.tsx'
-import { ClockDisc, CodeCells, Icon, LetterCell, Roll, Shape, Stops, letterColour } from '../components/board.tsx'
+import {
+  ClockDisc,
+  CodeCells,
+  Icon,
+  LetterCell,
+  Pedestal,
+  Roll,
+  Shape,
+  Stops,
+  letterColour,
+} from '../components/board.tsx'
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
 const IDLE_LOCK_MS = 30 * 60 * 1000
@@ -518,7 +528,7 @@ function AnsweredMeter({ answered, of }: { answered: number; of: number }) {
 }
 
 /**
- * The top three as the three shapes, the remainder as rows beside them.
+ * The top three on a pedestal, the remainder as rows beside it.
  *
  * The split is core/podium.ts, because the tie cases are what make it more than
  * a slice: two students on equal points are both rank 1 and nobody is rank 2, so
@@ -534,55 +544,40 @@ function Podium({ rows }: { rows: LeaderboardRow[] }) {
 
   return (
     <div className="flex min-h-0 flex-1 items-end gap-16">
-      <div className="flex min-w-0 flex-1 items-end justify-center gap-6">
-        {podiumDisplayOrder(steps).map((step) => (
-          <div key={step.rank} className="flex w-[24rem] min-w-0 flex-col items-center gap-5">
-            <PodiumShape rank={step.rank} />
-            {/* Names under the shape, wrapping rather than truncating: a long
-                full name loses the surname to an ellipsis, the exact ambiguity
-                full names were adopted to remove. break-words only triggers when
-                a single word genuinely cannot fit. */}
-            <div className="w-full text-center">
-              {step.entries.map((entry) => (
-                <p key={entry.displayName} className="break-words text-[2.25rem] font-bold leading-tight">
-                  {entry.displayName}
+      {/* Fixed-width steps on a base rule exactly as wide as they are, so a
+          board with one or two finishers still reads as steps rather than a
+          banner across the screen. */}
+      <div className="flex min-w-0 flex-1 justify-center">
+        <div className="flex items-end gap-6 border-b-[10px] border-ink">
+          {podiumDisplayOrder(steps).map((step) => (
+            <div key={step.rank} className="flex w-[22rem] min-w-0 flex-col items-center">
+              {/* Names above the block, so the tallest step does not push its
+                  own label off the board. They wrap rather than truncate: a long
+                  full name loses the surname to an ellipsis, the exact ambiguity
+                  full names were adopted to remove. break-words only triggers
+                  when a single word genuinely cannot fit. */}
+              <div className="mb-5 w-full text-center">
+                {step.entries.map((entry) => (
+                  <p key={entry.displayName} className="break-words text-[2.25rem] font-bold leading-tight">
+                    {entry.displayName}
+                  </p>
+                ))}
+                <p className="mt-2 text-[1.5rem] font-bold uppercase tracking-[0.16em]">
+                  {step.entries[0]!.correctCount}/{step.entries[0]!.deliveredCount}
                 </p>
-              ))}
-              <p className="mt-2 text-[1.5rem] font-bold uppercase tracking-[0.16em]">
-                {step.entries[0]!.correctCount}/{step.entries[0]!.deliveredCount}
-              </p>
+              </div>
+              <Pedestal
+                rank={step.rank}
+                height={`${podiumHeight(step.rank) * 26}rem`}
+                numeralClassName="pt-6 text-[7rem] leading-none"
+              />
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
 
       {rest.length > 0 && <LeaderRows rows={rest} from={4} className="w-[24rem] shrink-0 self-center" />}
     </div>
-  )
-}
-
-/** First a red circle, second a blue square, third a yellow triangle. */
-function PodiumShape({ rank }: { rank: 1 | 2 | 3 }) {
-  const size = Math.round(podiumHeight(rank) * 300)
-  if (rank === 1) {
-    return (
-      <span className="flex items-center justify-center rounded-full bg-shape-red" style={{ width: size, height: size }}>
-        <span className="led text-[8rem] text-paper">1</span>
-      </span>
-    )
-  }
-  if (rank === 2) {
-    return (
-      <span className="flex items-center justify-center bg-shape-blue" style={{ width: size, height: size }}>
-        <span className="led text-[7rem] text-paper">2</span>
-      </span>
-    )
-  }
-  return (
-    <span className="relative flex items-end justify-center" style={{ width: size * 1.3, height: size }}>
-      <Shape kind="triangle" colour="yellow" size={size * 1.3} style={{ height: size }} className="absolute inset-0" />
-      <span className="led relative pb-4 text-[5.5rem] text-ink">3</span>
-    </span>
   )
 }
 

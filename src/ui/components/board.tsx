@@ -417,6 +417,30 @@ export function ClockDisc({
 // ---------------------------------------------------------------------------
 
 /**
+ * One podium step: a solid block in the rank's colour, its numeral at the top.
+ * First red, second blue, third yellow — the order of the answer shapes — so the
+ * podium is the world's three primaries standing at three heights.
+ */
+export function Pedestal({
+  rank,
+  height,
+  numeralClassName,
+}: {
+  rank: 1 | 2 | 3
+  /** Any CSS length; the caller scales it by podiumHeight(rank). */
+  height: string
+  numeralClassName: string
+}) {
+  const tone =
+    rank === 1 ? 'bg-shape-red text-paper' : rank === 2 ? 'bg-shape-blue text-paper' : 'bg-shape-yellow text-ink'
+  return (
+    <div className={cx('flex w-full items-start justify-center', tone)} style={{ height }}>
+      <span className={cx('led', numeralClassName)}>{rank}</span>
+    </div>
+  )
+}
+
+/**
  * A flat primary shape for the composition: the large circles, squares and
  * triangles that anchor a screen at its edges. Decorative, so hidden from
  * assistive tech, and never behind text that has to be read.

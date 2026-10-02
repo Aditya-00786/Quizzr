@@ -49,7 +49,18 @@ import {
 } from '@data/student.ts'
 import { getLeaderboardTop, getOwnStanding, type LeaderboardRow, type OwnStanding } from '@data/liveSession.ts'
 import { Button, Notice, cx } from '../components/primitives.tsx'
-import { ClockDisc, Icon, Lamp, LetterCell, Roll, Shape, Stops, letterColour, type CellState } from '../components/board.tsx'
+import {
+  ClockDisc,
+  Icon,
+  Lamp,
+  LetterCell,
+  Pedestal,
+  Roll,
+  Shape,
+  Stops,
+  letterColour,
+  type CellState,
+} from '../components/board.tsx'
 import { MarkdownMath, preloadMathFonts } from '../components/MarkdownMath.tsx'
 import { formatClock, useCountdown, useServerClock } from '../hooks/useServerClock.ts'
 
@@ -783,10 +794,10 @@ function TopThree({ rows }: { rows: LeaderboardRow[] }) {
 
   return (
     <div>
-      {/* The podium is the three shapes: first a red circle, second a blue
-          square, third a yellow triangle, standing on one black base rule. */}
+      {/* The same pedestal as the projector: first red, second blue, third
+          yellow, standing on one black base rule. */}
       <div className="flex justify-center">
-        <div className="flex items-end gap-2 border-b-[3px] border-ink">
+        <div className="flex items-end gap-2 border-b-[6px] border-ink">
           {podiumDisplayOrder(steps).map((step) => (
             <div key={step.rank} className="flex w-[6.5rem] min-w-0 flex-col items-center">
               <div className="mb-2.5 w-full text-center">
@@ -803,7 +814,11 @@ function TopThree({ rows }: { rows: LeaderboardRow[] }) {
                   {step.entries[0]!.correctCount}/{step.entries[0]!.deliveredCount}
                 </p>
               </div>
-              <PodiumShape rank={step.rank} />
+              <Pedestal
+                rank={step.rank}
+                height={`${podiumHeight(step.rank) * 7.5}rem`}
+                numeralClassName="pt-2 text-[40px] leading-none"
+              />
             </div>
           ))}
         </div>
@@ -815,34 +830,6 @@ function TopThree({ rows }: { rows: LeaderboardRow[] }) {
         </div>
       )}
     </div>
-  )
-}
-
-/** One podium step as its shape, sized by how high it stands. */
-function PodiumShape({ rank }: { rank: 1 | 2 | 3 }) {
-  const size = Math.round(podiumHeight(rank) * 92)
-  if (rank === 1) {
-    return (
-      <span
-        className="flex items-center justify-center rounded-full bg-shape-red"
-        style={{ width: size, height: size }}
-      >
-        <span className="led text-[40px] text-paper">{rank}</span>
-      </span>
-    )
-  }
-  if (rank === 2) {
-    return (
-      <span className="flex items-center justify-center bg-shape-blue" style={{ width: size, height: size }}>
-        <span className="led text-[36px] text-paper">{rank}</span>
-      </span>
-    )
-  }
-  return (
-    <span className="relative flex items-end justify-center" style={{ width: size * 1.2, height: size }}>
-      <Shape kind="triangle" colour="yellow" size={size * 1.2} style={{ height: size }} className="absolute inset-0" />
-      <span className="led relative pb-1.5 text-[30px] text-ink">{rank}</span>
-    </span>
   )
 }
 
