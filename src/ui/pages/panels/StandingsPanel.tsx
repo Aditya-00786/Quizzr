@@ -28,6 +28,7 @@ import { downloadCsv, exportCourseCsv } from '@data/exports.ts'
 import { Badge, Button, Card, EmptyState, Notice } from '../../components/primitives.tsx'
 import { LoadingScreen } from '../../auth/AuthProvider.tsx'
 import { Icon } from '../../components/board.tsx'
+import { describeError, describeFailure } from '../../errors.ts'
 
 export function StandingsPanel({
   courseId,
@@ -64,7 +65,7 @@ export function StandingsPanel({
   if (view.error) {
     return (
       <Notice tone="bad" title="Could not load standings">
-        {(view.error as Error).message}
+        {describeError(view.error)}
       </Notice>
     )
   }
@@ -152,9 +153,9 @@ export function StandingsPanel({
             </Notice>
           )}
           {publish.data && !publish.data.ok && (
-            <Notice tone="bad">{publish.data.message ?? publish.data.error}</Notice>
+            <Notice tone="bad">{describeFailure(publish.data)}</Notice>
           )}
-          {exporting.error && <Notice tone="bad">{(exporting.error as Error).message}</Notice>}
+          {exporting.error && <Notice tone="bad">{describeError(exporting.error)}</Notice>}
 
           {/* Both facts §6.4 asks to be stated plainly, because both generate
               questions otherwise. */}

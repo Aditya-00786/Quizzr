@@ -11,7 +11,7 @@
  * relies on this check alone.
  */
 
-import { supabase } from './client.ts'
+import { supabase, UserError } from './client.ts'
 import {
   buildCourseCsv,
   buildSessionCsv,
@@ -34,9 +34,9 @@ async function requireExportCapability(courseId: string): Promise<void> {
     p_capability: 'export_csv',
   })
   if (data !== true) {
-    throw Object.assign(
-      new Error('Exporting is for owners and co-instructors. The same figures are in the grid.'),
-      { code: 'ERR_FORBIDDEN' },
+    throw new UserError(
+      'Exporting is for owners and co-instructors. The same figures are in the grid.',
+      'ERR_FORBIDDEN',
     )
   }
 }

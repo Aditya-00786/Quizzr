@@ -18,6 +18,7 @@ import { devSignIn, signInWithGoogle } from '@data/auth.ts'
 import { ALLOWED_EMAIL_DOMAIN } from '@data/client.ts'
 import { Button, Field, Input, Notice } from '../components/primitives.tsx'
 import { Icon, Shape, Wordmark } from '../components/board.tsx'
+import { describeError } from '../errors.ts'
 
 /**
  * The layout every pre-auth screen shares: vertically centred, phone-width, with
@@ -116,8 +117,8 @@ export function SignInPanel({
         onClick={() => {
           setBusy(true)
           setError(null)
-          void signInWithGoogle(redirectTo).catch((e: Error) => {
-            setError(e.message)
+          void signInWithGoogle(redirectTo).catch((e: unknown) => {
+            setError(describeError(e, 'Could not start Google sign-in. Try again.'))
             setBusy(false)
           })
         }}

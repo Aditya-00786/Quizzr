@@ -120,7 +120,7 @@ export function DomainRejected({ email, onSignOut }: { email: string; onSignOut:
           account.
         </p>
         <p className="mt-2">
-          Sign in with your campus account. Error code <span className="font-mono">ERR_DOMAIN</span>.
+          Sign in with your campus account.
         </p>
       </Notice>
       <Button className="mt-4 w-full" onClick={onSignOut}>

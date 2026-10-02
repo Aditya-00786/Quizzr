@@ -15,6 +15,7 @@ import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { previewDeletion, restoreDeleted, softDelete } from '@data/standings.ts'
 import { Button, Field, Input, Notice } from './primitives.tsx'
+import { describeError, describeFailure } from '../errors.ts'
 
 export function DeleteWithImpact({
   target,
@@ -126,7 +127,7 @@ export function DeleteWithImpact({
         </Notice>
       )}
 
-      {data && !data.ok && <Notice tone="bad">{data.message ?? data.error}</Notice>}
+      {data && !data.ok && <Notice tone="bad">{describeFailure(data)}</Notice>}
 
       <Field label="Reason" hint="Recorded in the audit log">
         <Input
@@ -152,9 +153,9 @@ export function DeleteWithImpact({
       </p>
 
       {remove.data && !remove.data.ok && (
-        <Notice tone="bad">{remove.data.message ?? remove.data.error}</Notice>
+        <Notice tone="bad">{describeFailure(remove.data)}</Notice>
       )}
-      {remove.error && <Notice tone="bad">{(remove.error as Error).message}</Notice>}
+      {remove.error && <Notice tone="bad">{describeError(remove.error)}</Notice>}
 
       <div className="flex gap-2">
         <Button

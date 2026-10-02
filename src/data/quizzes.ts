@@ -8,7 +8,7 @@
  * window warning and the live control panel stay in Phase 2.
  */
 
-import { assertOk, invokeFunction, supabase } from './client.ts'
+import { assertOk, invokeFunction, supabase, UserError } from './client.ts'
 import { uuidv7 } from '../core/ids.ts'
 
 export interface Quiz {
@@ -205,7 +205,7 @@ export async function createSession(input: {
   }>('create_session', { quizId: input.quizId, sectionId: input.sectionId })
 
   if (!result.ok) {
-    throw Object.assign(new Error(explainDrawError(result.error)), { code: result.error })
+    throw new UserError(explainDrawError(result.error), result.error)
   }
 
   return {
@@ -246,9 +246,7 @@ export async function updateQuizSettings(input: {
     poolSize?: number
   }
   if (!result.ok) {
-    throw Object.assign(new Error(explainSettingsError(result.error, result.poolSize)), {
-      code: result.error,
-    })
+    throw new UserError(explainSettingsError(result.error, result.poolSize), result.error)
   }
   return { staleSessionIds: result.staleSessionIds ?? [], poolSize: result.poolSize ?? 0 }
 }
@@ -262,7 +260,7 @@ function explainSettingsError(code: string | undefined, poolSize?: number): stri
     case 'ERR_FORBIDDEN':
       return 'Changing quiz settings needs course management permission.'
     default:
-      return `Could not save the settings (${code ?? 'unknown error'}).`
+      return 'Could not save the settings. Try again.'
   }
 }
 
@@ -345,7 +343,7 @@ export async function redrawSession(sessionId: string): Promise<void> {
     sessionId,
   })
   if (!result.ok) {
-    throw Object.assign(new Error(explainDrawError(result.error)), { code: result.error })
+    throw new UserError(explainDrawError(result.error), result.error)
   }
 }
 
@@ -364,7 +362,7 @@ function explainDrawError(code: string | undefined): string {
     case 'ERR_NO_JOIN_CODE':
       return 'Could not find an unused join code. Try again.'
     default:
-      return `Could not open this section (${code ?? 'unknown error'}).`
+      return 'Could not open this section. Try again.'
   }
 }
 

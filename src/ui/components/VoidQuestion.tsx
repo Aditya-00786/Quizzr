@@ -12,6 +12,7 @@ import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { countSiblingDeliveries, unvoidQuestion, voidQuestion } from '@data/voids.ts'
 import { Button, Field, Input, Notice } from './primitives.tsx'
+import { describeError, describeFailure } from '../errors.ts'
 
 export function VoidQuestion({
   sessionId,
@@ -118,10 +119,10 @@ export function VoidQuestion({
 
       {failed && (
         <Notice tone="bad" title="Not applied">
-          {failed.message ?? failed.error}
+          {describeFailure(failed)}
         </Notice>
       )}
-      {act.error && <Notice tone="bad">{(act.error as Error).message}</Notice>}
+      {act.error && <Notice tone="bad">{describeError(act.error)}</Notice>}
 
       <div className="flex gap-2">
         <Button

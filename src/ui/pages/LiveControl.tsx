@@ -38,6 +38,7 @@ import { AdminShell, NoCapability } from '../components/AdminShell.tsx'
 import { LoadingScreen } from '../auth/AuthProvider.tsx'
 import { formatClock, useCountdown, useServerClock } from '../hooks/useServerClock.ts'
 import { ClockDisc, Icon, Lamp, LetterCell, Roll, Stops } from '../components/board.tsx'
+import { describeError } from '../errors.ts'
 
 // Was a constant here. It is a quiz setting now, so two quizzes in the same
 // course can pace differently; this only remains as the fallback for a session
@@ -125,7 +126,7 @@ export function LiveControl() {
       void queryClient.invalidateQueries({ queryKey: ['live-session', sessionId] })
       void queryClient.invalidateQueries({ queryKey: ['participants', sessionId] })
     },
-    onError: (e: Error) => setLastError(e.message),
+    onError: (e: unknown) => setLastError(describeError(e)),
   })
 
   const entryLock = useMutation({
@@ -134,7 +135,7 @@ export function LiveControl() {
       setLastError(null)
       void queryClient.invalidateQueries({ queryKey: ['live-session', sessionId] })
     },
-    onError: (e: Error) => setLastError(e.message),
+    onError: (e: unknown) => setLastError(describeError(e)),
   })
 
   const live = session.data
@@ -654,6 +655,6 @@ function explainTransitionError(code?: string): string {
     case 'ERR_NOT_PAUSED':
       return 'The session is not paused.'
     default:
-      return code ?? 'Unknown error'
+      return 'That did not go through — try again.'
   }
 }

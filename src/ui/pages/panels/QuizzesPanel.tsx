@@ -45,6 +45,7 @@ import {
 import { LoadingScreen } from '../../auth/AuthProvider.tsx'
 import { DeleteWithImpact } from '../../components/DeleteWithImpact.tsx'
 import { Icon, Lamp } from '../../components/board.tsx'
+import { describeError } from '../../errors.ts'
 
 export function QuizzesPanel({
   courseId,
@@ -92,7 +93,7 @@ export function QuizzesPanel({
     // returned to normal, no session appeared, and the panel looked stale rather
     // than the call looking failed. That is how a 401 from an expired token read
     // as "the panel does not refresh".
-    onError: (e: Error) => setOpenError(e.message),
+    onError: (e: unknown) => setOpenError(describeError(e)),
   })
 
   if (quizzes.isLoading || sections.isLoading || versions.isLoading) return <LoadingScreen />
@@ -318,7 +319,7 @@ export function QuizzesPanel({
         )}
       </Card>
 
-      {openSession.error && <Notice tone="bad">{(openSession.error as Error).message}</Notice>}
+      {Boolean(openSession.error) && <Notice tone="bad">{describeError(openSession.error)}</Notice>}
 
       {creating && (
         <CreateQuizForm
@@ -450,7 +451,7 @@ function explainPreflight(code: string): string {
     case 'ERR_FORBIDDEN':
       return 'needs the run_sessions capability'
     default:
-      return code
+      return 'it is not ready to open yet'
   }
 }
 
@@ -501,7 +502,7 @@ function QuizSettings({
       onSaved()
       onClose()
     },
-    onError: (e: Error) => setError(e.message),
+    onError: (e: unknown) => setError(describeError(e)),
   })
 
   if (quiz.settingsLocked) {
@@ -651,7 +652,7 @@ function ManualPicker({
   const save = useMutation({
     mutationFn: () => setManualPicks({ quizId: quiz.id, sectionId, questionIds: selected }),
     onSuccess: onSaved,
-    onError: (e: Error) => setError(e.message),
+    onError: (e: unknown) => setError(describeError(e)),
   })
 
   const toggle = (id: string) =>
@@ -873,7 +874,7 @@ function CreateQuizForm({
           <Notice tone="warn">This version has only {poolSize} questions.</Notice>
         )}
 
-        {create.error && <Notice tone="bad">{(create.error as Error).message}</Notice>}
+        {create.error && <Notice tone="bad">{describeError(create.error)}</Notice>}
 
         <div className="flex gap-2">
           <Button

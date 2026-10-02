@@ -26,6 +26,7 @@ import {
 } from '../../components/primitives.tsx'
 import { LoadingScreen } from '../../auth/AuthProvider.tsx'
 import { Icon } from '../../components/board.tsx'
+import { describeError } from '../../errors.ts'
 
 const ROLE_LABEL: Record<MemberRole, string> = {
   owner: 'Owner',
@@ -109,7 +110,7 @@ export function MembersPanel({ courseId }: { courseId: string }) {
 
           {add.error && (
             <Notice tone="bad" title="Could not add that member">
-              {(add.error as Error).message}
+              {describeError(add.error)}
             </Notice>
           )}
 

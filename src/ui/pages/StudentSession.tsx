@@ -928,7 +928,7 @@ function explainSubmitError(reason: string): string {
     case 'ERR_NETWORK':
       return 'Could not reach the server — try again.'
     default:
-      return `Not accepted (${reason}).`
+      return 'Your answer was not accepted — try again.'
   }
 }
 

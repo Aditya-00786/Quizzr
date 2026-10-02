@@ -69,6 +69,22 @@ export const supabase = createClient(url, anonKey, {
   },
 })
 
+/**
+ * An error whose message was written for the person using the app, so the UI
+ * shows it as is. Every other thrown error carries a diagnostic message (the
+ * call that failed, the database's own wording) that belongs in the console,
+ * not on screen.
+ */
+export class UserError extends Error {
+  readonly code: string | undefined
+
+  constructor(message: string, code?: string) {
+    super(message)
+    this.name = 'UserError'
+    this.code = code
+  }
+}
+
 /** Narrow a PostgREST error into something the UI can branch on. */
 export interface DataError {
   code: string
@@ -129,7 +145,7 @@ export async function invokeFunction<T>(name: string, body: Record<string, unkno
     const dead = await isUnauthenticated()
     if (dead) {
       await supabase.auth.signOut()
-      throw new Error('Your session has expired. Sign in again.')
+      throw new UserError('Your session has expired. Sign in again.', 'ERR_SESSION_EXPIRED')
     }
     throw new Error(`${name}: ${error.message}`)
   }

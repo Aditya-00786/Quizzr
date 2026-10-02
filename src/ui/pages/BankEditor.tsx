@@ -40,6 +40,7 @@ import { AdminShell } from '../components/AdminShell.tsx'
 import { LoadingScreen } from '../auth/AuthProvider.tsx'
 import { NotAuthorised, RequireCourseCapability } from '../auth/RequireStaff.tsx'
 import { Icon } from '../components/board.tsx'
+import { describeError } from '../errors.ts'
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
 
@@ -536,7 +537,7 @@ function QuestionEditor({
             </Notice>
           )}
 
-          {save.error && <Notice tone="bad">{(save.error as Error).message}</Notice>}
+          {save.error && <Notice tone="bad">{describeError(save.error)}</Notice>}
 
           <div className="flex gap-2">
             <Button

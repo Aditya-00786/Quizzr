@@ -7,7 +7,7 @@
  * approved access request.
  */
 
-import { assertOk, supabase } from './client.ts'
+import { assertOk, supabase, UserError } from './client.ts'
 import { uuidv7 } from '../core/ids.ts'
 import { toPublicDisplayName } from '../core/roster.ts'
 
@@ -159,9 +159,9 @@ export async function addRosterEntry(input: {
   })
   if (error) {
     if (/ERR_ROLE_CONFLICT/.test(error.message)) {
-      throw Object.assign(
-        new Error(`${input.email} holds a staff role on this course (§3.2).`),
-        { code: 'ERR_ROLE_CONFLICT' },
+      throw new UserError(
+        `${input.email} holds a staff role on this course, so they cannot also be a student here.`,
+        'ERR_ROLE_CONFLICT',
       )
     }
     throw new Error(`addRosterEntry: ${error.message}`)

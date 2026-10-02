@@ -116,17 +116,17 @@ export function QuizAnalytics() {
             a section is stronger, and not that anything leaked.
           </p>
           <p className="mt-1.5">
-            Worth checking against past quizzes before drawing a conclusion. §6.5's accuracy-only
-            shadow ranking and drop-lowest are what absorb this variance across a semester; one
-            quiz's spread is not a reason to act.
+            Worth checking against past quizzes before drawing a conclusion. The accuracy-only
+            ranking and drop-lowest are what absorb this variance across a semester; one quiz's
+            spread is not a reason to act.
           </p>
         </Notice>
       )}
 
       {spanHours !== null && spanHours > 24 && (
         <Notice tone="warn" title={`Deliveries span ${Math.round(spanHours)} hours`} className="mb-4">
-          A longer gap gives a later section more opportunity to hear the questions. Accepted by
-          §7.2 as a trade for comparability, and flagged rather than blocked.
+          A longer gap gives a later section more opportunity to hear the questions. It is accepted
+          as a trade for comparability, and flagged rather than blocked.
         </Notice>
       )}
 

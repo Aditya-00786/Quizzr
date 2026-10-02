@@ -20,6 +20,7 @@ import {
   Table,
 } from '../../components/primitives.tsx'
 import { LoadingScreen } from '../../auth/AuthProvider.tsx'
+import { describeError } from '../../errors.ts'
 
 export function BanksPanel({
   courseId,
@@ -155,7 +156,7 @@ export function BanksPanel({
         </Notice>
       )}
 
-      {publish.error && <Notice tone="bad">{(publish.error as Error).message}</Notice>}
+      {publish.error && <Notice tone="bad">{describeError(publish.error)}</Notice>}
 
       {creating && (
         <Card title="New question bank">
@@ -168,7 +169,7 @@ export function BanksPanel({
                 autoFocus
               />
             </Field>
-            {create.error && <Notice tone="bad">{(create.error as Error).message}</Notice>}
+            {create.error && <Notice tone="bad">{describeError(create.error)}</Notice>}
             <div className="flex gap-2">
               <Button
                 variant="primary"

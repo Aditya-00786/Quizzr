@@ -21,6 +21,7 @@ import {
   Table,
 } from '../../components/primitives.tsx'
 import { LoadingScreen } from '../../auth/AuthProvider.tsx'
+import { describeError } from '../../errors.ts'
 
 export function SectionsPanel({
   courseId,
@@ -177,7 +178,7 @@ export function SectionsPanel({
               </Notice>
             )}
 
-            {create.error && <Notice tone="bad">{(create.error as Error).message}</Notice>}
+            {create.error && <Notice tone="bad">{describeError(create.error)}</Notice>}
 
             <div className="flex gap-2">
               <Button

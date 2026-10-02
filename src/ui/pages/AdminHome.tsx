@@ -20,6 +20,7 @@ import {
 import { AdminShell } from '../components/AdminShell.tsx'
 import { LetterCell, Shape } from '../components/board.tsx'
 import { LoadingScreen } from '../auth/AuthProvider.tsx'
+import { describeError } from '../errors.ts'
 
 const ROLE_LABEL: Record<MyCourse['role'], string> = {
   owner: 'Owner',
@@ -77,14 +78,14 @@ export function AdminHome() {
 
       {courses.error && (
         <Notice tone="bad" title="Could not load courses" className="mb-4">
-          {(courses.error as Error).message}
+          {describeError(courses.error)}
         </Notice>
       )}
 
       {creating && (
         <CreateCourseForm
           busy={create.isPending}
-          error={create.error ? (create.error as Error).message : null}
+          error={create.error ? describeError(create.error) : null}
           onCancel={() => setCreating(false)}
           onSubmit={(input) => create.mutate(input)}
         />

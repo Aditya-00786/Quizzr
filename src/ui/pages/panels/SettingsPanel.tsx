@@ -16,6 +16,7 @@ import { listQuizzes } from '@data/quizzes.ts'
 import { validateDropLowestN } from '@core/standings.ts'
 import { Button, Card, Field, Input, Notice, Select } from '../../components/primitives.tsx'
 import { LoadingScreen } from '../../auth/AuthProvider.tsx'
+import { describeError } from '../../errors.ts'
 
 export function SettingsPanel({ courseId }: { courseId: string }) {
   const queryClient = useQueryClient()
@@ -199,7 +200,7 @@ export function SettingsPanel({ courseId }: { courseId: string }) {
         </div>
       </Card>
 
-      {save.error && <Notice tone="bad">{(save.error as Error).message}</Notice>}
+      {save.error && <Notice tone="bad">{describeError(save.error)}</Notice>}
       {save.isSuccess && !dirty && <Notice tone="good">Settings saved.</Notice>}
 
       <div className="flex items-center gap-2">

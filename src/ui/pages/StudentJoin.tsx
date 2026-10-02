@@ -25,6 +25,7 @@ import { useAuth } from '../auth/AuthProvider.tsx'
 import { SignInPanel } from '../auth/SignInPanel.tsx'
 import { StudentSession } from './StudentSession.tsx'
 import { DomainRejected, LoadingScreen } from '../auth/AuthProvider.tsx'
+import { describeError } from '../errors.ts'
 
 export function StudentJoin() {
   const { joinCode = '' } = useParams()
@@ -112,10 +113,7 @@ export function StudentJoin() {
               This code is for another section. You are enrolled in{' '}
               <strong>{result.yourSection}</strong>.
             </p>
-            <p className="mt-2">
-              Ask for your own section's code. Error code{' '}
-              <span className="font-mono">ERR_WRONG_SECTION</span>.
-            </p>
+            <p className="mt-2">Ask for your own section's code.</p>
           </Notice>
           <Button className="mt-4 w-full" onClick={() => navigate('/')}>
             Try another code
@@ -135,10 +133,7 @@ export function StudentJoin() {
               disconnected, this page will let you back in — so if you are seeing this, you had not
               joined yet.
             </p>
-            <p className="mt-2">
-              Speak to your instructor. Error code{' '}
-              <span className="font-mono">ERR_ENTRY_LOCKED</span>.
-            </p>
+            <p className="mt-2">Speak to your instructor.</p>
           </Notice>
           <Button className="mt-4 w-full" onClick={() => void attemptJoin()}>
             Try again
@@ -162,8 +157,7 @@ export function StudentJoin() {
       return (
         <Shell code={joinCode}>
           <Notice tone="bad" title="No quiz with that code">
-            Check the code on the screen and try again. Error code{' '}
-            <span className="font-mono">{result.error}</span>.
+            Check the code on the screen and try again.
           </Notice>
           <Button className="mt-4 w-full" onClick={() => navigate('/')}>
             Try another code
@@ -274,9 +268,6 @@ function RequestAccess({
             <span className="font-mono">{email}</span>. It is a valid campus account, but it does
             not match a student on this roster.
           </p>
-          <p className="mt-2">
-            Error code <span className="font-mono">ERR_NOT_ENROLLED</span>.
-          </p>
         </Notice>
         <Button variant="primary" className="mt-4 w-full" onClick={() => setShowForm(true)}>
           Request instructor access
@@ -336,7 +327,11 @@ function RequestAccess({
                 setError(explainRequestError(response.error))
                 return undefined
               })
-              .catch((e: Error) => setError(e.message))
+              .catch((e: unknown) =>
+                setError(
+                  describeError(e, 'Could not send the request. Try again, or speak to your instructor.'),
+                ),
+              )
               .finally(() => setBusy(false))
           }}
         >
@@ -360,7 +355,7 @@ function explainRequestError(code?: string): string {
     case 'ERR_DOMAIN':
       return 'This account is not a campus account.'
     default:
-      return `Could not send the request (${code ?? 'unknown error'}).`
+      return 'Could not send the request. Try again, or speak to your instructor.'
   }
 }
 

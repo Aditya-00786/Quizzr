@@ -33,6 +33,7 @@ import {
   Select,
 } from '../../components/primitives.tsx'
 import { LoadingScreen } from '../../auth/AuthProvider.tsx'
+import { describeError } from '../../errors.ts'
 
 export function RequestsPanel({ courseId }: { courseId: string }) {
   const queryClient = useQueryClient()
@@ -60,7 +61,7 @@ export function RequestsPanel({ courseId }: { courseId: string }) {
   if (requests.error) {
     return (
       <Notice tone="bad" title="Could not load requests">
-        {(requests.error as Error).message}
+        {describeError(requests.error)}
       </Notice>
     )
   }
@@ -203,7 +204,7 @@ function RequestCard({
 
           {error && (
             <Notice tone="bad" className="mt-3">
-              {(error as Error).message}
+              {describeError(error)}
             </Notice>
           )}
 
@@ -232,7 +233,7 @@ function RequestCard({
             onCancel={() => setPanel('none')}
             onSubmit={(input) => addNew.mutate(input)}
           />
-          {addNew.error && <Notice tone="bad">{(addNew.error as Error).message}</Notice>}
+          {addNew.error && <Notice tone="bad">{describeError(addNew.error)}</Notice>}
         </div>
       )}
 

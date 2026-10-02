@@ -39,6 +39,7 @@ import {
 import { LoadingScreen } from '../../auth/AuthProvider.tsx'
 import { NoCapability } from '../../components/AdminShell.tsx'
 import { Icon, type IconName } from '../../components/board.tsx'
+import { describeError } from '../../errors.ts'
 
 export function RosterPanel({ courseId, canManage }: { courseId: string; canManage: boolean }) {
   const queryClient = useQueryClient()
@@ -82,7 +83,7 @@ export function RosterPanel({ courseId, canManage }: { courseId: string; canMana
   if (roster.error || sections.error) {
     return (
       <Notice tone="bad" title="Could not load the roster">
-        {((roster.error ?? sections.error) as Error).message}
+        {describeError(roster.error ?? sections.error)}
       </Notice>
     )
   }
@@ -210,7 +211,7 @@ export function RosterPanel({ courseId, canManage }: { courseId: string; canMana
         )}
       </Card>
 
-      {move.error && <Notice tone="bad">{(move.error as Error).message}</Notice>}
+      {move.error && <Notice tone="bad">{describeError(move.error)}</Notice>}
 
       {!canManage && mode === 'idle' && <NoCapability capability="manage_roster" />}
 
@@ -409,7 +410,7 @@ function CsvUpload({
               </Table>
             </div>
 
-            {commit.error && <Notice tone="bad">{(commit.error as Error).message}</Notice>}
+            {commit.error && <Notice tone="bad">{describeError(commit.error)}</Notice>}
 
             <div className="flex items-center gap-2">
               <Button
@@ -551,7 +552,7 @@ function ManualAdd({
           </Field>
         </div>
 
-        {add.error && <Notice tone="bad">{(add.error as Error).message}</Notice>}
+        {add.error && <Notice tone="bad">{describeError(add.error)}</Notice>}
 
         <div className="flex gap-2">
           <Button

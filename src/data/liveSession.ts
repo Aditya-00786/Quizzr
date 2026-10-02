@@ -6,7 +6,7 @@
  * implementations of the state machine and they would disagree.
  */
 
-import { supabase } from './client.ts'
+import { supabase, UserError } from './client.ts'
 import type { SessionQuestionSnapshot, SessionState, TransitionAction } from '../core/types.ts'
 
 export interface LiveSession {
@@ -306,9 +306,14 @@ export async function setEntryLock(sessionId: string, locked: boolean): Promise<
   })
   if (error) throw new Error(`setEntryLock: ${error.message}`)
   const result = data as { ok: boolean; error?: string }
-  if (!result.ok) throw Object.assign(new Error(result.error ?? 'Could not change entry'), {
-    code: result.error,
-  })
+  if (!result.ok) {
+    throw new UserError(
+      result.error === 'ERR_FORBIDDEN'
+        ? 'Your role on this course does not allow that.'
+        : 'Could not change entry. Try again.',
+      result.error,
+    )
+  }
 }
 
 /** Sessions a staff member could be running right now, for the dashboard. */

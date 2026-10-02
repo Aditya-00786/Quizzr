@@ -7,7 +7,7 @@
  * reads their own row.
  */
 
-import { supabase } from './client.ts'
+import { supabase, UserError } from './client.ts'
 import type { MatchSuggestion } from '../core/nameMatch.ts'
 
 export interface PendingRequest {
@@ -26,20 +26,41 @@ async function invoke<T>(body: Record<string, unknown>): Promise<T> {
   if (error) {
     // Edge Function errors carry the useful detail in the response body, not in
     // the transport error, so read it before giving up.
-    let detail = error.message
+    let parsed: { error?: string; message?: string } = {}
     const context = (error as { context?: Response }).context
     if (context && typeof context.json === 'function') {
       try {
-        const parsed = (await context.json()) as { error?: string; message?: string }
-        detail = parsed.message ?? parsed.error ?? detail
-        throw Object.assign(new Error(detail), { code: parsed.error ?? 'ERR_FUNCTION' })
-      } catch (e) {
-        if (e instanceof Error && (e as { code?: string }).code) throw e
+        parsed = (await context.json()) as typeof parsed
+      } catch {
+        /* fall through to the transport error */
       }
     }
-    throw new Error(detail)
+    const explained = explainFunctionError(parsed.error)
+    if (explained) throw new UserError(explained, parsed.error)
+    throw Object.assign(
+      new Error(`access_requests: ${parsed.message ?? parsed.error ?? error.message}`),
+      { code: parsed.error ?? 'ERR_FUNCTION' },
+    )
   }
   return data as T
+}
+
+/** The failures a staff member can act on. Anything else is a fault, not a reason. */
+function explainFunctionError(code?: string): string | null {
+  switch (code) {
+    case 'ERR_ALREADY_RESOLVED':
+      return 'This request has already been dealt with.'
+    case 'ERR_ROLE_CONFLICT':
+      return 'That account holds a staff role on this course, so it cannot also be a student here.'
+    case 'ERR_EMAIL_ALREADY_BOUND':
+      return 'That email is already on the roster for this course.'
+    case 'ERR_WRONG_COURSE':
+      return 'That roster entry belongs to another course.'
+    case 'ERR_FORBIDDEN':
+      return 'Your role on this course does not allow that.'
+    default:
+      return null
+  }
 }
 
 export async function listPendingRequests(courseId: string): Promise<PendingRequest[]> {

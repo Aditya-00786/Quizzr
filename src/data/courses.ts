@@ -6,7 +6,7 @@
  * capability matrix in the client would give two places to keep in step.
  */
 
-import { assertOk, supabase } from './client.ts'
+import { assertOk, supabase, UserError } from './client.ts'
 import { uuidv7 } from '../core/ids.ts'
 
 export interface Course {
@@ -131,11 +131,23 @@ export async function createCourse(input: {
 
   const result = data as { ok: boolean; courseId?: string; error?: string; detail?: string }
   if (!result.ok) {
-    throw Object.assign(new Error(result.detail ?? result.error ?? 'Could not create the course'), {
-      code: result.error,
-    })
+    throw new UserError(explainCreateCourseError(result.error, result.detail), result.error)
   }
   return result.courseId!
+}
+
+function explainCreateCourseError(code: string | undefined, detail?: string): string {
+  switch (code) {
+    case 'ERR_NOT_PLATFORM_STAFF':
+      return 'Your account is not allowed to create courses.'
+    case 'ERR_MISSING_FIELDS':
+      return 'Enter both a course code and a course name.'
+    default:
+      // The database's own text is the only clue to which constraint failed.
+      return /duplicate key|unique/i.test(detail ?? '')
+        ? 'A course with that code already exists.'
+        : 'Could not create the course. Try again.'
+  }
 }
 
 export async function getCourseSettings(courseId: string): Promise<CourseSettings> {
@@ -272,11 +284,9 @@ export async function addMember(input: {
   })
   if (error) {
     if (/ERR_ROLE_CONFLICT/.test(error.message)) {
-      throw Object.assign(
-        new Error(
-          `${input.email} is on a roster for this course. A person cannot be both staff and a student here (§3.2).`,
-        ),
-        { code: 'ERR_ROLE_CONFLICT' },
+      throw new UserError(
+        `${input.email} is on a roster for this course. A person cannot be both staff and a student here.`,
+        'ERR_ROLE_CONFLICT',
       )
     }
     throw new Error(`addMember: ${error.message}`)

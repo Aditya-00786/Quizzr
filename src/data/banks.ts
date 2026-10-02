@@ -6,7 +6,7 @@
  * which the database blocks outright once a version is published.
  */
 
-import { assertOk, supabase } from './client.ts'
+import { assertOk, supabase, UserError } from './client.ts'
 import { uuidv7 } from '../core/ids.ts'
 import type { QuestionDraft } from '../core/types.ts'
 
@@ -266,9 +266,9 @@ export async function updateQuestion(input: {
     .eq('id', input.questionId)
   if (updated.error) {
     if (/ERR_VERSION_IMMUTABLE/.test(updated.error.message)) {
-      throw Object.assign(
-        new Error('This version is published and cannot be edited. Edit the current draft instead.'),
-        { code: 'ERR_VERSION_IMMUTABLE' },
+      throw new UserError(
+        'This version is published and cannot be edited. Edit the current draft instead.',
+        'ERR_VERSION_IMMUTABLE',
       )
     }
     throw new Error(`updateQuestion: ${updated.error.message}`)
