@@ -12,13 +12,14 @@
  */
 
 import { useQuery } from '@tanstack/react-query'
-import { Navigate, Route, Routes, useParams } from 'react-router-dom'
+import { Link, Navigate, Route, Routes, useParams } from 'react-router-dom'
 import { getCourse } from '@data/courses.ts'
 import { supabase } from '@data/client.ts'
 import { myCapabilities } from '@data/courses.ts'
 import { PageHeader } from '../components/primitives.tsx'
 import { AdminShell, NoCapability, Tabs, type TabDef } from '../components/AdminShell.tsx'
 import { VoidNotices } from '../components/VoidNotices.tsx'
+import { Icon } from '../components/board.tsx'
 import { LoadingScreen } from '../auth/AuthProvider.tsx'
 import { RequireCourseCapability } from '../auth/RequireStaff.tsx'
 import { SectionsPanel } from './panels/SectionsPanel.tsx'
@@ -95,6 +96,14 @@ function CourseWorkspace({ courseId }: { courseId: string }) {
 
   return (
     <AdminShell>
+      {/* The wordmark also goes home, but nobody reads a logo as navigation. */}
+      <Link
+        to="/admin"
+        className="mb-3 inline-flex items-center gap-1.5 text-[14px] text-ink-muted hover:text-ink"
+      >
+        <Icon name="arrowLeft" />
+        All courses
+      </Link>
       <PageHeader code={course.data?.courseCode} title={course.data?.courseName ?? 'Course'} />
       <Tabs tabs={tabs} />
 

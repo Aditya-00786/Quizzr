@@ -117,9 +117,9 @@ export function AdminHome() {
           <div className="hidden grid-cols-[11rem,1fr,8rem,6rem,6rem,13rem] gap-4 pb-2.5 md:grid">
             <span className="board-label">Code</span>
             <span className="board-label">Course</span>
-            <span className="board-label">Your role</span>
-            <span className="board-label text-right">Sections</span>
-            <span className="board-label text-right">Students</span>
+            <span className="board-label text-center">Your role</span>
+            <span className="board-label text-center">Sections</span>
+            <span className="board-label text-center">Students</span>
             <span className="board-label">Waiting</span>
           </div>
           <ul className="border-b-[3px] border-ink">
@@ -136,12 +136,12 @@ export function AdminHome() {
                   <span className="col-span-2 min-w-0 text-[22px] font-bold leading-tight md:col-span-1">
                     {course.course_name}
                   </span>
-                  <span className="text-[15px] text-ink-muted">{ROLE_LABEL[course.role]}</span>
-                  <span className="text-right">
+                  <span className="text-[15px] text-ink-muted md:text-center">{ROLE_LABEL[course.role]}</span>
+                  <span className="text-right md:text-center">
                     <span className="led text-[26px]">{course.section_count}</span>
                     <span className="text-[14px] text-ink-muted md:hidden"> sections</span>
                   </span>
-                  <span className="text-right">
+                  <span className="text-right md:text-center">
                     <span className="led text-[26px]">{course.roster_count}</span>
                     <span className="text-[14px] text-ink-muted md:hidden"> students</span>
                   </span>
