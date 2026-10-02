@@ -13,7 +13,7 @@
  * because capability comes from course_members, not from which page they used.
  */
 
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { devSignIn, signInWithGoogle } from '@data/auth.ts'
 import { ALLOWED_EMAIL_DOMAIN } from '@data/client.ts'
 import { Button, Field, Input, Notice } from '../components/primitives.tsx'
@@ -41,42 +41,146 @@ export function AuthScreen({
   /** Shown beside the small wordmark on the join variant: who is signed in. */
   topLine?: ReactNode
 }) {
+  if (variant === 'join') {
+    return (
+      <div className="relative mx-auto flex min-h-screen max-w-md flex-col overflow-hidden px-6 pb-10">
+        <Shape kind="quarter" colour="yellow" size={120} className="absolute right-0 top-0" />
+        {/* The name gets its own line rather than truncating beside the
+            wordmark: "Aarav S…" is exactly the ambiguity full names exist to
+            remove. */}
+        <header className="relative pr-[110px] pt-9">
+          <Wordmark className="text-[18px]" />
+          {topLine && (
+            <span className="mt-2 block text-[12px] font-bold uppercase tracking-[0.16em] text-ink-muted">
+              {topLine}
+            </span>
+          )}
+        </header>
+        <div className="relative mt-7 flex flex-1 flex-col">{children}</div>
+      </div>
+    )
+  }
+
+  const { screenRef, sheetRef, placement } = useCentredOnOpen()
+
   return (
-    <div className="relative mx-auto flex min-h-screen max-w-md flex-col overflow-hidden px-6 pb-10">
-      {variant === 'signin' ? (
-        <>
-          {/* The composition: a red circle bleeding off the corner, a blue
-              square on the left edge, a yellow triangle standing on it. */}
-          <Shape kind="circle" colour="red" size={300} className="absolute -right-[90px] -top-[90px]" />
-          <Shape kind="square" colour="blue" size={150} className="absolute left-0 top-[150px]" />
-          <Shape kind="triangle" colour="yellow" size={150} className="absolute left-[150px] top-[225px]" style={{ height: 75 }} />
-          <header className="relative pt-[330px]">
-            <h1>
-              <Wordmark mark={false} className="display text-[64px]" />
-            </h1>
-            <p className="mt-4 text-lg font-medium leading-snug">Live quizzing for BITS Pilani Goa.</p>
-            <span aria-hidden="true" className="mt-8 block h-2 bg-ink" />
-          </header>
-        </>
-      ) : (
-        <>
-          <Shape kind="quarter" colour="yellow" size={120} className="absolute right-0 top-0" />
-          {/* The name gets its own line rather than truncating beside the
-              wordmark: "Aarav S…" is exactly the ambiguity full names exist to
-              remove. */}
-          <header className="relative pr-[110px] pt-9">
-            <Wordmark className="text-[18px]" />
-            {topLine && (
-              <span className="mt-2 block text-[12px] font-bold uppercase tracking-[0.16em] text-ink-muted">
-                {topLine}
-              </span>
-            )}
-          </header>
-        </>
-      )}
-      <div className="relative mt-7 flex flex-1 flex-col">{children}</div>
+    // The framed sheet: the composition fills the screen and bleeds off its
+    // corners, and the sign-in is one framed sheet laid on top. The same object
+    // on a phone and a laptop; only the scale changes, set once here as sizes
+    // the shapes read, so there is one composition rather than two. On a phone
+    // the shapes also scale with the screen's height, capped at their designed
+    // size, so a short phone gets the same arrangement smaller.
+    <div
+      className={[
+        'first-screen relative overflow-hidden px-5 pt-10 lg:px-10 lg:pt-20',
+        '[--circle:min(300px,37vh)] [--square:min(200px,25vh)] [--tri-w:min(150px,18.5vh)] [--tri-h:min(130px,16vh)]',
+        'lg:[--circle:640px] lg:[--square:380px] lg:[--tri-w:300px] lg:[--tri-h:260px]',
+      ].join(' ')}
+      style={placement ? { paddingTop: placement.top } : undefined}
+    >
+      {/* The first screen: it measures what the browser shows on opening, and
+          holds the circle, which stays at the top of the page. */}
+      <div ref={screenRef} aria-hidden="true" className="first-screen-layer pointer-events-none absolute inset-x-0 top-0">
+        <Shape
+          kind="circle"
+          colour="red"
+          size="var(--circle)"
+          className="absolute -right-[110px] -top-[110px] lg:-right-[160px] lg:-top-[220px]"
+        />
+      </div>
+
+      <div
+        ref={sheetRef}
+        // z-10: where a shape and the sheet meet, the shape goes under it. The
+        // band below comes later in the page, so without this it would paint
+        // the triangle's tip over the sheet's frame.
+        className="relative z-10 mx-auto w-full border-[6px] border-ink bg-surface-field px-[22px] pb-7 pt-[26px] lg:w-[560px] lg:px-[54px] lg:pb-[52px] lg:pt-12"
+      >
+        <header>
+          <h1>
+            <Wordmark className="text-[32px] lg:text-[64px]" />
+          </h1>
+          <p className="mt-2 text-[15px] font-medium leading-snug text-ink-muted lg:mt-3 lg:text-lg">
+            Live quizzing for BITS Pilani Goa.
+          </p>
+          <span aria-hidden="true" className="mb-[22px] mt-5 block h-1 bg-ink lg:mb-8 lg:mt-7 lg:h-1.5" />
+        </header>
+        {children}
+      </div>
+
+      {/* The screen's lower edge rides under the sheet: the square and the
+          triangle sit on this band, so when the sheet grows (the dev sign-in, a
+          long notice) they move down with it, keeping the overlap they were
+          drawn with rather than disappearing under it. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none relative -mx-5 h-10 lg:-mx-10 lg:h-20"
+        style={placement ? { height: placement.below } : undefined}
+      >
+        <Shape
+          kind="square"
+          colour="blue"
+          size="var(--square)"
+          className="absolute -bottom-[60px] -left-[60px] lg:-bottom-[90px] lg:-left-[90px]"
+        />
+        <Shape
+          kind="triangle"
+          colour="yellow"
+          size="var(--tri-w)"
+          style={{ height: 'var(--tri-h)' }}
+          className="absolute bottom-[70px] right-6 lg:bottom-[90px] lg:right-[120px]"
+        />
+      </div>
     </div>
   )
+}
+
+/**
+ * Centres the sheet in the first screen once, and then lets it grow downward.
+ *
+ * CSS centring would re-centre on every change of height, so opening the dev
+ * sign-in would push the sheet up over the circle as well as down. Measuring
+ * once and fixing the gap above means the top stays put and everything below
+ * the sheet moves with its bottom edge. It re-measures only when the first
+ * screen itself changes size (a rotation, a resized window) — not when a phone
+ * hides its toolbars on scroll, since the first screen is measured in svh.
+ */
+function useCentredOnOpen() {
+  const screenRef = useRef<HTMLDivElement | null>(null)
+  const sheetRef = useRef<HTMLDivElement | null>(null)
+  const [placement, setPlacement] = useState<{ top: number; below: number } | null>(null)
+
+  useLayoutEffect(() => {
+    const screen = screenRef.current
+    const sheet = sheetRef.current
+    if (!screen || !sheet) return
+
+    const place = () => {
+      const wide = window.matchMedia('(min-width: 1024px)').matches
+      // The least space kept above the sheet, and under it for the shapes,
+      // when the sheet is already taller than the screen.
+      const floor = wide ? 80 : 40
+      const minBelow = wide ? 200 : 120
+      const centred = Math.round((screen.offsetHeight - sheet.offsetHeight) / 2)
+      setPlacement(centred > floor ? { top: centred, below: centred } : { top: floor, below: minBelow })
+    }
+
+    place()
+    // The sheet's height changes once Jost replaces the fallback face.
+    void document.fonts?.ready.then(place)
+
+    let size = `${screen.offsetWidth}x${screen.offsetHeight}`
+    const observer = new ResizeObserver(() => {
+      const next = `${screen.offsetWidth}x${screen.offsetHeight}`
+      if (next === size) return
+      size = next
+      place()
+    })
+    observer.observe(screen)
+    return () => observer.disconnect()
+  }, [])
+
+  return { screenRef, sheetRef, placement }
 }
 
 export function SignInPanel({
@@ -106,8 +210,8 @@ export function SignInPanel({
 
   return (
     <div>
-      <h2 className="text-[22px] font-bold leading-tight">{copy.heading}</h2>
-      <p className="mt-2 text-base leading-relaxed text-ink-muted">{copy.detail}</p>
+      <h2 className="text-[22px] font-bold leading-tight lg:display lg:text-[40px]">{copy.heading}</h2>
+      <p className="mt-2 text-base leading-relaxed text-ink-muted lg:mt-4 lg:text-lg">{copy.detail}</p>
 
       <Button
         variant="primary"

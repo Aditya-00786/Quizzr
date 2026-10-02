@@ -132,6 +132,21 @@
     @apply border-t border-line transition-colors duration-150 hover:bg-surface-raised;
   }
 
+  /* The first screen, as the browser opens it. 100vh is taller than what a phone
+     shows while its toolbars are out (Safari and Chrome on mobile both measure it
+     with them hidden), so a sheet centred in 100vh sits low on first load. svh is
+     the height with the toolbars showing, the same in every browser that has it;
+     browsers without it keep the vh line. */
+  .first-screen {
+    min-height: 100vh;
+    min-height: 100svh;
+  }
+
+  .first-screen-layer {
+    height: 100vh;
+    height: 100svh;
+  }
+
   /* A quiz's section rows: name, join code, state. The list's width depends on
      where the quiz board puts it, not on the viewport, so the row asks its list.
      Narrow, the state takes a line of its own; wide enough for a section name
