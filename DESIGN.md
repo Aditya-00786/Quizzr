@@ -566,6 +566,9 @@ A code is shown one character to a square cell. Filled cells are solid ink with 
 ### Pedestal
 The top three stand on solid blocks in the order of the answer shapes: first Poster Red, second Bauhaus Blue, third Signal Yellow, with the rank numeral at the top of each in paper (ink on yellow). Heights follow the podium ratio 1 : 0.72 : 0.55, ordered second, first, third, and the steps stand on one ink base rule exactly as wide as they are (10px on the projector, 6px on the phone). Names and scores sit above each block and wrap rather than truncate. Steps are 22rem wide and up to 26rem tall on the projector, 6.5rem wide and up to 7.5rem tall on the phone; the remainder of the board are ruled rows beside (projector) or below (phone) the pedestal.
 
+### Lobby
+The left third is a Bauhaus Blue field with the section name; the join code is six ink cells; the QR code is 520px (about 16px a module) dark on paper, with a two-module quiet zone inside a 6px ink frame, so it scans from the back rows. The joined count is a 7rem live-red numeral above "joined" in ink, under a 10px rule.
+
 ### Lamp, Wordmark, Loading
 The Lamp is a 10px circle beside a state word: solid red when live, a hollow ink ring when not, so it survives greyscale. The wordmark is a red circle, a blue square and a yellow triangle followed by "QUIZZR" in black weight. Loading shows three outlined shapes (a red circle, a blue square and a yellow triangle) that fill one after another with their colour on a 1.2s loop, above a spaced uppercase label.
 

@@ -416,10 +416,21 @@ function Lobby({ session, joined }: { session: LiveSession; joined: number }) {
             {/* The code stays dark-on-light. Phone cameras read an inverted QR
                 code unreliably, and a failed scan in a hall of sixty is sixty
                 people typing the code instead. */}
-            <div className="border-[6px] border-ink bg-paper p-4">
-              <QRCodeSVG value={joinUrl} size={300} level="M" bgColor="#f1efe9" fgColor="#151515" />
+            {/* As large as the board allows beside the code, so it scans from the
+                back rows: 520px is about 16px a module. The quiet zone is part of the code, two
+                modules of paper inside the frame, so a camera does not read the
+                black frame as part of the pattern. */}
+            <div className="border-[6px] border-ink bg-paper">
+              <QRCodeSVG
+                value={joinUrl}
+                size={520}
+                marginSize={2}
+                level="M"
+                bgColor="#f1efe9"
+                fgColor="#151515"
+              />
             </div>
-            <p className="mt-6 max-w-[22rem] text-[1.5rem] leading-snug text-ink-muted">
+            <p className="mt-6 max-w-[30rem] text-[1.5rem] leading-snug text-ink-muted">
               Scan, or go to <span className="font-bold text-ink">{window.location.host}</span> and enter
               the code
             </p>
