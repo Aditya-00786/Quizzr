@@ -22,7 +22,7 @@ export function cx(...parts: Array<string | false | null | undefined>): string {
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   /** primary is the action blue; accent is red, for the rare screen whose
       composition is red. */
-  variant?: 'primary' | 'accent' | 'secondary' | 'ghost' | 'danger'
+  variant?: 'primary' | 'accent' | 'secondary' | 'ghost' | 'danger' | 'hold' | 'stop'
   /** lg is the thumb-zone action on a phone: Submit, Join. */
   size?: 'sm' | 'md' | 'lg'
   busy?: boolean
@@ -51,6 +51,11 @@ export function Button({
     secondary: 'border-[3px] border-ink bg-transparent text-ink hover:bg-ink hover:text-paper',
     ghost: 'text-ink underline decoration-2 underline-offset-4 hover:bg-surface-raised',
     danger: 'border-[3px] border-bad text-bad hover:bg-bad hover:text-paper',
+    // Live control's two brakes, framed in their colour and filled on hover:
+    // Hold (Pause) in yellow, the colour of attention; Stop (End session) in
+    // red. Both keep ink text, which holds on both fills.
+    hold: 'border-[3px] border-shape-yellow bg-transparent text-ink hover:bg-shape-yellow',
+    stop: 'border-[3px] border-shape-red bg-transparent text-ink hover:bg-shape-red',
   }
 
   return (

@@ -525,6 +525,8 @@ Bold, spaced capitals on a flat block. A button is a sign that names its action.
 - **Secondary:** a 3px ink outline with ink text. On hover it inverts to solid ink with paper text.
 - **Ghost:** ink text with a 2px underline offset by 4px. On hover it gets a raised-paper fill.
 - **Danger:** a 3px live-red outline with red text. On hover it fills red.
+- **Hold** (live control's Pause): a 3px Signal Yellow outline with ink text. On hover it fills yellow.
+- **Stop** (live control's End session): a 3px Poster Red outline with ink text. On hover it fills red and the text stays ink.
 - **Hover / Focus / Disabled:** colour transitions run 150ms. Focus is a 3px blue ring with a 2px paper offset, on every element. Disabled drops to 40% opacity.
 
 ### Chips

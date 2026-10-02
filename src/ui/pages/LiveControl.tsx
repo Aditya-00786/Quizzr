@@ -597,7 +597,7 @@ function Controls({
           ) : (
             <Button
               key={action}
-              variant={primary ? 'primary' : 'secondary'}
+              variant={primary ? 'primary' : action === 'PAUSE' ? 'hold' : action === 'END' ? 'stop' : 'secondary'}
               size="lg"
               busy={busy && !needsConfirm}
               onClick={() => (needsConfirm ? onConfirm(action) : onAction(action))}
