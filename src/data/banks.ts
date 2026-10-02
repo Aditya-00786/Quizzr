@@ -190,9 +190,7 @@ export async function listQuestions(versionId: string): Promise<QuestionDraft[]>
   const rows = assertOk(
     await supabase
       .from('questions')
-      .select(
-        'id, order_index, text_md, time_limit_ms, base_points, question_options(id, order_index, text_md, is_correct)',
-      )
+      .select('id, order_index, text_md, question_options(id, order_index, text_md, is_correct)')
       .eq('bank_version_id', versionId)
       .order('order_index'),
     'listQuestions',
