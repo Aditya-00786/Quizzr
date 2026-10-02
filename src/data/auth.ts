@@ -51,8 +51,17 @@ export async function signInWithGoogle(redirectPath = '/'): Promise<void> {
   if (error) throw error
 }
 
+/**
+ * Signs out this browser only.
+ *
+ * supabase-js defaults to scope 'global', which ends every session the account
+ * has: a professor signing out at their office PC would sign out the lecture
+ * hall's laptop mid-class, live control and projector with it. 'local' still
+ * revokes this session on the server, so a shared lab machine is properly
+ * signed out; it just leaves the account's other devices alone.
+ */
 export async function signOut(): Promise<void> {
-  await supabase.auth.signOut()
+  await supabase.auth.signOut({ scope: 'local' })
 }
 
 /**
@@ -83,7 +92,8 @@ export async function getSession(): Promise<Session | null> {
   const rejected = status === 401 || status === 403
   if (!rejected) return data.session
 
-  await supabase.auth.signOut()
+  // Clean up this browser's dead session; never reach out to the others.
+  await supabase.auth.signOut({ scope: 'local' })
   return null
 }
 

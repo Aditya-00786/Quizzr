@@ -152,7 +152,7 @@ export async function invokeFunction<T>(name: string, body: Record<string, unkno
   if (error) {
     const dead = await isUnauthenticated()
     if (dead) {
-      await supabase.auth.signOut()
+      await supabase.auth.signOut({ scope: 'local' })
       throw new UserError('Your session has expired. Sign in again.', 'ERR_SESSION_EXPIRED')
     }
     throw new Error(`${name}: ${error.message}`)
