@@ -123,7 +123,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
       )
     } else if (token.startsWith('`')) {
       nodes.push(
-        <code key={key} className="rounded bg-surface-sunken px-1 py-0.5 font-mono text-[0.9em]">
+        <code key={key} className="bg-surface-raised px-1 py-0.5 font-mono text-[0.9em]">
           {token.slice(1, -1)}
         </code>,
       )
@@ -203,7 +203,7 @@ export function MarkdownMath({
         return (
           <span
             key={index}
-            className="rounded bg-bad-wash px-1 font-mono text-[0.9em] text-bad"
+            className="bg-bad-wash px-1 font-mono text-[0.9em] text-bad"
             title={error}
           >
             {segment.value}

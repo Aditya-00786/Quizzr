@@ -1,36 +1,6 @@
 /* Self-hosted. The phone is on campus Wi-Fi and the projector may be on a
    network that blocks font CDNs; neither can wait on a third party. */
-@import '@fontsource/barlow/400.css';
-@import '@fontsource/barlow/500.css';
-@import '@fontsource/barlow/600.css';
-@import '@fontsource/barlow/700.css';
-@import '@fontsource/barlow-semi-condensed/500.css';
-@import '@fontsource/barlow-semi-condensed/600.css';
-@import '@fontsource/barlow-semi-condensed/700.css';
-
-/* Doto with one glyph redrawn: zero uses the O's round outline instead of
-   Doto's diamond, which read as a shape rather than a digit on a clock. Built
-   by scripts/fonts/patch-doto.py; OFL licence in src/ui/fonts/OFL.txt. */
-@font-face {
-  font-family: 'Quizzr Dots';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 100 900;
-  src: url('./fonts/quizzr-dots-latin-ext.woff2') format('woff2-variations');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
-    U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113,
-    U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-  font-family: 'Quizzr Dots';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 100 900;
-  src: url('./fonts/quizzr-dots-latin.woff2') format('woff2-variations');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
-    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
+@import '@fontsource-variable/jost/index.css';
 
 @tailwind base;
 @tailwind components;
@@ -38,57 +8,55 @@
 
 @layer base {
   :root {
-    color-scheme: dark;
-    --c-ink-faint: 143 135 120; /* #8f8778 */
-    --c-line: 43 39 33; /* #2b2721 */
-    --c-surface: 22 20 15; /* #16140f */
-    --c-accent-dim: 90 66 16; /* #5a4210 */
+    color-scheme: light;
+    --c-ink-faint: 111 106 98; /* #6f6a62 */
+    --c-line: 217 213 204; /* #d9d5cc */
+    --c-surface: 241 239 233; /* #f1efe9 */
+    --c-accent-dim: 21 21 21; /* #151515 */
   }
 
-  /* A projector in a daylit hall lifts black to grey, and the quiet tones go
-     first: hollow stops vanish, rules disappear, faint labels become no
-     labels. The projector raises each of them a step. Nothing bright moves. */
+  /* A projector in a daylit hall washes pale tones out first: hairline rules
+     disappear and faint labels become no labels. The projector deepens the
+     quiet tones a step. The primaries and the black stay where they are. */
   .projector {
-    --c-ink-faint: 170 161 144; /* #aaa190 */
-    --c-line: 74 68 57; /* #4a4439 */
-    --c-surface: 38 34 26; /* #26221a */
-    --c-accent-dim: 138 100 20; /* #8a6414 */
+    --c-ink-faint: 85 81 74; /* #55514a */
+    --c-line: 179 173 161; /* #b3ada1 */
   }
 
   html {
     -webkit-text-size-adjust: 100%;
-    background-color: theme('colors.surface.sunken');
+    background-color: theme('colors.paper');
   }
 
   body {
-    @apply bg-surface-sunken text-ink font-sans antialiased;
-    /* Every number on a board sits in a column: 5/5 above 12/20, rank 9 above
-       rank 10. Tabular everywhere rather than opt-in, because the one place it
-       is forgotten is the one that jitters. */
+    @apply bg-paper text-ink font-sans antialiased;
+    /* Every number sits in a column: 5/5 above 12/20, rank 9 above rank 10.
+       Tabular everywhere rather than opt-in, because the one place it is
+       forgotten is the one that jitters. */
     font-variant-numeric: tabular-nums;
     caret-color: theme('colors.accent.DEFAULT');
   }
 
   ::selection {
-    background-color: theme('colors.accent.DEFAULT');
-    color: theme('colors.accent.ink');
+    background-color: theme('colors.shape.yellow');
+    color: theme('colors.ink.DEFAULT');
   }
 
-  /* Scrollbars are part of the board, not the operating system's grey. */
   * {
-    scrollbar-color: theme('colors.line.strong') transparent;
+    scrollbar-color: theme('colors.ink.DEFAULT') transparent;
     scrollbar-width: thin;
   }
 
   a {
-    text-underline-offset: 3px;
+    text-underline-offset: 4px;
+    text-decoration-thickness: 2px;
   }
 
   input[type='checkbox'],
   input[type='radio'],
   progress,
   input[type='range'] {
-    accent-color: theme('colors.accent.DEFAULT');
+    accent-color: theme('colors.ink.DEFAULT');
   }
 
   h1,
@@ -101,9 +69,10 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* A visible focus ring everywhere, never removed (WCAG 2.1 AA, §13). */
+  /* A visible focus ring everywhere, never removed (WCAG 2.1 AA, §13). Blue
+     reads against the paper, the black bars and every primary. */
   :focus-visible {
-    @apply outline-none ring-2 ring-accent ring-offset-2 ring-offset-surface-sunken;
+    @apply outline-none ring-[3px] ring-action ring-offset-2 ring-offset-paper;
   }
 
   /* KaTeX defaults to a slightly larger optical size than surrounding text. */
@@ -113,30 +82,34 @@
 }
 
 @layer components {
-  /* Dot matrix. Round dots, and a weight heavy enough that the dots read as
-     lit rather than as a dotted outline. */
+  /* Numbers, codes and the wordmark: Jost at its heaviest, tight, in capitals.
+     The class keeps its old name because every count and clock already
+     carries it. */
   .led {
-    font-family: 'Quizzr Dots', ui-monospace, monospace;
-    font-weight: 900;
-    font-variation-settings: 'ROND' 100;
-    letter-spacing: 0.02em;
-    line-height: 1;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 0.95;
+    text-transform: uppercase;
   }
 
-  /* Labels on the board: the column headings, the row captions. Semi condensed
-     caps, spaced, never a size smaller than a phone can read. */
+  /* A display head: the shouted voice of the page. */
+  .display {
+    @apply font-black uppercase leading-[0.9] tracking-[-0.02em];
+  }
+
+  /* Labels: the column headings, the row captions. Bold capitals, spaced. */
   .board-label {
-    @apply font-cond text-xs font-semibold uppercase tracking-[0.12em] text-ink-faint;
+    @apply text-xs font-bold uppercase tracking-[0.16em] text-ink-faint;
   }
 
   .field-label {
-    @apply mb-1.5 block font-cond text-[13px] font-semibold uppercase tracking-[0.08em] text-ink-muted;
+    @apply mb-1.5 block text-[13px] font-bold uppercase tracking-[0.12em] text-ink;
   }
 
   .input {
-    @apply w-full rounded-card border border-line-strong bg-surface-sunken px-3 py-2 text-[15px] text-ink
+    @apply w-full rounded-none border-2 border-ink bg-surface-field px-3 py-2 text-[15px] text-ink
            placeholder:text-ink-faint
-           focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent;
+           focus:border-action focus:outline-none focus:ring-2 focus:ring-action;
   }
 
   .input:disabled {
@@ -145,38 +118,45 @@
 
   select.input {
     @apply appearance-none bg-no-repeat;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23b8b0a2' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23151515' stroke-width='3' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     background-position: right 0.75rem center;
   }
 
-  /* A panel of the board: one step up from the ground, ruled, square-ish. No
-     shadow — a board is flat, and its structure is its rules. */
+  /* A section of the page: no box, no shadow. A heavy black rule on top marks
+     where it starts, the way a Bauhaus page divides itself with bars. */
   .card {
-    @apply rounded-card border border-line bg-surface;
+    @apply border-t-[3px] border-ink bg-transparent;
   }
 
   .data-row {
-    @apply border-t border-line hover:bg-surface-raised;
+    @apply border-t border-line transition-colors duration-150 hover:bg-surface-raised;
   }
 }
 
-/* The single motion grammar: a value that changes rolls over in its cell. */
-@keyframes roll-in {
-  from {
-    transform: translateY(-105%);
-  }
-  to {
-    transform: translateY(0);
-  }
+/* The motion grammar: shapes move, numbers just change. A shape filling,
+   a square taking its colour, the clock disc draining. */
+@property --drain {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
 }
 
-@keyframes roll-out {
-  from {
-    transform: translateY(0);
-  }
-  to {
-    transform: translateY(105%);
-  }
+@keyframes shape-fill-red {
+  0%, 100% { background-color: transparent; }
+  20%, 60% { background-color: #e03a2f; }
+}
+@keyframes shape-fill-blue {
+  0%, 20%, 100% { background-color: transparent; }
+  40%, 80% { background-color: #2455a4; }
+}
+@keyframes shape-fill-yellow {
+  0%, 40%, 100% { background-color: transparent; }
+  60%, 95% { background-color: #f2b91d; }
+}
+/* The triangle is drawn, so it fills through currentColor. */
+@keyframes shape-fill-yellow-svg {
+  0%, 40%, 100% { color: transparent; }
+  60%, 95% { color: #f2b91d; }
 }
 
 @media (prefers-reduced-motion: reduce) {

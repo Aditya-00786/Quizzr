@@ -20,6 +20,7 @@ import { joinSession, type JoinResult } from '@data/student.ts'
 import { myRequestStatus, requestAccess, watchMyRequest, type MyRequestStatus } from '@data/accessRequests.ts'
 import { Badge, Button, Field, Input, Notice, Spinner, Textarea } from '../components/primitives.tsx'
 import { preloadMathFonts } from '../components/MarkdownMath.tsx'
+import { Shape, Wordmark } from '../components/board.tsx'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { SignInPanel } from '../auth/SignInPanel.tsx'
 import { StudentSession } from './StudentSession.tsx'
@@ -221,12 +222,12 @@ function RequestAccess({
           <Spinner />
           <Badge tone="warn">Pending</Badge>
         </div>
-        <h2 className="mt-3 font-cond text-xl font-semibold">Waiting for your instructor</h2>
-        <p className="mt-1 text-sm text-ink-muted">
+        <h2 className="mt-4 text-[26px] font-black uppercase leading-tight">Waiting for your instructor</h2>
+        <p className="mt-2 text-[15px] text-ink-muted">
           They can see your request on their screen. When they approve it, this page moves you
           straight into the quiz — no need to re-enter the code.
         </p>
-        <p className="mt-4 text-xs text-ink-faint">
+        <p className="mt-4 text-[13px] text-ink-muted">
           Requested {new Date(status.createdAt!).toLocaleTimeString()} · keep this page open.
         </p>
       </Shell>
@@ -280,7 +281,7 @@ function RequestAccess({
         <Button variant="primary" className="mt-4 w-full" onClick={() => setShowForm(true)}>
           Request instructor access
         </Button>
-        <p className="mt-3 text-xs text-ink-faint">
+        <p className="mt-3 text-[13px] text-ink-muted">
           Your instructor sees the request immediately and can admit you mid-quiz.
         </p>
       </Shell>
@@ -289,8 +290,8 @@ function RequestAccess({
 
   return (
     <Shell code={joinCode}>
-      <h2 className="font-cond text-xl font-semibold">Request access</h2>
-      <p className="mt-0.5 text-sm text-ink-muted">
+      <h2 className="text-[26px] font-black uppercase leading-tight">Request access</h2>
+      <p className="mt-2 text-[15px] text-ink-muted">
         This goes to your instructor with your name and email.
       </p>
 
@@ -383,12 +384,13 @@ function emailHint(email: string): string | null {
 
 function Shell({ code, children }: { code: string; children: React.ReactNode }) {
   return (
-    <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
-      <div className="mb-6 flex items-baseline justify-between">
-        <span className="text-sm font-semibold">Quizzr</span>
-        <span className="led text-[20px] text-accent">{code}</span>
+    <div className="relative mx-auto flex min-h-screen max-w-md flex-col overflow-hidden px-6 pb-12">
+      <Shape kind="quarter" colour="yellow" size={120} className="absolute right-0 top-0" />
+      <div className="relative flex items-baseline gap-4 pr-[110px] pt-9">
+        <Wordmark className="text-[18px]" />
+        <span className="text-[12px] font-bold uppercase tracking-[0.16em] text-ink-muted">Code {code}</span>
       </div>
-      <div className="card p-5">{children}</div>
+      <div className="relative mt-24 border-t-[8px] border-ink pt-6">{children}</div>
     </div>
   )
 }

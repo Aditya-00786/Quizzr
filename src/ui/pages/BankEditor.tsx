@@ -120,7 +120,7 @@ function BankWorkspace({ bankId }: { bankId: string }) {
           <Link to="/admin" className="text-xs text-ink-muted hover:underline">
             <Icon name="arrowLeft" /> Courses
           </Link>
-          <h1 className="mt-1 font-cond text-[28px] font-semibold leading-tight">Question bank</h1>
+          <h1 className="display mt-3 text-[40px] sm:text-[52px]">Question bank</h1>
           <p className="mt-1 text-sm text-ink-muted">
             {list.length} question{list.length === 1 ? '' : 's'}
             {readOnly && ' · this version is published and read-only'}
@@ -282,7 +282,7 @@ function QuestionRow({
                 {/* Letter plus a mark, never colour alone (§13). */}
                 <span
                   className={[
-                    'mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded border text-xs font-medium',
+                    'mt-px flex h-5 w-5 shrink-0 items-center justify-center border text-xs font-medium',
                     option.isCorrect
                       ? 'border-good bg-good-wash text-good'
                       : 'border-line text-ink-faint',
@@ -332,7 +332,7 @@ function QuestionRow({
                 onClick={() => onMove(-1)}
                 aria-label="Move up"
               >
-                ↑
+                <Icon name="arrowUp" />
               </Button>
               <Button
                 size="sm"
@@ -341,7 +341,7 @@ function QuestionRow({
                 onClick={() => onMove(1)}
                 aria-label="Move down"
               >
-                ↓
+                <Icon name="arrowDown" />
               </Button>
             </div>
             <Button size="sm" variant="ghost" onClick={onDelete}>
@@ -563,9 +563,9 @@ function QuestionEditor({
               {options.map((option, i) => (
                 <li
                   key={i}
-                  className="flex items-start gap-2 rounded-card border border-line px-3 py-2 text-sm"
+                  className="flex items-start gap-2 border border-line px-3 py-2 text-sm"
                 >
-                  <span className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded border border-line text-xs font-medium">
+                  <span className="mt-px flex h-5 w-5 shrink-0 items-center justify-center border border-line text-xs font-medium">
                     {OPTION_LETTERS[i]}
                   </span>
                   <MarkdownMath source={option.textMd || '…'} />
@@ -609,7 +609,7 @@ function Preview({
   return (
     <div>
       <p className="mb-1.5 board-label">{label}</p>
-      <div className={`overflow-hidden rounded-card border border-line bg-surface p-4 ${width}`}>
+      <div className={`overflow-hidden border border-line bg-surface p-4 ${width}`}>
         {children}
       </div>
     </div>

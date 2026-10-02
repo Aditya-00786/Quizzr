@@ -77,12 +77,15 @@ export function useAuth(): AuthState {
 
 export function LoadingScreen({ label = 'Loading' }: { label?: string }) {
   return (
-    // The board's own "please wait": the word, lit and pulsing, where the
-    // content will be. No spinner — nothing on a station board spins.
-    <div role="status" className="flex min-h-[60vh] items-center justify-center">
-      <span className="font-cond text-xl font-semibold uppercase tracking-[0.1em] text-ink-muted">
-        {label}
+    // "Please wait" in the world's own grammar: the three shapes filling in
+    // turn, and the word beside them. Reduced motion holds them still.
+    <div role="status" className="flex min-h-[60vh] flex-col items-center justify-center gap-5">
+      <span aria-hidden="true" className="flex items-end gap-2.5">
+        <span className="h-5 w-5 rounded-full border-[3px] border-shape-red animate-[shape-fill-red_1.2s_ease-out_infinite]" />
+        <span className="h-5 w-5 border-[3px] border-shape-blue animate-[shape-fill-blue_1.2s_ease-out_infinite]" />
+        <svg viewBox="0 0 20 20" className="h-5 w-5 animate-[shape-fill-yellow-svg_1.2s_ease-out_infinite]"><path d="M10 1.5L18.5 18.5H1.5z" fill="currentColor" stroke="#f2b91d" strokeWidth={2.5} /></svg>
       </span>
+      <span className="text-[15px] font-bold uppercase tracking-[0.16em] text-ink-muted">{label}</span>
     </div>
   )
 }
@@ -157,9 +160,7 @@ export function RequireAuth({
     const here = `${location.pathname}${location.search}`
     return (
       <AuthScreen>
-        <div className="card p-5">
-          <SignInPanel audience={audience} redirectTo={here} />
-        </div>
+        <SignInPanel audience={audience} redirectTo={here} />
       </AuthScreen>
     )
   }

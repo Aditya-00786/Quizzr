@@ -17,7 +17,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { devSignIn, signInWithGoogle } from '@data/auth.ts'
 import { ALLOWED_EMAIL_DOMAIN } from '@data/client.ts'
 import { Button, Field, Input, Notice } from '../components/primitives.tsx'
-import { Wordmark } from '../components/board.tsx'
+import { Icon, Shape, Wordmark } from '../components/board.tsx'
 
 /**
  * The layout every pre-auth screen shares: vertically centred, phone-width, with
@@ -28,18 +28,52 @@ import { Wordmark } from '../components/board.tsx'
  * class lists drift. They did: the staff sign-in was top-aligned and missing the
  * tagline while the student page was centred and had it.
  */
-export function AuthScreen({ children }: { children: ReactNode }) {
+export function AuthScreen({
+  children,
+  variant = 'signin',
+  topLine,
+}: {
+  children: ReactNode
+  /** signin: the full composition and the name. join: a quieter corner, the
+      wordmark small, the screen given to the code. */
+  variant?: 'signin' | 'join'
+  /** Shown beside the small wordmark on the join variant: who is signed in. */
+  topLine?: ReactNode
+}) {
   return (
-    <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-5 py-14">
-      <header className="mb-10">
-        <h1>
-          <Wordmark className="text-[52px]" />
-        </h1>
-        <p className="mt-3 font-cond text-lg font-medium text-ink-muted">
-          Live quizzing for BITS Pilani Goa.
-        </p>
-      </header>
-      {children}
+    <div className="relative mx-auto flex min-h-screen max-w-md flex-col overflow-hidden px-6 pb-10">
+      {variant === 'signin' ? (
+        <>
+          {/* The composition: a red circle bleeding off the corner, a blue
+              square on the left edge, a yellow triangle standing on it. */}
+          <Shape kind="circle" colour="red" size={300} className="absolute -right-[90px] -top-[90px]" />
+          <Shape kind="square" colour="blue" size={150} className="absolute left-0 top-[150px]" />
+          <Shape kind="triangle" colour="yellow" size={150} className="absolute left-[150px] top-[225px]" style={{ height: 75 }} />
+          <header className="relative pt-[330px]">
+            <h1>
+              <Wordmark mark={false} className="display text-[64px]" />
+            </h1>
+            <p className="mt-4 text-lg font-medium leading-snug">Live quizzing for BITS Pilani Goa.</p>
+            <span aria-hidden="true" className="mt-8 block h-2 bg-ink" />
+          </header>
+        </>
+      ) : (
+        <>
+          <Shape kind="quarter" colour="yellow" size={120} className="absolute right-0 top-0" />
+          {/* The name gets its own line rather than truncating beside the
+              wordmark: "Aarav S…" is exactly the ambiguity full names exist to
+              remove. */}
+          <header className="relative pr-[110px] pt-9">
+            <Wordmark className="text-[18px]" />
+            {topLine && (
+              <span className="mt-2 block text-[12px] font-bold uppercase tracking-[0.16em] text-ink-muted">
+                {topLine}
+              </span>
+            )}
+          </header>
+        </>
+      )}
+      <div className="relative mt-7 flex flex-1 flex-col">{children}</div>
     </div>
   )
 }
@@ -71,13 +105,13 @@ export function SignInPanel({
 
   return (
     <div>
-      <h2 className="font-cond text-xl font-semibold">{copy.heading}</h2>
-      <p className="mt-1 text-[15px] text-ink-muted">{copy.detail}</p>
+      <h2 className="text-[22px] font-bold leading-tight">{copy.heading}</h2>
+      <p className="mt-2 text-base leading-relaxed text-ink-muted">{copy.detail}</p>
 
       <Button
         variant="primary"
         size="lg"
-        className="mt-5 w-full"
+        className="mt-8 w-full"
         busy={busy}
         onClick={() => {
           setBusy(true)
@@ -91,8 +125,8 @@ export function SignInPanel({
         Sign in with Google
       </Button>
 
-      <p className="mt-3 text-center text-[13px] text-ink-faint">
-        Campus accounts only (@{ALLOWED_EMAIL_DOMAIN}).
+      <p className="mt-3 text-[13px] text-ink-muted">
+        Campus accounts only · {ALLOWED_EMAIL_DOMAIN}
       </p>
 
       {error && (
@@ -140,8 +174,9 @@ function DevSignIn({
   }
 
   return (
-    <details className="mt-8 rounded-card border border-dashed border-line-strong p-4">
-      <summary className="board-label cursor-pointer">
+    <details className="group mt-8 border-t-[3px] border-ink pt-3">
+      <summary className="board-label flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
+        <Icon name="chevronDown" className="text-[14px] text-ink transition-transform duration-200 group-open:rotate-180" />
         Dev sign-in (local only)
       </summary>
       <div className="mt-3 space-y-3">
@@ -162,11 +197,11 @@ function DevSignIn({
                   type="button"
                   disabled={busy}
                   onClick={() => signIn(p.email, seeded.password)}
-                  className="rounded-[3px] border border-line-strong px-2 py-1 text-left text-[12px] leading-tight hover:border-accent hover:bg-surface-raised disabled:opacity-50"
+                  className="border-2 border-ink px-2 py-1 text-left text-[12px] leading-tight hover:bg-ink hover:text-paper disabled:opacity-50"
                   title={p.email}
                 >
                   <span className="block font-medium">{p.name}</span>
-                  <span className="block text-ink-faint">{p.label}</span>
+                  <span className="block opacity-70">{p.label}</span>
                 </button>
               ))}
             </div>

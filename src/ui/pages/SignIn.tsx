@@ -17,7 +17,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { isValidJoinCode } from '@core/ids.ts'
 import { Button } from '../components/primitives.tsx'
-import { CodeCells, Icon } from '../components/board.tsx'
+import { CodeCells, Icon, Shape } from '../components/board.tsx'
 import { DomainRejected, LoadingScreen, signedInName, useAuth } from '../auth/AuthProvider.tsx'
 import { AuthScreen, SignInPanel } from '../auth/SignInPanel.tsx'
 
@@ -33,29 +33,25 @@ export function SignIn() {
     return <DomainRejected email={identity.email} onSignOut={() => void signOut()} />
   }
 
+  if (!identity) {
+    return (
+      <AuthScreen>
+        <SignInPanel audience="student" redirectTo="/" />
+      </AuthScreen>
+    )
+  }
+
   return (
-    <AuthScreen>
-      {!identity ? (
-        <div className="card p-5">
-          <SignInPanel audience="student" redirectTo="/" />
-        </div>
-      ) : (
-        <JoinByCode
-          signedInAs={signedInName(identity)}
-          onSignOut={() => void signOut()}
-          onJoin={(code) => navigate(`/join/${code}`)}
-        />
-      )}
+    <AuthScreen variant="join" topLine={signedInName(identity)}>
+      <JoinByCode onSignOut={() => void signOut()} onJoin={(code) => navigate(`/join/${code}`)} />
     </AuthScreen>
   )
 }
 
 function JoinByCode({
-  signedInAs,
   onSignOut,
   onJoin,
 }: {
-  signedInAs: string
   onSignOut: () => void
   onJoin: (code: string) => void
 }) {
@@ -75,70 +71,74 @@ function JoinByCode({
 
   return (
     <>
-      <div className="card p-5">
-        <h2 className="font-cond text-xl font-semibold">Join a quiz</h2>
-        <p className="mt-1 text-[15px] text-ink-muted">Enter the 6-character code on the screen.</p>
+      <h2 className="display mt-20 text-[72px]">
+        Join
+        <br />
+        code
+      </h2>
+      <p className="mt-4 text-[17px] leading-snug text-ink-muted">Six characters, from the screen at the front.</p>
 
-        {/* Six fixed cells, the way the board shows a train number. The input is
-            real and covers the cells, so the keyboard, paste and autofill all
-            behave natively; the cells only draw what it holds. */}
-        <label className="relative mt-5 block">
-          <span className="sr-only">Join code</span>
-          <CodeCells
-            value={normalised}
-            length={6}
-            active={focused ? Math.min(normalised.length, 5) : null}
-          />
-          <input
-            value={code}
-            onChange={(e) => {
-              setCode(e.target.value.replace(/\s/g, '').slice(0, 6))
-              setError(null)
-            }}
-            onKeyDown={(e) => e.key === 'Enter' && submit()}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
-            autoCapitalize="characters"
-            autoCorrect="off"
-            autoComplete="off"
-            spellCheck={false}
-            inputMode="text"
-            maxLength={6}
-            autoFocus
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? 'join-code-error' : undefined}
-            className="absolute inset-0 h-full w-full cursor-text opacity-0"
-          />
-        </label>
+      {/* Six black cells. The input is real and covers the cells, so the
+          keyboard, paste and autofill all behave natively; the cells only draw
+          what it holds. */}
+      <label className="relative mt-10 block">
+        <span className="sr-only">Join code</span>
+        <CodeCells
+          value={normalised}
+          length={6}
+          align="start"
+          className="justify-between"
+          active={focused ? Math.min(normalised.length, 5) : null}
+        />
+        <input
+          value={code}
+          onChange={(e) => {
+            setCode(e.target.value.replace(/\s/g, '').slice(0, 6))
+            setError(null)
+          }}
+          onKeyDown={(e) => e.key === 'Enter' && submit()}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          autoCapitalize="characters"
+          autoCorrect="off"
+          autoComplete="off"
+          spellCheck={false}
+          inputMode="text"
+          maxLength={6}
+          autoFocus
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? 'join-code-error' : undefined}
+          className="absolute inset-0 h-full w-full cursor-text opacity-0"
+        />
+      </label>
 
-        <p
-          id="join-code-error"
-          className="mt-3 flex min-h-5 items-center justify-center gap-1.5 text-[13px] text-bad"
-          aria-live="polite"
-        >
-          {error && (
-            <>
-              <Icon name="cross" />
-              {error}
-            </>
-          )}
-        </p>
+      <p
+        id="join-code-error"
+        className="mt-3 flex min-h-5 items-center gap-1.5 text-[14px] font-semibold text-bad"
+        aria-live="polite"
+      >
+        {error && (
+          <>
+            <Icon name="cross" />
+            {error}
+          </>
+        )}
+      </p>
 
-        <Button variant="primary" size="lg" className="mt-2 w-full" onClick={submit}>
-          Join
-          <Icon name="arrowRight" />
-        </Button>
-      </div>
+      <Button variant="primary" size="lg" className="mt-3 w-full" onClick={submit}>
+        Join
+        <Icon name="arrowRight" />
+      </Button>
 
-      <div className="mt-6 flex items-center justify-between gap-3 text-[13px] text-ink-faint">
-        <span className="truncate">Signed in as {signedInAs}</span>
+      <div className="mt-auto flex items-end justify-between pt-16">
         <button
           type="button"
           onClick={onSignOut}
-          className="shrink-0 underline decoration-line-strong hover:text-ink-muted"
+          className="text-[15px] underline decoration-2 underline-offset-4 hover:text-ink-muted"
         >
           Sign out
         </button>
+        <Shape kind="circle" colour="red" size={60} />
       </div>
     </>
   )

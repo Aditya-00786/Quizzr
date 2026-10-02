@@ -41,34 +41,34 @@ export function NotAuthorised({ detail }: { detail?: string }) {
 
   return (
     <AuthScreen>
-      <div className="card p-5">
-        <h2 className="font-cond text-xl font-semibold">You are not authorised to view this page</h2>
+      <div>
+        <h2 className="text-[22px] font-bold leading-tight">You are not authorised to view this page</h2>
         <p className="mt-1.5 text-[15px] text-ink-muted">
           {detail ?? 'This area is for teaching staff.'}
         </p>
 
-        <div className="mt-5 space-y-3 border-t border-line pt-4 text-[15px]">
+        <div className="mt-6 space-y-3 border-t-[3px] border-ink pt-4 text-[15px]">
           <p className="text-ink-muted">
-            <strong className="font-medium text-ink">If you are a student</strong>, go to{' '}
-            <Link to="/" className="text-accent underline">
+            <strong className="font-bold text-ink">If you are a student</strong>, go to{' '}
+            <Link to="/" className="font-semibold text-action underline">
               the join page
             </Link>{' '}
             and enter the code on the screen.
           </p>
           <p className="text-ink-muted">
-            <strong className="font-medium text-ink">If you should have staff access</strong>, ask
+            <strong className="font-bold text-ink">If you should have staff access</strong>, ask
             the course owner to add you.
           </p>
         </div>
       </div>
 
       {identity && (
-        <div className="mt-6 flex items-center justify-between gap-3 text-[13px] text-ink-faint">
+        <div className="mt-8 flex items-center justify-between gap-3 text-[14px] text-ink-muted">
           <span className="truncate">{signedInName(identity)}</span>
           <button
             type="button"
             onClick={() => void signOut()}
-            className="shrink-0 underline hover:text-ink-muted"
+            className="shrink-0 text-ink underline decoration-2 underline-offset-4 hover:text-ink-muted"
           >
             Sign out
           </button>

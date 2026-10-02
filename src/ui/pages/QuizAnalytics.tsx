@@ -100,7 +100,7 @@ export function QuizAnalytics() {
         >
           <Icon name="arrowLeft" /> Quizzes
         </Link>
-        <h1 className="mt-1 font-cond text-[28px] font-semibold leading-tight">{quiz.data!.title}</h1>
+        <h1 className="display mt-3 text-[40px] sm:text-[52px]">{quiz.data!.title}</h1>
         <p className="mt-1 text-sm text-ink-muted">
           Per-section comparison. Each section was dealt its own questions from the pool, so a gap
           here is most likely a difference in how hard those papers were.

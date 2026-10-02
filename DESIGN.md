@@ -1,450 +1,588 @@
 ---
 name: Quizzr
-description: Live in-class quizzing, drawn as a station indicator board read by a whole hall at once.
+description: Live in-class quizzing, composed as a Bauhaus poster that a whole hall reads at once.
 colors:
-  board: "#0d0c0a"
-  panel: "#16140f"
-  panel-raised: "#1f1c16"
-  rule: "#2b2721"
-  rule-strong: "#6b6253"
-  warm-white: "#f3efe6"
-  ink-muted: "#b8b0a2"
-  ink-faint: "#8f8778"
-  amber-led: "#ffb200"
-  amber-led-hover: "#ffc53d"
-  amber-ink: "#1a1200"
-  amber-wash: "#2a1f06"
-  amber-unlit: "#5a4210"
-  green-led: "#4fd98a"
-  green-wash: "#0f2619"
-  red-led: "#ff6b5a"
-  red-wash: "#2c120e"
-  projector-panel: "#26221a"
-  projector-rule: "#4a4439"
-  projector-ink-faint: "#aaa190"
-  projector-amber-unlit: "#8a6414"
+  paper: "#f1efe9"
+  ink: "#151515"
+  ink-muted: "#5f5b54"
+  ink-faint: "#6f6a62"
+  line: "#d9d5cc"
+  surface-raised: "#e7e3da"
+  surface-field: "#fbfaf6"
+  live-red: "#c62f24"
+  live-red-hover: "#a8261c"
+  live-red-wash: "#f6d8d3"
+  shape-red: "#e03a2f"
+  action-blue: "#2455a4"
+  action-blue-hover: "#1c4688"
+  action-blue-wash: "#dbe3f0"
+  shape-yellow: "#f2b91d"
+  warn-text: "#7a5600"
+  warn-wash: "#f8e6b0"
 typography:
-  led:
-    fontFamily: "Quizzr Dots, ui-monospace, monospace"
-    fontSize: "20px"
-    fontWeight: 900
-    lineHeight: 1
-    letterSpacing: "0.02em"
-    fontVariation: "'ROND' 100"
-  led-cell:
-    fontFamily: "Quizzr Dots, ui-monospace, monospace"
-    fontSize: "22px"
-    fontWeight: 900
-    lineHeight: 1
-    letterSpacing: "0.02em"
-    fontVariation: "'ROND' 100"
-  led-code:
-    fontFamily: "Quizzr Dots, ui-monospace, monospace"
-    fontSize: "34px"
-    fontWeight: 900
-    lineHeight: 1
-    letterSpacing: "0.02em"
-    fontVariation: "'ROND' 100"
-  led-clock:
-    fontFamily: "Quizzr Dots, ui-monospace, monospace"
-    fontSize: "56px"
-    fontWeight: 900
-    lineHeight: 1
-    letterSpacing: "0.02em"
-    fontVariation: "'ROND' 100"
-  led-hall:
-    fontFamily: "Quizzr Dots, ui-monospace, monospace"
-    fontSize: "8.5rem"
-    fontWeight: 900
-    lineHeight: 1
-    letterSpacing: "0.02em"
-    fontVariation: "'ROND' 100"
-  projector-question:
-    fontFamily: "Barlow Semi Condensed, Barlow, system-ui, sans-serif"
-    fontSize: "6.5rem"
-    fontWeight: 600
-    lineHeight: 1.05
-  projector-question-min:
-    fontFamily: "Barlow Semi Condensed, Barlow, system-ui, sans-serif"
-    fontSize: "3.25rem"
-    fontWeight: 600
-    lineHeight: 1.15
-  projector-stats-question:
-    fontFamily: "Barlow Semi Condensed, Barlow, system-ui, sans-serif"
-    fontSize: "2.5rem"
-    fontWeight: 500
-    lineHeight: 1.25
-  projector-option:
-    fontFamily: "Barlow, system-ui, -apple-system, Segoe UI, sans-serif"
-    fontSize: "2.125rem"
-    fontWeight: 500
-    lineHeight: 1.25
-  projector-status:
-    fontFamily: "Barlow Semi Condensed, Barlow, system-ui, sans-serif"
-    fontSize: "8rem"
-    fontWeight: 600
-    lineHeight: 1
-  headline:
-    fontFamily: "Barlow Semi Condensed, Barlow, system-ui, sans-serif"
-    fontSize: "28px"
-    fontWeight: 600
-    lineHeight: 1.25
-    letterSpacing: "0.005em"
-  verdict:
-    fontFamily: "Barlow Semi Condensed, Barlow, system-ui, sans-serif"
-    fontSize: "32px"
+  # Shared reading and label steps (all surfaces)
+  label:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "12px"
     fontWeight: 700
-    lineHeight: 1
-    letterSpacing: "0.04em"
-  section-head:
-    fontFamily: "Barlow Semi Condensed, Barlow, system-ui, sans-serif"
-    fontSize: "20px"
-    fontWeight: 600
-  title:
-    fontFamily: "Barlow Semi Condensed, Barlow, system-ui, sans-serif"
-    fontSize: "17px"
-    fontWeight: 600
-    letterSpacing: "0.01em"
-  option:
-    fontFamily: "Barlow, system-ui, -apple-system, Segoe UI, sans-serif"
-    fontSize: "17px"
+    lineHeight: 1.33
+    letterSpacing: "0.16em"
+  field-label:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "13px"
+    fontWeight: 700
+    letterSpacing: "0.12em"
+  button:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "13px"
+    fontWeight: 700
+    letterSpacing: "0.14em"
+  body-sm:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "14px"
     fontWeight: 400
-    lineHeight: 1.375
+    lineHeight: 1.625
   body:
-    fontFamily: "Barlow, system-ui, -apple-system, Segoe UI, sans-serif"
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
     fontSize: "15px"
     fontWeight: 400
     lineHeight: 1.5
     fontFeature: "tnum"
-  secondary:
-    fontFamily: "Barlow, system-ui, -apple-system, Segoe UI, sans-serif"
-    fontSize: "14px"
+  body-lg:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "16px"
     fontWeight: 400
-  caption:
-    fontFamily: "Barlow, system-ui, -apple-system, Segoe UI, sans-serif"
-    fontSize: "13px"
+    lineHeight: 1.5
+  body-strong:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "17px"
+    fontWeight: 700
+    lineHeight: 1.375
+  label-lg:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "18px"
+    fontWeight: 700
+    letterSpacing: "0.16em"
+  headline:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "22px"
+    fontWeight: 800
+    lineHeight: 1.25
+    letterSpacing: "-0.005em"
+  mono:
+    fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace"
+    fontSize: "12px"
     fontWeight: 400
-  label:
-    fontFamily: "Barlow Semi Condensed, Barlow, system-ui, sans-serif"
-    fontSize: "12px"
-    fontWeight: 600
-    letterSpacing: "0.12em"
-  field-label:
-    fontFamily: "Barlow Semi Condensed, Barlow, system-ui, sans-serif"
-    fontSize: "13px"
-    fontWeight: 600
+  # Phone (student join, session, history)
+  phone-option:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "19px"
+    fontWeight: 500
+    lineHeight: 1.375
+  phone-row-numeral:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "20px"
+    fontWeight: 800
+    lineHeight: 0.95
+    letterSpacing: "-0.02em"
+  phone-verdict:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "24px"
+    fontWeight: 900
+    lineHeight: 1
+  phone-state-head:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "26px"
+    fontWeight: 900
+    lineHeight: 1.25
+  phone-section-head:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "28px"
+    fontWeight: 900
+    lineHeight: 1
+  phone-podium-third:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "30px"
+    fontWeight: 800
+    lineHeight: 0.95
+    letterSpacing: "-0.02em"
+  phone-stat-numeral:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "32px"
+    fontWeight: 800
+    lineHeight: 0.95
+    letterSpacing: "-0.02em"
+  code-cell:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "34px"
+    fontWeight: 900
+    lineHeight: 1
+  phone-podium-second:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "36px"
+    fontWeight: 800
+    lineHeight: 0.95
+    letterSpacing: "-0.02em"
+  phone-podium-first:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "40px"
+    fontWeight: 800
+    lineHeight: 0.95
+    letterSpacing: "-0.02em"
+  # Display heads (phone and staff)
+  display-sm:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "40px"
+    fontWeight: 900
+    lineHeight: 0.9
+    letterSpacing: "-0.02em"
+  display-section:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "44px"
+    fontWeight: 900
+    lineHeight: 0.9
+    letterSpacing: "-0.02em"
+  display:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "52px"
+    fontWeight: 900
+    lineHeight: 0.9
+    letterSpacing: "-0.02em"
+  display-section-lg:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "56px"
+    fontWeight: 900
+    lineHeight: 0.9
+    letterSpacing: "-0.02em"
+  display-lg:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "64px"
+    fontWeight: 900
+    lineHeight: 0.9
+    letterSpacing: "-0.02em"
+  display-xl:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "96px"
+    fontWeight: 900
+    lineHeight: 0.9
+    letterSpacing: "-0.02em"
+  # Staff numerals (counts, codes, standings)
+  numeral-sm:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "20px"
+    fontWeight: 800
+    lineHeight: 0.95
+    letterSpacing: "-0.02em"
+  numeral-code:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "24px"
+    fontWeight: 800
+    lineHeight: 0.95
     letterSpacing: "0.08em"
-  badge:
-    fontFamily: "Barlow Semi Condensed, Barlow, system-ui, sans-serif"
-    fontSize: "12px"
-    fontWeight: 600
-    letterSpacing: "0.08em"
-  button:
-    fontFamily: "Barlow Semi Condensed, Barlow, system-ui, sans-serif"
-    fontSize: "15px"
-    fontWeight: 600
-    letterSpacing: "0.06em"
+  numeral-md:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "26px"
+    fontWeight: 800
+    lineHeight: 0.95
+    letterSpacing: "-0.02em"
+  numeral-lg:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "64px"
+    fontWeight: 800
+    lineHeight: 0.95
+    letterSpacing: "-0.02em"
+  numeral-xl:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "96px"
+    fontWeight: 800
+    lineHeight: 0.95
+    letterSpacing: "-0.02em"
+  numeral:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "4.5rem"
+    fontWeight: 800
+    lineHeight: 0.95
+    letterSpacing: "-0.02em"
+    fontFeature: "tnum"
+  code-hall:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "140px"
+    fontWeight: 900
+    lineHeight: 1
+  # Projector (1920x1080 hall board; floors: question 44px, options 32px)
+  projector-label:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "1.5rem"
+    fontWeight: 700
+    lineHeight: 1.375
+    letterSpacing: "0.16em"
+  projector-label-lg:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "1.75rem"
+    fontWeight: 700
+    lineHeight: 1.375
+    letterSpacing: "0.16em"
+  projector-caption:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "2rem"
+    fontWeight: 700
+    letterSpacing: "0.16em"
+  projector-option:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "2.125rem"
+    fontWeight: 500
+    lineHeight: 1.25
+  projector-leader-name:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "2.25rem"
+    fontWeight: 700
+    lineHeight: 1.25
+  projector-status:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "2.5rem"
+    fontWeight: 700
+    letterSpacing: "0.16em"
+  projector-stats-question:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "2.75rem"
+    fontWeight: 500
+    lineHeight: 1.375
+  projector-question-fit-long:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "4.25rem"
+    fontWeight: 900
+    lineHeight: 1.1
+    letterSpacing: "-0.01em"
+  projector-question:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "4.5rem"
+    fontWeight: 900
+    lineHeight: 1.08
+    letterSpacing: "-0.01em"
+  projector-question-fit-mid:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "5.25rem"
+    fontWeight: 900
+    lineHeight: 1.08
+    letterSpacing: "-0.01em"
+  projector-podium-third:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "5.5rem"
+    fontWeight: 800
+    lineHeight: 0.95
+    letterSpacing: "-0.02em"
+  projector-display:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "6rem"
+    fontWeight: 900
+    lineHeight: 0.9
+    letterSpacing: "-0.02em"
+  projector-question-fit-short:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "6.5rem"
+    fontWeight: 900
+    lineHeight: 1.05
+    letterSpacing: "-0.01em"
+  projector-numeral-xl:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "7rem"
+    fontWeight: 800
+    lineHeight: 0.95
+    letterSpacing: "-0.02em"
+  projector-section:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "7.5rem"
+    fontWeight: 900
+    lineHeight: 0.9
+    letterSpacing: "-0.02em"
+  projector-headline:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "8rem"
+    fontWeight: 900
+    lineHeight: 0.9
+    letterSpacing: "-0.02em"
+  projector-qnum:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "9rem"
+    fontWeight: 900
+    lineHeight: 0.9
+    letterSpacing: "-0.02em"
+  projector-qnum-hero:
+    fontFamily: "Jost Variable, Jost, Futura, Century Gothic, system-ui, sans-serif"
+    fontSize: "11.25rem"
+    fontWeight: 900
+    lineHeight: 0.9
+    letterSpacing: "-0.02em"
 rounded:
-  cell: "3px"
-  card: "4px"
+  none: "0px"
+  circle: "9999px"
 spacing:
-  row-y: "16px"
-  row-x: "20px"
-  gutter: "24px"
-  projector-inset: "64px"
+  xs: "8px"
+  sm: "16px"
+  md: "24px"
+  lg: "32px"
+  xl: "40px"
 components:
   button-primary:
-    backgroundColor: "{colors.amber-led}"
-    textColor: "{colors.amber-ink}"
+    backgroundColor: "{colors.action-blue}"
+    textColor: "{colors.paper}"
     typography: "{typography.button}"
-    rounded: "{rounded.card}"
-    padding: "0 16px"
-    height: "40px"
+    rounded: "{rounded.none}"
+    padding: "0 20px"
+    height: "44px"
   button-primary-hover:
-    backgroundColor: "{colors.amber-led-hover}"
+    backgroundColor: "{colors.action-blue-hover}"
   button-primary-thumb:
-    backgroundColor: "{colors.amber-led}"
-    textColor: "{colors.amber-ink}"
-    rounded: "{rounded.card}"
+    backgroundColor: "{colors.action-blue}"
+    textColor: "{colors.paper}"
+    rounded: "{rounded.none}"
     padding: "0 24px"
-    height: "56px"
+    height: "64px"
     width: "100%"
+  button-accent:
+    backgroundColor: "{colors.live-red}"
+    textColor: "{colors.paper}"
+    typography: "{typography.button}"
+    rounded: "{rounded.none}"
+    height: "44px"
+  button-accent-hover:
+    backgroundColor: "{colors.live-red-hover}"
   button-secondary:
     backgroundColor: "transparent"
-    textColor: "{colors.warm-white}"
+    textColor: "{colors.ink}"
     typography: "{typography.button}"
-    rounded: "{rounded.card}"
-    padding: "0 16px"
-    height: "40px"
+    rounded: "{rounded.none}"
+    padding: "0 20px"
+    height: "44px"
   button-secondary-hover:
-    backgroundColor: "{colors.panel-raised}"
-  button-ghost:
-    backgroundColor: "transparent"
-    textColor: "{colors.ink-muted}"
-    rounded: "{rounded.card}"
-    padding: "0 16px"
-    height: "40px"
-  button-danger:
-    backgroundColor: "transparent"
-    textColor: "{colors.red-led}"
-    rounded: "{rounded.card}"
-    padding: "0 16px"
-    height: "40px"
-  button-danger-hover:
-    backgroundColor: "{colors.red-wash}"
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.paper}"
   input:
-    backgroundColor: "{colors.board}"
-    textColor: "{colors.warm-white}"
+    backgroundColor: "{colors.surface-field}"
+    textColor: "{colors.ink}"
     typography: "{typography.body}"
-    rounded: "{rounded.card}"
+    rounded: "{rounded.none}"
     padding: "8px 12px"
-  panel:
-    backgroundColor: "{colors.panel}"
-    rounded: "{rounded.card}"
-  panel-header:
-    typography: "{typography.title}"
-    padding: "16px 20px"
-  data-row-hover:
-    backgroundColor: "{colors.panel-raised}"
-  badge:
-    typography: "{typography.label}"
-    rounded: "{rounded.cell}"
-    padding: "1px 6px"
-  letter-cell-idle:
+  badge-neutral:
     backgroundColor: "transparent"
-    textColor: "{colors.amber-led}"
-    rounded: "{rounded.cell}"
-    size: "36px"
-  letter-cell-chosen:
-    backgroundColor: "{colors.amber-led}"
-    textColor: "{colors.amber-ink}"
-    rounded: "{rounded.cell}"
-    size: "36px"
-  letter-cell-correct:
-    backgroundColor: "{colors.green-led}"
-    textColor: "{colors.board}"
-    rounded: "{rounded.cell}"
-    size: "36px"
-  letter-cell-wrong:
-    backgroundColor: "{colors.red-led}"
-    textColor: "{colors.board}"
-    rounded: "{rounded.cell}"
-    size: "36px"
-  letter-cell-muted:
-    backgroundColor: "transparent"
-    textColor: "{colors.ink-faint}"
-    rounded: "{rounded.cell}"
-    size: "36px"
-  code-cell:
-    backgroundColor: "{colors.board}"
-    textColor: "{colors.amber-led}"
-    rounded: "{rounded.cell}"
-    width: "44px"
-    height: "56px"
-  tab-active:
-    textColor: "{colors.amber-led}"
+    textColor: "{colors.ink}"
     typography: "{typography.label}"
-    padding: "12px 12px"
+    rounded: "{rounded.none}"
+    padding: "2px 8px"
+  badge-warn:
+    backgroundColor: "{colors.shape-yellow}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.none}"
+    padding: "2px 8px"
+  badge-live:
+    backgroundColor: "{colors.live-red}"
+    textColor: "{colors.paper}"
+    rounded: "{rounded.none}"
+    padding: "2px 8px"
+  badge-good:
+    backgroundColor: "{colors.action-blue}"
+    textColor: "{colors.paper}"
+    rounded: "{rounded.none}"
+    padding: "2px 8px"
+  toast:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.paper}"
+    rounded: "{rounded.none}"
+    padding: "14px 16px"
+  toast-warn:
+    backgroundColor: "{colors.shape-yellow}"
+    textColor: "{colors.ink}"
   option-row-chosen:
-    backgroundColor: "{colors.amber-wash}"
-    typography: "{typography.option}"
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.paper}"
+    rounded: "{rounded.none}"
     padding: "12px 14px"
+    height: "68px"
+  code-cell-filled:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.paper}"
+    rounded: "{rounded.none}"
+    size: "46px x 60px"
 ---
 
 # Design System: Quizzr
 
 ## Overview
 
-**Creative North Star: "The Station Indicator Board"**
+**Creative North Star: "The Bauhaus Poster"**
 
-A session is a departure on a platform indicator board: one board, read by a whole hall at once. The ground is matte black, panels sit one step up from it, and structure comes from ruled rows and fixed columns rather than from floating cards. Amber LED marks the one thing that is live or actionable; everything read is warm white. The same board appears on a student's phone, the instructor's laptop and the projector. Staff see it with more rows.
+Every Quizzr screen is put together like a Bauhaus poster. Warm paper is the ground, black ink holds the structure, and only three primaries are allowed. Each primary has one job. Red is whatever is live right now: the clock, the current question, the active tab, an error. Blue is the action and the right answer. Yellow is what needs attention. Black is the frame: heavy rules, bars, code cells and the chosen row. Colour is never decoration and never stands in for a word. Big flat circles, squares and triangles sit at the edges of a composition and bleed off the frame. They never sit behind text someone has to read.
 
-The system is dense but calm. A screen asks for one thing at a time, and its hierarchy is carried by position, lit versus unlit, and the contrast between the dot-matrix face and the signage grotesk. Warmth comes from the warm white and the amber, not from decoration. The rejected look is the generic admin template (grey cards, rounded option tiles, an indigo button), which is what this world replaced.
+One geometry runs layout, letters and state together. Each option letter owns a shape and a colour on the phone, the projector and the staff screens alike. Progress is a row of squares. The clock is a red disc that drains. The density changes by audience and the grammar stays the same. The phone gets one huge question number, four full-width ruled rows and a blue bar under the thumb. The projector gets the same pieces at hall scale. Staff get the same grammar with more rows.
+
+Motion follows one law: shapes move and numbers just change. Fills crossfade, squares take their colour, the disc drains and the three loading shapes fill one after another. Digits swap in place and never tick, slide or roll. The world is bold and mature. It refuses the category default of rounded white cards, soft shadows and one brand-blue button. It also refuses the retired dark indicator-board look (black board, amber LED, dot-matrix type).
 
 **Key Characteristics:**
-- A black board with ruled rows and fixed columns. No shadowed cards, no tile grids.
-- One accent, amber LED, reserved for live state, codes, clocks and the primary action.
-- Dot-matrix characters for codes, numbers, clocks and the wordmark only. Words are set in Barlow.
-- A quiz is a line of stops: delivered dim, current lit, upcoming hollow.
-- One motion: a changed value rolls over in its cell.
-- Status is always an icon plus a word, never colour alone.
-- The projector raises the quiet tones a step so they survive a daylit hall.
+- Warm paper ground, black ink, and red / blue / yellow, each with exactly one meaning.
+- Jost only, set heavy and uppercase for heads, numbers, labels and buttons, and plain for reading.
+- Square corners everywhere. The only round things are true circles.
+- Structure comes from heavy black rules and bars (2px, 3px, 6px, 8px, 10px). There are no boxes and no shadows.
+- Option letters are shapes: A red circle, B blue square, C yellow triangle, D black diamond, E red dome, F blue wedge.
+- Shapes move, numbers change.
 
 ## Colors
 
-A black-and-amber signal palette: warm near-black ground, warm white for reading, amber LED for what is live, green and red LED for the verdict.
+A poster palette: one warm paper, one ink, and three flat primaries kept at full strength for shapes and deepened a step wherever they carry small text.
 
 ### Primary
-- **Amber LED** (`amber-led`): the only accent. Live state, the countdown, codes, the wordmark, the lit stop, the chosen letter cell, the active tab, the focus ring, text selection, the caret, native checkbox and radio fills, and the primary button. **Amber Hover** (`amber-led-hover`) is the primary button's hover. **Amber Ink** (`amber-ink`) is text on a lit amber field. **Amber Wash** (`amber-wash`) tints the chosen option row and accent notices. **Unlit Amber** (`amber-unlit`) is an LED that is off: hollow stops, hollow letter cells, delivered stops, the unlit lamp.
+- **Signal Red, live** (live-red): what is live now. This covers the active tab's top bar, a running section, the current-question square, the caret in a code cell, error text and danger outlines. It is deep enough to carry small paper-coloured text, so Badges and the accent button use it.
+- **Poster Red** (shape-red): the full-strength red for things that carry no small text. That means the A circle and E dome, the clock disc, the current Stops square, the Lamp, the admin shell's corner square and the big composition circles.
 
 ### Secondary
-- **Green LED** (`green-led`, wash `green-wash`): correct. Letter cell after reveal, the Correct verdict, success notices.
-- **Red LED** (`red-led`, wash `red-wash`): this student's wrong answer, errors, destructive actions, the countdown bar in its last seconds.
+- **Bauhaus Blue** (action-blue): the action and the right answer. It fills primary buttons (Submit, Join, Save), the focus ring, the B square and F wedge, the answered meter, the correct verdict and good badges. One button colour runs across the whole product.
+- **Blue Wash** (action-blue-wash): the tint behind good notices.
 
-Warning shares Amber LED and Amber Wash. It is told apart from live by its alert icon and its word.
+### Tertiary
+- **Signal Yellow** (shape-yellow): attention. It fills warning badges and toasts, the C triangle, text selection, and the reveal-state composition circle on the projector. It is never used for text on paper.
+- **Ochre Text** (warn-text): yellow's job when it has to be text on paper.
+- **Yellow Wash** (warn-wash): the tint behind warning notices.
 
 ### Neutral
-- **Board** (`board`): the page ground, input fields, code cells, the projector.
-- **Panel** (`panel`): a panel one step up from the board: the option list, admin boards, cards.
-- **Raised Panel** (`panel-raised`): row hover and secondary button hover.
-- **Rule** (`rule`): row rules and panel borders. Decorative, so it may sit below 3:1.
-- **Strong Rule** (`rule-strong`): control boundaries (inputs, secondary buttons, filled code cells, scrollbar thumb). Holds 3:1 against the board.
-- **Warm White** (`warm-white`): all prose, titles and option text.
-- **Muted Ink** (`ink-muted`): secondary text, field labels, ghost buttons.
-- **Faint Ink** (`ink-faint`): board labels, hints, placeholders.
+- **Warm Paper** (paper): the ground of every surface, and the text colour on any red, blue or black block.
+- **Ink** (ink): text, every structural rule and bar, the D diamond, filled code cells, the chosen option row, and the default toast.
+- **Muted Ink** (ink-muted): secondary text and descriptions.
+- **Faint Ink** (ink-faint): column labels and placeholders. On the projector it deepens to #55514a.
+- **Hairline** (line): the 1px divider between data rows. It is decorative, so it may fall below 3:1. On the projector it deepens to #b3ada1.
+- **Raised Paper** (surface-raised): row hover, empty bar tracks, and the drained part of the clock disc.
+- **Field White** (surface-field): inside inputs, one shade lighter than the paper so a field reads as a hole to type into.
 
 ### Named Rules
-**The One Lamp Rule.** Amber means live or actionable, and nothing else. It never decorates, and a screen never has two competing amber actions.
+**The One Job Rule.** Each primary means one thing on every screen: red is live or wrong, blue is act or right, yellow is attention. If a colour is added for decoration, or a hue is used outside its job, the screen is wrong.
 
-**The Quiet Tones Rule.** Faint ink, rule, panel and unlit amber are CSS variables. The `.projector` wrapper raises each a step (`projector-ink-faint`, `projector-rule`, `projector-panel`, `projector-amber-unlit`) because a daylit projector lifts black to grey and these tones vanish first. Nothing bright changes.
+**The Full-Strength Shape Rule.** Shapes use the full-strength primaries (shape-red, action-blue, shape-yellow, ink). Anything carrying small text uses the deepened tone (live-red, warn-text). Never tint a primary into a pastel to make it say "less". The wash tones exist only behind notices.
 
-**The Dark-on-Light QR Rule.** The join QR code is the one light field on the board: board-black modules on warm white. Phone cameras misread an inverted code.
+**The Word-and-Icon Rule.** Status is never colour alone. Every tone carries a word and a drawn icon, and every option letter carries its shape.
 
 ## Typography
 
-**Display Font:** Barlow Semi Condensed (with Barlow, system-ui)
-**Body Font:** Barlow (with system-ui, -apple-system, Segoe UI)
-**LED Font:** Quizzr Dots (with ui-monospace), weight 900, `ROND` 100. This is Doto with one glyph redrawn: zero takes the O's round outline in place of Doto's diamond, so a 0 on a clock reads as a figure, not a shape. Built by `scripts/fonts/patch-doto.py` into `src/ui/fonts/`, OFL licence alongside. Join codes are unaffected: their alphabet excludes both O and 0.
+**Display Font:** Jost Variable, self-hosted via @fontsource-variable/jost (with Jost, Futura, Century Gothic, system-ui)
+**Body Font:** Jost Variable (the same face)
+**Label/Mono Font:** Jost for labels. ui-monospace appears only for capability names and other machine strings.
 
-**Character:** Barlow is the signage grotesk: plain, warm, legible at arm's length and across a hall. Doto is the board's own dot-matrix characters: round, heavy dots that read as lit rather than as an outline. All three faces are self-hosted, so neither campus Wi-Fi nor a locked-down projector network waits on a font CDN.
+**Character:** One geometric face does everything. It shouts in black-weight capitals and reads plainly in regular weight. Tabular figures are on everywhere, so every count and rank sits in a column.
 
 ### Hierarchy
-The ramp as shipped, by role. Every size in the build is listed here. Sizes named with Tailwind steps are given in px (xs 12, sm 14, base 16, lg 18, xl 20, 2xl 24, 3xl 30, 4xl 36, 5xl 48, 6xl 60, 7xl 72).
+Every size below is a named step in the frontmatter. Phone and staff sizes are in px; projector sizes are in rem, which is how the hall board is built.
 
-**Dot matrix (Doto 900, `ROND` 100, line-height 1; floor 20px, `led` token):**
-- **Codes and counts in rows** (20px): course codes on the admin board, ranks and counts in phone and live-control lists.
-- **Inline codes and cells** (22px, `led-cell`): the course code on a page title or phone header, the 36px letter cell.
-- **Live-control join code** (24px); **admin wordmark** (26px); **live-control small clock** (32px).
-- **Code cells** (34px, `led-code`): phone join-code cells and the phone podium ranks. **Large letter cell** (40px).
-- **Clocks, counts and places on staff and phone screens** (48px, 56px `led-clock`, 64px, 96px, 112px): the live-control clock and answered count (48px), the joined count and phone countdown (56px), your place (64px), the results-in clock (96px), the next-question clock and final place (112px). **Auth wordmark** (52px).
-- **Projector** (`led-hall`): leaderboard rank (48px), answered count (60px), option tallies (3.5rem), joined count and podium rank (7rem), the question clock (8.5rem), hall join-code cells (150px), the transition countdown (18rem).
+**Shared reading and label steps.** These are used on every surface.
+- **Label** (700, 12px, 0.16em, uppercase, faint ink): column headings and row captions. **Field label** (700, 13px, 0.12em, uppercase, full ink) sits above inputs. **Button** (700, 12/13/18px for sm/md/lg, 0.14em, uppercase).
+- **Body small** (14px): notice bodies and secondary staff lines. **Body** (400, 15px, 1.5, max 68ch): descriptions and reading text. **Body large** (16px): student state sentences and lead lines. **Body strong** (700, 17px): course codes, option text in history and live-control lists.
+- **Large label** (700, 18px): the course code on a page head, thumb-zone button text, small wordmarks and inline codes.
+- **Headline** (800, 22px, uppercase, 1.25): section titles inside a ruled section.
 
-**Projector condensed sans (Barlow Semi Condensed, set inside `.projector`):**
-- **Question** (600, `projector-question`): stepped by length at 6.5rem (up to 90 characters), 5.25rem (up to 170), 4.25rem (up to 300), 3.25rem beyond (`projector-question-min`). The warning line in the question slot uses the 4.5rem `projector-q` scale.
-- **Stats question** (500, 2.5rem, `projector-stats-question`), in muted ink above the distribution.
-- **Options** (500, 2.125rem, `projector-option`): the options floor.
-- **Status words** (600, 8rem, `projector-status`): "Paused".
-- **Heads and captions**: section name (72px), state heads such as "Session closed" (60px), quiz title, state captions and "joined" (36 to 48px), verdict words, leaderboard names and podium names (36px), board labels raised to 30px, captions and footers (24 to 30px, Barlow or the condensed cut).
+**Phone.**
+- **Option** (500, 19px, 1.375): the text of a live option row.
+- **Row numeral** (800, 20px): rank columns in board rows. **Verdict** (900, 24px, uppercase): verdict and "no answer" heads. **State head** (900, 26px, uppercase): waiting and join heads. **Section head** (900, 28px, uppercase): "Top 10" and similar heads. The 28px step is also the admin-header wordmark.
+- **Podium** (800): first 40px, second 36px, third 30px. **Stat numeral** (800, 32px): results figures. **Code cell** (900, 34px): characters in a 46×60px code cell.
 
-**Staff and phone sans (Barlow for prose, Barlow Semi Condensed for heads and labels):**
-- **Page title** (condensed 600, 28px, `headline`).
-- **Phone verdict** (condensed 700 caps, 32px, `verdict`); the no-answer verdict and the phone's large status line (22px and 34px, condensed).
-- **Section and state heads** (condensed 600, 20 to 24px, `section-head`): panel and sign-in heads (20px), phone waiting and finished heads (24px), the live-control current question (21px, condensed 500).
-- **Row titles and thumb button** (condensed 600, 18px): course and quiz names on boards, the 56px Submit and Join.
-- **Card titles** (condensed 600, 17px, `title`) and **options and questions on the phone** (Barlow 400, 17px, `option`).
-- **Empty-state titles** (condensed 600, 16px).
-- **Body** (Barlow 400, 15px, `body`): prose, capped at 68ch; also the md button label.
-- **Secondary text** (14px, `secondary`): notice bodies, table cells, tabs, row metadata.
-- **Captions** (13px, `caption`): hints, the sm button label, field labels (13px condensed caps at 0.08em, `field-label`), and the quizzes-panel standings cell from `sm` up.
-- **Labels and badges** (condensed 600 caps, 12px): board labels at 0.12em in faint ink (`label`), badges at 0.08em (`badge`), field hints and error lines, the dev sign-in panel. 12px is the text floor.
+**Display.** 900 weight, uppercase, line-height 0.9, -0.02em.
+- 40px is a page head on phones, 52px from sm up. Section names on live control are 44 / 56px. "Quiz finished" uses 56px. 64px is the admin-home head on phones. 96px is the student "Q3", the student's own final rank and the projector's closed / ended states.
 
-**Icon exception.** Icons are sized in em to their text. One icon is set smaller than any text step: the 10px check inside the 16px manual-pick checkbox. It is an icon size, not a text step, and no text is set at 10px.
+**Staff numerals.** 800 weight, -0.02em, line-height 0.95. These carry the `.led` class, a legacy name that is now pure Jost.
+- 20px for row counts, 24px with 0.08em tracking for join codes in live control, 26px for course counts, 64px for headline counts and standings, 96px for the largest. 4.5rem is the hall-scale count. 140px is the projector join-code cell.
+
+**Projector.** Sized for 1920×1080 and read from 15m. The floors are a 44px question and 32px options.
+- Labels (700, 0.16em, uppercase): 1.5rem for meta lines, 1.75rem for captions and leaderboard rows, 2rem for between-question captions, 2.5rem for the loading / status word.
+- **Option** 2.125rem. **Leader name** (700) 2.25rem. **Stats-view question** (500) 2.75rem: the question repeated above the distribution, exactly at the 44px floor.
+- **Question** (900, uppercase) is fitted to its length. 6.5rem up to 90 characters, 5.25rem up to 170, 4.25rem up to 300, and 4.5rem is the base `projector-q` scale.
+- **Display:** 6rem for the lobby head, 7.5rem for the section name, 8rem for headline states. The question number in the header is 9rem, or 11.25rem when the header is hero-sized.
+- **Numerals:** 7rem for the joined count and second place on the podium, 8rem for first, 5.5rem for third.
 
 ### Named Rules
-**The Dots Are For Numbers Rule.** Doto sets codes, numbers, clocks and the wordmark only, never below 20px and never a word, a sentence or LaTeX. Below 20px the matrix stops reading as characters, so the small letter cell switches to Barlow Semi Condensed bold (14px).
+**The One Face Rule.** Jost is the only typeface. The `cond` and `led` font aliases resolve to it and exist only so older class names keep working. Don't add a second display face.
 
-**The 44px Question Rule.** The projector question is never below 44px at 1920x1080; its smallest shipped step is 3.25rem (52px). Projector options are never below 32px; the shipped floor is 2.125rem (34px).
-
-**The State Is A Word Rule.** States (Live, Closed, Submitted, Correct, Excluded) are words in Barlow Semi Condensed caps, not dot-matrix.
-
-**The Tabular Board Rule.** Tabular numerals are on for the whole body, not opt-in, so 5/5 sits above 12/20 and a ticking clock never jitters.
+**The Capitals Speak Rule.** Anything that names an action, a state or a column is set bold uppercase and tracked (0.12 to 0.16em). Anything that is read (questions, options, descriptions) is set in sentence case.
 
 ## Layout
 
-A board of rows and columns. Admin screens sit in a 72rem container with 24px side gutters under a 56px header bar ruled off at the bottom. There is no sidebar: a course's panels are a tab strip that scrolls horizontally on a phone and brings the active tab into view. Staff lists are ruled boards with fixed column templates (for example code / course / role / sections / students / waiting). The column heads appear from `md` or `lg` upward; below that each row collapses to a two-column grid, and counts gain their unit words inline.
+The admin frame is a black spine down the left edge (12px on phones, 34px from sm up) with a red square capping its top. Content sits in a centred container of up to 72rem with 24px side padding, rising to 40px from sm up. The header is 72px tall. Navigation tabs sit on a 3px black base rule. Spacing follows Tailwind's 4px scale. The steps you see most are 8 and 16px gaps inside controls and 24 and 32px between blocks, with 32px under page heads. Data tables use explicit grid columns that collapse to two columns below md.
 
-Rows breathe at 16px vertically and 20px horizontally; column heads at 10px by 20px. The student phone is one column with 20px gutters: a 56px header row (LED course code, quiz title), then the stop line and clock, then the options panel, then a full-width submit bar pinned in the thumb zone that clears the safe area. The projector is full-screen with a 64px by 48px inset: status line and stops across the top, the clock at top right, the question owning the middle, and the answered count and fill ruled along the bottom.
+The student phone is one column with 24px gutters. The option list bleeds 14px into the gutters, and the Submit bar is sticky at the bottom, respecting the safe-area inset. The projector is a full-viewport stage: a header row with a 10px-tall black bar under it, the question and answers, and a 10px black rule above the footer. The clock's slot is reserved whenever the header is hero-sized, so nothing shifts when a question opens. Breakpoints are Tailwind's defaults (sm 640, md 768, lg 1024).
 
 ## Elevation & Depth
 
-Flat. A board has no shadows. Depth is tonal and ruled: the board (`board`) is the ground, a panel (`panel`) is one step up with a 1px rule border, hover lifts a row to `panel-raised`, and a chosen row takes the amber wash. The only "light" is emitted: lit LEDs against unlit ones.
+The system is flat and has no shadows at all. Depth comes from ink: a section starts at a heavy black rule, the chosen row inverts to solid black, and a toast is a solid block of black or yellow rather than a floating card. Hover lifts nothing. It only shifts the fill (paper to raised paper, outline to solid ink).
 
 ### Named Rules
-**The Flat Board Rule.** No box-shadow on panels, rows, buttons or cells. Structure is rules and tone steps.
+**The Rule-Not-Box Rule.** A section is marked off by a 3px black rule across its top (`.card`), not by a border box or a raised panel. Heavier bars mean bigger divisions: 3px for sections, 6px for the active tab and the correct row on the projector, 8px for live control and join blocks, 10px for the projector frame.
 
 ## Shapes
 
-Nearly square. Panels, buttons, inputs and notices use a 4px corner (`rounded.card`); letter cells, code cells and badges use 3px (`rounded.cell`). The hall-size join code cells are the one larger corner (6px). The only round forms are LEDs themselves: stops, the lamp and the spinner. Borders are 1px for rules and controls and 2px for cells, stops and verdicts; the projector's stops go to 3px because a washed-out projection loses a 2px outline first.
+The corners are square. The radius token for cards is 0, and inputs and buttons are explicitly square. The only round things are true circles: the A option, the Lamp, the clock disc and the composition circles. The shape vocabulary is fixed. Option shapes are drawn as 3px-stroke SVG paths with mitred joins. Composition shapes are flat fills with no stroke, in four kinds: circle, square, triangle, and quarter-circle. Icons are drawn SVG at a 2.5 stroke with square caps and mitred joins, sized to 1em, so they sit with the rules.
 
 ## Components
 
 ### Buttons
-Signage for an action: short, upper case, unmistakable.
-- **Shape:** gently squared (4px).
-- **Primary:** Amber LED fill, Amber Ink text, Barlow Semi Condensed 600 caps at 0.06em. Sizes 32px, 40px, and 56px (the thumb-zone Submit and Join, full width on the phone).
-- **Hover / Focus:** hover moves to Amber Hover with a 150ms colour crossfade. Focus is the global 2px amber ring offset 2px against the board, never removed. Disabled drops to 40% opacity and stays in place, so Submit is present but unlit until an option is chosen.
-- **Secondary:** transparent with a Strong Rule border and warm white text; hover raises the fill and lightens the border to faint ink.
-- **Ghost:** muted text, no border; hover raises the fill.
-- **Danger:** red LED text and a 60% red border; hover takes the red wash.
-- **Busy:** a small ring spinner joins the label and the button disables.
+Bold, spaced capitals on a flat block. A button is a sign that names its action.
+- **Shape:** square (0px). Heights are 36, 44 and 64px for sm, md and lg.
+- **Primary:** Bauhaus Blue fill with paper text. The lg size is the full-width thumb-zone Submit or Join.
+- **Accent:** Signal Red fill, only for the rare screen whose composition is red.
+- **Secondary:** a 3px ink outline with ink text. On hover it inverts to solid ink with paper text.
+- **Ghost:** ink text with a 2px underline offset by 4px. On hover it gets a raised-paper fill.
+- **Danger:** a 3px live-red outline with red text. On hover it fills red.
+- **Hover / Focus / Disabled:** colour transitions run 150ms. Focus is a 3px blue ring with a 2px paper offset, on every element. Disabled drops to 40% opacity.
 
 ### Chips
-- **Badge:** 3px corner, 1px border at 40% of its tone over the tone's wash, 12px condensed caps at 0.08em. Tones: neutral, good, warn, bad, accent. Tab counts use an accent badge.
+- **Badge:** a flat printed bar (2px by 8px padding), 12px bold uppercase at 0.14em. Neutral is a 2px ink outline. Good is solid blue, warn is solid yellow with ink text, and bad and live are solid red. Every badge keeps its word.
 
 ### Cards / Containers
-- **Corner Style:** 4px.
-- **Background:** Panel over the board.
+- **Corner Style:** square.
+- **Background:** transparent, so the paper shows through.
 - **Shadow Strategy:** none (see Elevation & Depth).
-- **Border:** 1px Rule. Headers are ruled off below at 16px by 20px, with a 17px condensed title and optional muted description.
-- **Internal Padding:** 20px; empty states 48px vertical, centred.
+- **Border:** only a 3px ink rule across the top.
+- **Internal Padding:** the header is 20px by 16px. The title is a 22px headline, with a muted 15px description under it.
 
 ### Inputs / Fields
-- **Style:** Board fill inside a panel, 1px Strong Rule border, 4px corner, 15px warm white text, faint placeholder. Selects carry a drawn chevron in muted ink.
-- **Focus:** the border and a 1px ring go amber.
-- **Error / Disabled:** errors sit below in red with the cross icon and the message; disabled is 60% opacity with a not-allowed cursor.
+- **Style:** a 2px ink border on a Field White fill, square, 15px text, 8px by 12px padding. Selects use a drawn square-cap chevron.
+- **Focus:** the border turns blue and a 2px blue ring is added.
+- **Error / Disabled:** errors are 13px semibold live-red text with a drawn cross icon under the field. Disabled is 60% opacity with a not-allowed cursor.
 
 ### Navigation
-- **Header:** 56px bar, the LED wordmark at 26px on the left, the signed-in name and a ghost Sign out on the right, one rule below.
-- **Tabs:** 14px condensed caps at 0.08em in muted ink. The active tab turns amber with a 2px amber underline that sits on the strip's rule.
+Tabs are 15px bold uppercase at 0.12em, sitting on a 3px ink base rule with 32px gaps. The active tab carries a 6px Poster Red bar across its top edge and full ink text. Inactive tabs use muted ink and turn to ink on hover. On phones the tab row scrolls horizontally with the scrollbar hidden, and the active tab scrolls itself into view.
 
 ### Notices and Toasts
-Inline messages carry an icon per tone (info, check, alert, cross). Only the title takes the tone colour; the body stays in warm white at 85% so a paragraph never shouts. Toasts stack top right on desktop and top centre on a phone.
-
-### Option Board (signature)
-The options on the phone are one ruled panel, never floating tiles. Each row is at least 64px tall with a fixed Letter Cell on the left and the option (Markdown and LaTeX) at 17px. Choosing lights the cell and gives the row the amber wash; nothing else moves. After submit or lock, unchosen rows go muted at 50%.
+Notices are flat wash blocks (blue, yellow or red wash), or a 3px ink outline for neutral. Each leads with its drawn icon. Toasts sit top right as solid blocks: black for a fact, yellow for a warning. They have no shadow.
 
 ### Letter Cell (signature)
-A fixed 2px-bordered square holding the option letter; the same mark means the same thing on every screen.
-- **Idle:** hollow, unlit-amber border, amber letter.
-- **Chosen:** lit amber, amber-ink letter.
-- **Correct:** green fill, board-black letter.
-- **Wrong:** red fill, board-black letter (this student's wrong answer only).
-- **Muted:** rule border, faint letter.
-Sizes: 24px (letter in Barlow Semi Condensed bold, 14px), 36px (22px LED), 64px (40px LED). The row's words ("Correct", "Your answer") carry the meaning too, so nothing depends on telling amber from green.
+The shape an option letter sits in: A red circle, B blue square, C yellow triangle, D black diamond, E red dome, F blue wedge. It comes at 26, 42 and 72px. Idle is a 3px outline in the letter's colour with an ink letter. Chosen, correct and wrong fill the shape and switch the letter to its "on" colour, crossfading over 200ms on cubic-bezier(0.16, 1, 0.3, 1). Muted keeps the letter's colour at 55% opacity. Bars and fills that follow an option use the letter's own colour.
+
+### Option Rows (signature)
+These are full-width rows ruled with 3px ink lines, at least 68px tall, rather than floating tiles. Choosing an option inverts its row to solid ink with paper text and fills the shape. On the projector reveal, the correct row gets a 6px top rule, black-weight text and the word "Correct" with a check. Other rows keep a 2px rule.
 
 ### Stops (signature)
-The quiz as a line of LED dots on a rail: delivered stops filled unlit amber, the current stop lit amber, upcoming stops hollow. The rail behind reached stops is unlit amber, ahead of them a rule. Captioned by a label such as "Question 1 of 5". Large size on the projector (20px dots, 3px border, 4px rail).
+Progress is a row of squares: delivered questions are solid ink, the current one is Poster Red, and upcoming ones are hollow ink outlines. The md size is 16px squares with a 2.5px border. The lg size is 28px squares with a 3px border. A square that changes state crossfades over 300ms.
 
-### Roll (signature)
-A changed value rolls over in place, character by character: each changed character drops into its cell from above (220ms, `cubic-bezier(0.16, 1, 0.3, 1)`) while unchanged characters hold still. The first render never animates, and reduced motion collapses it to an instant swap. Used for clocks, state words and ranks.
+### Clock Disc (signature)
+The outer ring is Poster Red (ink is the alternative tone) and drains clockwise to raised paper through a conic gradient as time runs out. The inner disc is Signal Red (live-red), because it carries the paper text: the seconds as a 900-weight numeral at 45% of the disc and a spaced "SEC" label at 8.5% of the disc, never below 12px. It is 128px on the phone and larger at hall scale.
 
-### Code Cells and Lamp
-Join codes show each character in its own fixed cell, the way a board shows a train number: 44px by 56px (34px LED) on the phone, 144px by 208px (150px LED) on the projector. Empty cells take a Rule border, filled ones Strong Rule, the entry cell an amber border with an amber caret bar. The Lamp is an 8px LED beside a state word: solid amber when live, hollow unlit amber when not, so the difference survives greyscale.
+### Code Cells
+A code is shown one character to a square cell. Filled cells are solid ink with paper characters. Empty cells are an ink outline. The cell taking the next character is outlined in red with a red caret bar. Cells are 46×60px with 3px borders, or 150×190px with 6px borders and 140px characters on the projector.
 
-### Verdict
-A 2px-bordered block over the tone's wash: check icon and "Correct" in green, cross and "Incorrect" in red, both 32px condensed caps; "No answer recorded" in muted ink at 22px with a line of explanation.
-
-### Icons
-Drawn SVG strokes at 2.25 weight, sized to 1em of the surrounding text, round caps and joins. Never Unicode glyphs, whose shapes differ on every phone.
+### Lamp, Wordmark, Loading
+The Lamp is a 10px circle beside a state word: solid red when live, a hollow ink ring when not, so it survives greyscale. The wordmark is a red circle, a blue square and a yellow triangle followed by "QUIZZR" in black weight. Loading shows three outlined shapes (a red circle, a blue square and a yellow triangle) that fill one after another with their colour on a 1.2s loop, above a spaced uppercase label.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** reserve Amber LED for the one live or actionable thing: the clock, the code, the lit stop, the chosen cell, the primary action.
-- **Do** set codes, numbers, clocks and the wordmark in Doto at 20px or larger, and everything else in Barlow or Barlow Semi Condensed.
-- **Do** write every state as a word in Barlow Semi Condensed caps, and pair every status with an icon and that word.
-- **Do** put options in one ruled panel with a fixed Letter Cell per row, using the five cell states exactly: idle hollow, chosen lit, correct green, wrong red, muted.
-- **Do** lay staff lists out as ruled boards with fixed columns and label column heads.
-- **Do** wrap projector surfaces in `.projector` so the quiet tones rise, and size the projector question by its length, never below 44px.
-- **Do** keep the join QR dark on light (board modules on warm white).
-- **Do** let a changing value roll over in its cell, and keep state changes to 150ms colour crossfades.
+- **Do** give every primary exactly one job: red for live, now or wrong; blue for act or correct; yellow for attention; black for structure.
+- **Do** keep each option letter's shape and colour identical on phone, projector and staff screens (A red circle, B blue square, C yellow triangle, D black diamond, E red dome, F blue wedge).
+- **Do** mark sections with heavy black rules (3px for sections, up to 10px for the projector frame) instead of boxes.
+- **Do** set heads, numbers, labels and buttons in heavy uppercase Jost, and reading text in plain sentence case.
+- **Do** pair every status colour with a word and a drawn icon.
+- **Do** animate shapes (fills crossfading, squares filling, the disc draining) and let numbers simply change.
+- **Do** anchor spacious screens with flat composition shapes bleeding off an edge, kept clear of readable text.
+- **Do** hold the projector to at least 44px questions and 32px options, and deepen faint ink and hairlines on the projector.
 
 ### Don't:
-- **Don't** set words, sentences or LaTeX in Doto, or use Doto below 20px. The small letter cell uses the condensed sans.
-- **Don't** add motion other than the roll: no `animate-pulse`, bounce, slide-ins or entrance animations.
-- **Don't** convey status by colour alone.
-- **Don't** lay options out as separate rounded tiles, or staff lists as card grids.
-- **Don't** put shadows on panels, rows, buttons or cells.
-- **Don't** use Unicode glyphs (check marks, crosses) as icons; use the drawn icon set.
-- **Don't** invert the QR code onto the dark board.
-- **Don't** introduce a second accent hue, or bring back the grey-card and indigo-button admin template.
+- **Don't** round corners. The only round things are true circles.
+- **Don't** use shadows, raised white cards or floating panels.
+- **Don't** introduce a colour outside paper, ink and the three primaries, or tint a primary to mean "less".
+- **Don't** put small text on full-strength Poster Red or on yellow-on-paper. Use the deepened tones.
+- **Don't** animate digits (no rolling, ticking or sliding numbers).
+- **Don't** use glyph characters (✓ ✗) for icons. Use the drawn SVG set.
+- **Don't** return to the retired indicator-board look (black board, amber LED, dot-matrix type) or the grey-card, indigo-button admin template.

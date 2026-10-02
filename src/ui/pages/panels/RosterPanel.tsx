@@ -135,7 +135,7 @@ export function RosterPanel({ courseId, canManage }: { courseId: string; canMana
               type="checkbox"
               checked={showRemoved}
               onChange={(e) => setShowRemoved(e.target.checked)}
-              className="rounded border-line-strong"
+              className="border-line-strong"
             />
             Show removed
           </label>
@@ -350,8 +350,8 @@ function CsvUpload({
               if (file) parseFile(file)
             }}
             className={[
-              'rounded-card border border-dashed px-6 py-10 text-center transition-colors',
-              dragging ? 'border-accent bg-accent-wash' : 'border-line-strong',
+              'border-[3px] border-dashed px-6 py-10 text-center transition-colors duration-150',
+              dragging ? 'border-action bg-action-wash' : 'border-ink',
             ].join(' ')}
           >
             <p className="text-sm text-ink-muted">Drop a CSV here</p>
@@ -391,7 +391,7 @@ function CsvUpload({
               </Notice>
             )}
 
-            <div className="max-h-80 overflow-y-auto rounded-card border border-line">
+            <div className="max-h-80 overflow-y-auto border border-line">
               <Table head={['Row', 'Name', 'BITS ID', 'Resolved email', 'Status']}>
                 {preview.rows.map((row) => (
                   <tr key={row.rowNumber} className="data-row">

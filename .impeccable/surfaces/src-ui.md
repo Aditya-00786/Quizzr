@@ -5,22 +5,22 @@ primary_target: "src/ui"
 related_targets: []
 ---
 
-Scope: every Quizzr surface (student phone join + live session + history, staff admin, live control, projector). Visitor mode: Operate. Replacement world; the old grey-card/indigo look is anti-reference.
+Scope: every Quizzr surface (student phone join + live session + history, staff admin, live control, projector). Visitor mode: Operate. Replacement world: the Station Indicator Board world (black board, amber LED, dot-matrix) is retired and is now anti-reference, as is the grey-card/indigo admin template.
 
 Audience and job: students answering under a countdown one-handed; staff running a session in front of a room; a room reading a projector from 15 m.
 
-Constraints: clean and minimal; not generic SaaS; not austere/clinical; WCAG AA; question >=44px and options >=32px on the projector; phone bundle 250 KB gz.
+Constraints: not generic SaaS; not childish; bold, colourful and mature; WCAG AA; question >=44px and options >=32px on the projector; phone bundle 250 KB gz. User pinned the direction from a gallery of ~25 explored worlds (the bau-* boards on the Design Directions canvas are the reference). Staff screens get the full Bauhaus treatment too (user's answer). Motion is shape-led, numbers simply change (user's answer).
 
 ## Direction contract
 
-THESIS: A session is a departure on a station indicator board: one board read by a whole hall at once. Refuses the category default of white cards, rounded option tiles and an indigo button.
+THESIS: A quiz is a Bauhaus composition: primary shapes and heavy black rules organise every screen, and each answer letter owns one shape and one colour everywhere it appears. Refuses the category default of rounded white cards, soft shadows and one brand-blue button.
 
-OWN-WORLD: Matte black board (#0d0c0a) with slightly raised panels, ruled rows and fixed columns, no cards-with-shadows. Amber LED (#ffb200) is the only accent: live state, codes, clocks, the primary action. Warm white (#f3efe6) for prose; green LED for right, red LED for wrong, always with an icon and a word. Doto dot-matrix only for codes, numbers, clocks and the wordmark at >=20px; Barlow / Barlow Semi Condensed for everything read. Option letters sit in fixed LED cells: hollow unchosen, lit chosen, green/red after reveal. Questions are stops on one line: delivered dim, current lit, upcoming hollow.
+OWN-WORLD: Warm paper ground (#f1efe9), black ink (#151515), red, blue and yellow as the only colours, each with a job. Jost, geometric, set heavy and uppercase for heads, numbers and buttons. Option letters are shapes: A circle red, B square blue, C triangle yellow, D diamond black; outlined when idle, filled when chosen or correct. Structure is 3px black rules and 8–10px black bars, square corners everywhere, no shadows. Large flat circles, squares and triangles anchor the composition at the edges. Progress is a row of squares: delivered black, current red, upcoming hollow. The clock is a red disc.
 
-STORY: Students recognise the board at a glance, know which stop they are at and what state they are in, and act with one thumb. Staff see the same board with more rows.
+STORY: Students read the shape of their answer before its text, always know their state (choosing, submitted, waiting, right, wrong) in a word and an icon, and act with one thumb. Staff see the same grammar with more rows.
 
-FIRST VIEWPORT: Student phone mid-question: amber header row with course code and quiz title, stop line, amber dot-matrix countdown at top right; four full-width option rows with LED letter cells; a full-width amber Submit bar in the thumb zone, disabled until an option is lit.
+FIRST VIEWPORT: Student phone mid-question: small caps course line at top, a huge black "Q3" with the progress squares beneath, a red disc countdown top right, four full-width option rows ruled in black with their letter shapes, the chosen row inverted to black, a full-width blue Submit bar in the thumb zone, disabled until a shape is filled.
 
-FORM: Station indicator board, own list position 4 of 7, seed key b3cede7a. Raises: character roll as the single motion grammar (split-flap); questions as stops (transit); tabular numerals everywhere (darkroom); one monumental grotesk owning the projector question (alphabet storm).
+FORM: Bauhaus (the user's pinned choice; it beats the roll), seed key a0f56cd1. Raises: one fixed colour language where each hue means exactly one thing, never decoration (orienteering map); one geometry family drives layout, letters and state together (guide map).
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance

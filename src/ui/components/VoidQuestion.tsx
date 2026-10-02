@@ -74,7 +74,7 @@ export function VoidQuestion({
   const failed = act.data && !act.data.ok ? act.data : null
 
   return (
-    <div className="w-full space-y-3 rounded-card border border-line bg-surface-sunken p-4">
+    <div className="w-full space-y-3 border-t-[6px] border-ink bg-surface-raised p-4">
       <p className="text-sm font-medium">
         {isVoided ? 'Un-void' : 'Void'} question {questionNumber}
       </p>
@@ -102,7 +102,7 @@ export function VoidQuestion({
             type="checkbox"
             checked={propagate}
             onChange={(e) => setPropagate(e.target.checked)}
-            className="mt-0.5 rounded border-line-strong"
+            className="mt-0.5 h-4 w-4 rounded-none border-2 border-ink"
           />
           <span>
             <span className="font-medium">

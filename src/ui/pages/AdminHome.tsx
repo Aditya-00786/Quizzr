@@ -16,10 +16,9 @@ import {
   Field,
   Input,
   Notice,
-  PageHeader,
 } from '../components/primitives.tsx'
 import { AdminShell } from '../components/AdminShell.tsx'
-import { Lamp } from '../components/board.tsx'
+import { LetterCell, Shape } from '../components/board.tsx'
 import { LoadingScreen } from '../auth/AuthProvider.tsx'
 
 const ROLE_LABEL: Record<MyCourse['role'], string> = {
@@ -61,19 +60,20 @@ export function AdminHome() {
 
   return (
     <AdminShell>
-      <PageHeader
-        title="Courses"
-        actions={
-          !creating &&
-          mayCreate.data && (
-            <Button variant="primary" onClick={() => setCreating(true)}>
-              New course
-            </Button>
-          )
-        }
-      >
-        Courses you own, co-teach, or assist.
-      </PageHeader>
+      {/* The one big heading in the admin, with its yellow disc: this is the
+          front door. Every other page uses the standard header. */}
+      <header className="relative mb-12 flex flex-wrap items-end justify-between gap-6 pt-4">
+        <Shape kind="circle" colour="yellow" size={180} className="absolute -top-6 right-0 hidden md:block" />
+        <div className="relative">
+          <h1 className="display text-[64px] sm:text-[96px]">Courses</h1>
+          <p className="mt-4 text-[16px] text-ink-muted">Courses you own, co-teach, or assist.</p>
+        </div>
+        {!creating && mayCreate.data && (
+          <Button variant="primary" className="relative md:mr-[232px]" onClick={() => setCreating(true)}>
+            New course
+          </Button>
+        )}
+      </header>
 
       {courses.error && (
         <Notice tone="bad" title="Could not load courses" className="mb-4">
@@ -109,11 +109,11 @@ export function AdminHome() {
           </EmptyState>
         </Card>
       ) : (
-        // A departure board, not a grid of tiles: one ruled row per course, the
-        // code lit on the left the way a board lists a train number, and the
-        // columns lining up so twelve courses can be compared at a glance.
-        <div className="card overflow-hidden">
-          <div className="hidden grid-cols-[11rem,1fr,8rem,6rem,6rem,11rem] gap-4 border-b border-line px-5 py-2.5 md:grid">
+        // Rows, not a grid of tiles: one heavy-ruled row per course, its shape
+        // and code on the left, and the columns lining up so twelve courses can
+        // be compared at a glance.
+        <div>
+          <div className="hidden grid-cols-[11rem,1fr,8rem,6rem,6rem,13rem] gap-4 pb-2.5 md:grid">
             <span className="board-label">Code</span>
             <span className="board-label">Course</span>
             <span className="board-label">Your role</span>
@@ -121,35 +121,37 @@ export function AdminHome() {
             <span className="board-label text-right">Students</span>
             <span className="board-label">Waiting</span>
           </div>
-          <ul>
-            {(courses.data ?? []).map((course) => (
-              <li key={course.course_id} className="border-t border-line first:border-t-0">
+          <ul className="border-b-[3px] border-ink">
+            {(courses.data ?? []).map((course, i) => (
+              <li key={course.course_id} className="border-t-[3px] border-ink">
                 <Link
                   to={`/admin/courses/${course.course_id}`}
-                  className="grid grid-cols-[1fr,auto] items-center gap-x-4 gap-y-1 px-5 py-4 transition-colors hover:bg-surface-raised md:grid-cols-[11rem,1fr,8rem,6rem,6rem,11rem]"
+                  className="grid grid-cols-[1fr,auto] items-center gap-x-4 gap-y-1.5 px-1 py-5 transition-colors duration-150 hover:bg-surface-raised md:min-h-[84px] md:grid-cols-[11rem,1fr,8rem,6rem,6rem,13rem] md:py-3"
                 >
-                  <span className="led whitespace-nowrap text-[20px] text-accent">{course.course_code}</span>
-                  <span className="col-span-2 min-w-0 truncate font-cond text-lg font-semibold md:col-span-1">
+                  <span className="flex items-center gap-3">
+                    <LetterCell letter={'ABC'[i % 3]!} state="chosen" size="sm" />
+                    <span className="whitespace-nowrap text-[17px] font-bold">{course.course_code}</span>
+                  </span>
+                  <span className="col-span-2 min-w-0 text-[22px] font-bold leading-tight md:col-span-1">
                     {course.course_name}
                   </span>
-                  <span className="text-[14px] text-ink-muted">{ROLE_LABEL[course.role]}</span>
-                  <span className="text-right text-[15px]">
-                    {course.section_count}
-                    <span className="text-ink-faint md:hidden"> sections</span>
+                  <span className="text-[15px] text-ink-muted">{ROLE_LABEL[course.role]}</span>
+                  <span className="text-right">
+                    <span className="led text-[26px]">{course.section_count}</span>
+                    <span className="text-[14px] text-ink-muted md:hidden"> sections</span>
                   </span>
-                  <span className="text-right text-[15px]">
-                    {course.roster_count}
-                    <span className="text-ink-faint md:hidden"> students</span>
+                  <span className="text-right">
+                    <span className="led text-[26px]">{course.roster_count}</span>
+                    <span className="text-[14px] text-ink-muted md:hidden"> students</span>
                   </span>
-                  <span className="col-span-2 md:col-span-1">
+                  <span className="col-span-2 md:col-span-1 md:pl-6">
                     {course.pending_requests > 0 ? (
-                      <span className="inline-flex items-center gap-2 text-[14px] text-accent">
-                        <Lamp on />
+                      <span className="inline-flex items-center bg-warn-fill px-2.5 py-1 text-[14px] font-bold text-ink">
                         {course.pending_requests} access{' '}
                         {course.pending_requests === 1 ? 'request' : 'requests'}
                       </span>
                     ) : (
-                      <span className="hidden text-[14px] text-ink-faint md:inline">None</span>
+                      <span className="hidden text-[15px] text-ink-muted md:inline">—</span>
                     )}
                   </span>
                 </Link>

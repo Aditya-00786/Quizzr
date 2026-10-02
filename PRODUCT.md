@@ -40,9 +40,10 @@ A graded instrument, not a game. The question appears only on the projector and 
 ## Brand Commitments
 
 - Quizzr is its own brand; no BITS logo or colours required.
-- Clean and minimal (the user's standing instruction for every surface).
-- Must not read as a generic SaaS dashboard: the stock admin-template look of grey cards and indigo buttons is roughly what the current UI is, and it is what the redesign replaces.
-- Must not be austere or clinical: minimal must still feel warm and finished, especially to students.
+- Bold, colourful and mature: confident colour and form, never childish or toy-like. The audience is university students, but the look need not borrow from campus life.
+- The chosen direction is Bauhaus: primary colours, geometric shapes and heavy black rules on paper, applied to every surface (phone, projector and staff). DESIGN.md holds the system.
+- Must not read as a generic SaaS dashboard: no stock admin template of grey cards and indigo buttons.
+- Must not be austere or clinical: it should feel warm and finished, especially to students.
 - Game-show energy and dark mode were offered as things to avoid and were not chosen, so neither is ruled out.
 
 ## Evidence on Hand

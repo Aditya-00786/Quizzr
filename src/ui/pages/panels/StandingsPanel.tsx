@@ -248,11 +248,11 @@ export function StandingsPanel({
                         <tr key={`cutoff-${row.studentId}`}>
                           <td colSpan={7} className="px-5 py-1">
                             <div className="flex items-center gap-3">
-                              <span className="h-px flex-1 bg-accent" />
-                              <span className="text-xs font-medium uppercase tracking-wide text-accent">
+                              <span className="h-[3px] flex-1 bg-shape-red" />
+                              <span className="text-xs font-bold uppercase tracking-[0.16em] text-accent">
                                 cutoff — top {cutoff}
                               </span>
-                              <span className="h-px flex-1 bg-accent" />
+                              <span className="h-[3px] flex-1 bg-shape-red" />
                             </div>
                           </td>
                         </tr>

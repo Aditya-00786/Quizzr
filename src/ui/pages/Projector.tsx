@@ -45,7 +45,7 @@ import {
 import { formatClock, useCountdown, useServerClock } from '../hooks/useServerClock.ts'
 import { MarkdownMath, preloadMathFonts } from '../components/MarkdownMath.tsx'
 import { cx } from '../components/primitives.tsx'
-import { CodeCells, Icon, LetterCell, Roll, Stops } from '../components/board.tsx'
+import { ClockDisc, CodeCells, Icon, LetterCell, Roll, Shape, Stops, letterColour } from '../components/board.tsx'
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
 const IDLE_LOCK_MS = 30 * 60 * 1000
@@ -146,9 +146,7 @@ function ProjectorView({ sessionId }: { sessionId: string }) {
     return (
       <Stage>
         <Centred>
-          <span className="font-cond text-5xl font-semibold uppercase tracking-[0.1em] text-ink-muted">
-            Connecting
-          </span>
+          <Waiting label="Connecting" />
         </Centred>
       </Stage>
     )
@@ -158,8 +156,8 @@ function ProjectorView({ sessionId }: { sessionId: string }) {
     return (
       <Stage>
         <Centred>
-          <p className="font-cond text-6xl font-semibold">Session closed</p>
-          <p className="mt-5 text-3xl text-ink-muted">Reload to show it again.</p>
+          <p className="display text-[96px]">Session closed</p>
+          <p className="mt-6 text-3xl text-ink-muted">Reload to show it again.</p>
         </Centred>
       </Stage>
     )
@@ -172,19 +170,26 @@ function ProjectorView({ sessionId }: { sessionId: string }) {
     case 'LOBBY':
       return <Lobby session={session} joined={answered.participants} />
 
-    case 'QUESTION_ACTIVE':
+    case 'QUESTION_ACTIVE': {
       if (!current) return <Stage><Centred><Waiting /></Centred></Stage>
+      const window_ =
+        session.deadlineAt && session.questionStartedAt
+          ? Date.parse(session.deadlineAt) - Date.parse(session.questionStartedAt)
+          : 0
       return (
         <Stage>
           <BoardHeader
             session={session}
             total={total}
             clock={
-              <Roll
-                value={formatClock(remainingMs)}
-                className="led text-[8.5rem] text-accent"
+              <ClockDisc
+                seconds={formatClock(remainingMs)}
+                fraction={remainingMs !== null && window_ > 0 ? remainingMs / window_ : null}
+                size={312}
+                label="seconds"
               />
             }
+            hero
           />
           {/* The question and nothing else. The options are on the phones, and
               splitting them this way is what makes being in the room matter: a
@@ -193,7 +198,7 @@ function ProjectorView({ sessionId }: { sessionId: string }) {
               It also buys legibility. With the option list gone the question has
               the whole board, which is the thing §13 needs readable at 15 m. */}
           <div className="flex min-h-0 flex-1 items-center">
-            <div className={cx('font-cond font-bold', questionSize(current.snapshot.textMd))}>
+            <div className={cx('font-bold tracking-[-0.01em]', questionSize(current.snapshot.textMd))}>
               <MarkdownMath source={current.snapshot.textMd} block />
             </div>
           </div>
@@ -204,6 +209,7 @@ function ProjectorView({ sessionId }: { sessionId: string }) {
           </Footer>
         </Stage>
       )
+    }
 
     case 'SHOWING_STATS': {
       if (!current) return <Stage><Centred><Waiting /></Centred></Stage>
@@ -211,30 +217,44 @@ function ProjectorView({ sessionId }: { sessionId: string }) {
       const most = Math.max(1, ...Object.values(payload?.distribution ?? { x: 1 }))
       return (
         <Stage>
+          {/* The answers are out: the clock's corner takes a yellow disc,
+              bleeding off the edge, where the red one stood. */}
+          <Shape kind="circle" colour="yellow" size={300} className="absolute -right-20 -top-20" />
           <BoardHeader session={session} total={total} clock={null} />
           {payload?.voided ? (
             <Centred>
-              <p className="flex items-center gap-6 font-cond text-projector-q font-semibold text-warn">
+              <p className="display flex items-center gap-6 text-projector-q">
                 <Icon name="alert" />
                 Question voided
               </p>
-              <p className="mt-5 text-3xl text-ink-muted">It scores nothing and counts for no one.</p>
+              <p className="mt-6 text-3xl text-ink-muted">It scores nothing and counts for no one.</p>
             </Centred>
           ) : (
             <>
-              <div className="max-w-[48ch] font-cond text-[2.5rem] font-medium leading-tight text-ink-muted">
+              {/* The question again, at the 44px projector floor (§13), with
+                  the answers straight under it. Only a question too long for
+                  the board gives up height — the answers and the footer never
+                  do. */}
+              <div className="min-h-0 max-w-[60ch] shrink overflow-hidden text-[2.75rem] font-medium leading-snug text-ink-muted">
                 <MarkdownMath source={current.snapshot.textMd} block />
               </div>
-              <ul className="mt-10 space-y-5">
+              <ul className="mt-8 shrink-0">
                 {current.snapshot.options.map((option, i) => {
                   const count = payload?.distribution[option.optionId] ?? 0
                   const isCorrect = payload?.correctOptionIds.includes(option.optionId) ?? false
+                  const letter = OPTION_LETTERS[i] ?? '?'
                   return (
-                    <li key={option.optionId} className="flex items-center gap-6">
+                    <li
+                      key={option.optionId}
+                      className={cx(
+                        'grid min-h-[5.5rem] grid-cols-[5.5rem,minmax(0,28rem),minmax(0,1fr),7.5rem,14rem] items-center gap-6 py-1.5',
+                        isCorrect ? 'border-t-[6px] border-ink' : 'border-t-2 border-ink',
+                      )}
+                    >
                       <LetterCell
-                        letter={OPTION_LETTERS[i] ?? '?'}
-                        // Hollow-but-lit, not muted: from the back row a
-                        // faint letter is no letter, and "which one was C"
+                        letter={letter}
+                        // Outlined but in full colour, not muted: from the back
+                        // row a faint letter is no letter, and "which one was C"
                         // is the question the room is asking.
                         state={isCorrect ? 'correct' : 'idle'}
                         size="lg"
@@ -244,56 +264,34 @@ function ProjectorView({ sessionId }: { sessionId: string }) {
                           where no two phones agree on what B was — and now that
                           the options are not on the board during the question
                           either, this is the room's only sight of them. */}
-                      <span
-                        className={cx(
-                          'w-2/5 shrink-0 text-projector-o font-medium',
-                          isCorrect ? 'text-ink' : 'text-ink-muted',
-                        )}
-                      >
+                      <span className={cx('text-projector-o', isCorrect ? 'font-black' : 'font-medium')}>
                         <MarkdownMath source={option.textMd} />
                       </span>
-                      <span className="h-20 flex-1 overflow-hidden bg-surface">
+                      <span className="h-11 bg-surface-raised">
                         <span
-                          className={cx(
-                            'flex h-full items-center justify-center',
-                            // The wrong fills stay a step down, so the most
-                            // popular wrong answer never outshines the right one.
-                            isCorrect ? 'bg-good' : 'bg-line-strong',
-                          )}
-                          // A minimum in rem, not per cent: what has to fit is
-                          // the number, whose size is fixed, while a percentage
-                          // floor means something different on a 1080p projector
-                          // than on a laptop. At zero this leaves a short bar
-                          // with the 0 centred in it.
-                          style={{ width: `${(count / most) * 100}%`, minWidth: '6rem' }}
-                        >
-                          {/* Board-black on green (10:1), warm white on the
-                              grey fill (5.2:1): both read from the back row. */}
-                          <span
-                            className={cx(
-                              'led text-[3.5rem]',
-                              isCorrect ? 'text-surface-sunken' : 'text-ink',
-                            )}
-                          >
-                            {count}
-                          </span>
-                        </span>
+                          className="block h-full transition-[width] duration-500 ease-out"
+                          // Each bar in its letter's own flat colour. The right
+                          // answer is told apart by its row — the heavy rule,
+                          // the bold text and the word Correct — never by
+                          // fading the others into tints the world does not have.
+                          style={{
+                            width: `${(count / most) * 100}%`,
+                            minWidth: count > 0 ? '0.75rem' : 0,
+                            background: letterColour(letter),
+                          }}
+                        />
                       </span>
+                      <span className="led text-right text-[4.5rem]">{count}</span>
                       {/* The tick slot is always present, empty when the option
-                          is wrong. Rendering it only on the correct row made
-                          that row's flex-1 track narrower by the tick and its
-                          gap — so two options on one vote each drew visibly
-                          different bars, and the correct one looked like it had
-                          fewer. Reserving the space keeps every track the same
-                          width, which is what makes the lengths comparable at
-                          all. */}
+                          is wrong, so every bar's track is the same width and the
+                          lengths are comparable at all. */}
                       <span
                         aria-hidden={!isCorrect}
-                        className="flex w-56 shrink-0 items-center gap-3 font-cond text-4xl font-bold uppercase tracking-[0.06em] text-good"
+                        className="flex items-center gap-3 text-[1.75rem] font-bold uppercase tracking-[0.16em]"
                       >
                         {isCorrect && (
                           <>
-                            <Icon name="check" className="text-5xl" />
+                            <Icon name="check" className="text-[2.75rem]" />
                             Correct
                           </>
                         )}
@@ -316,11 +314,17 @@ function ProjectorView({ sessionId }: { sessionId: string }) {
         <Stage>
           <BoardHeader session={session} total={total} clock={null} />
           <Centred>
-            <p className="board-label text-3xl">Next question in</p>
-            <Roll
-              value={formatClock(transition.remainingMs)}
-              className="led mt-8 text-[18rem] text-accent"
+            <ClockDisc
+              seconds={formatClock(transition.remainingMs)}
+              fraction={
+                transition.remainingMs !== null && session.transitionMs > 0
+                  ? transition.remainingMs / session.transitionMs
+                  : null
+              }
+              size={420}
+              label={null}
             />
+            <p className="mt-10 text-[2rem] font-bold uppercase tracking-[0.16em]">Until the next question</p>
           </Centred>
         </Stage>
       )
@@ -329,17 +333,19 @@ function ProjectorView({ sessionId }: { sessionId: string }) {
     case 'ENDED':
       return (
         <Stage>
-          <div className="mb-10 flex items-baseline justify-between gap-8 border-b-2 border-line pb-6">
-            <h1 className="font-cond text-6xl font-semibold">
+          <div className="mb-8 flex items-baseline gap-8">
+            <h1 className="display text-[6rem]">
               {session.state === 'ENDED' ? 'Final standings' : 'Leaderboard'}
             </h1>
-            <span className="font-cond text-3xl font-medium text-ink-muted">{session.quizTitle}</span>
+            <span className="truncate text-[1.5rem] font-bold uppercase tracking-[0.16em] text-ink-muted">
+              {session.quizTitle}
+            </span>
           </div>
           <Podium rows={leaders} />
           {/* Stated on the projector deliberately: without it a student
               screenshots a board that later changes (§6.6). */}
           <Footer>
-            <span className="text-2xl text-ink-faint">
+            <span className="text-[1.5rem] font-bold uppercase tracking-[0.16em] text-ink-muted">
               Provisional — the published standing is the authoritative one
             </span>
           </Footer>
@@ -351,7 +357,7 @@ function ProjectorView({ sessionId }: { sessionId: string }) {
         <Stage>
           <BoardHeader session={session} total={total} clock={null} />
           <Centred>
-            <p className="flex items-center gap-8 font-cond text-[8rem] font-semibold leading-none text-ink-muted">
+            <p className="display flex items-center gap-10 text-[8rem]">
               <Icon name="pause" className="text-accent" />
               Paused
             </p>
@@ -363,9 +369,7 @@ function ProjectorView({ sessionId }: { sessionId: string }) {
       return (
         <Stage>
           <Centred>
-            <p className="font-cond text-6xl font-semibold">
-              Session {session.state.toLowerCase()}
-            </p>
+            <p className="display text-[96px]">Session {session.state.toLowerCase()}</p>
           </Centred>
         </Stage>
       )
@@ -376,43 +380,55 @@ function Lobby({ session, joined }: { session: LiveSession; joined: number }) {
   const joinUrl = `${window.location.origin}/join/${session.joinCode}`
 
   return (
-    <Stage>
-      <div className="grid h-full grid-cols-[1fr,auto] gap-20">
-        <div className="flex flex-col">
-          <p className="font-cond text-4xl font-medium text-ink-muted">{session.quizTitle}</p>
-          <h1 className="mt-2 font-cond text-7xl font-semibold">{session.sectionName}</h1>
+    <div className="projector relative flex h-screen w-screen overflow-hidden bg-paper text-ink">
+      {/* The left third is a blue field carrying the section's name; a yellow
+          disc laid over its lower edge holds the two halves together. */}
+      <div className="relative flex w-[33%] shrink-0 flex-col bg-shape-blue px-16 py-14 text-paper">
+        <h1 className="display text-[7.5rem]">{session.sectionName}</h1>
+        <p className="mt-6 text-[1.75rem] font-bold leading-snug">{session.quizTitle}</p>
+      </div>
+      <Shape
+        kind="circle"
+        colour="yellow"
+        size={380}
+        className="absolute bottom-[-150px] left-[calc(33%-300px)]"
+      />
 
-          <p className="board-label mt-20 text-3xl">Join code</p>
-          <CodeCells value={session.joinCode} size="xl" align="start" className="mt-6" />
-          <span className="sr-only">{session.joinCode}</span>
+      <div className="relative flex min-w-0 flex-1 flex-col px-20 py-14">
+        <div className="flex items-start gap-16">
+          <div>
+            <CodeCells value={session.joinCode} size="xl" align="start" className="w-[486px] flex-wrap" />
+            <span className="sr-only">Join code {session.joinCode}</span>
+            <p aria-hidden="true" className="mt-6 text-[1.75rem] font-bold uppercase tracking-[0.16em]">Join code</p>
+          </div>
 
-          <div className="mt-auto flex items-baseline gap-5">
-            <Roll value={String(joined)} className="led text-[7rem] text-accent" />
-            <span className="font-cond text-5xl font-medium text-ink-muted">joined</span>
+          <div className="flex flex-col items-start">
+            {/* The code stays dark-on-light. Phone cameras read an inverted QR
+                code unreliably, and a failed scan in a hall of sixty is sixty
+                people typing the code instead. */}
+            <div className="border-[6px] border-ink bg-paper p-4">
+              <QRCodeSVG value={joinUrl} size={300} level="M" bgColor="#f1efe9" fgColor="#151515" />
+            </div>
+            <p className="mt-6 max-w-[22rem] text-[1.5rem] leading-snug text-ink-muted">
+              Scan, or go to <span className="font-bold text-ink">{window.location.host}</span> and enter
+              the code
+            </p>
           </div>
         </div>
 
-        <div className="flex flex-col items-center justify-center">
-          {/* The code stays dark-on-light. Phone cameras read an inverted QR
-              code unreliably, and a failed scan in a hall of sixty is sixty
-              people typing the code instead. */}
-          <div className="rounded-card bg-ink p-7">
-            <QRCodeSVG value={joinUrl} size={360} level="M" bgColor="#f3efe6" fgColor="#0d0c0a" />
-          </div>
-          <p className="mt-7 max-w-sm text-center text-2xl text-ink-muted">
-            Scan, or go to <span className="text-ink">{window.location.host}</span> and enter the
-            code
-          </p>
+        <div className="mt-auto flex items-baseline gap-6 border-t-[10px] border-ink pt-6">
+          <Roll value={String(joined)} className="led text-[7rem]" />
+          <span className="text-[2.5rem] font-bold uppercase tracking-[0.04em]">joined</span>
         </div>
       </div>
-    </Stage>
+    </div>
   )
 }
 
 function Stage({ children }: { children: React.ReactNode }) {
   return (
-    <div className="projector flex h-screen w-screen flex-col bg-surface-sunken px-16 py-12 text-ink">
-      <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+    <div className="projector relative flex h-screen w-screen flex-col overflow-hidden bg-paper px-[4.5rem] py-12 text-ink">
+      <div className="relative flex min-h-0 flex-1 flex-col">{children}</div>
     </div>
   )
 }
@@ -421,63 +437,79 @@ function Centred({ children }: { children: React.ReactNode }) {
   return <div className="flex flex-1 flex-col items-center justify-center text-center">{children}</div>
 }
 
-function Waiting() {
+/** Waiting, in the world's grammar: the three shapes filling in turn. */
+function Waiting({ label = 'Loading' }: { label?: string }) {
   return (
-    <span className="font-cond text-5xl font-semibold uppercase tracking-[0.1em] text-ink-muted">
-      Loading
+    <span role="status" className="flex flex-col items-center gap-8">
+      <span aria-hidden="true" className="flex items-end gap-5">
+        <span className="h-14 w-14 rounded-full border-[6px] border-shape-red animate-[shape-fill-red_1.2s_ease-out_infinite]" />
+        <span className="h-14 w-14 border-[6px] border-shape-blue animate-[shape-fill-blue_1.2s_ease-out_infinite]" />
+        <svg viewBox="0 0 20 20" className="h-14 w-14 animate-[shape-fill-yellow-svg_1.2s_ease-out_infinite]"><path d="M10 1.5L18.5 18.5H1.5z" fill="currentColor" stroke="#f2b91d" strokeWidth={2} /></svg>
+      </span>
+      <span className="text-[2.5rem] font-bold uppercase tracking-[0.16em] text-ink-muted">{label}</span>
     </span>
   )
 }
 
 /**
- * The board's top row: which quiz, how far along it is, and — while a question
- * is open — the clock. The stop line is the same one every phone in the room
- * shows, at the size the back row needs.
+ * The board's top row: the question number shouted with its row of squares,
+ * which quiz and section underneath, and — while a question is open — the clock
+ * disc. A heavy black bar closes it off.
+ *
+ * `hero` is the open question, where the number and the clock are the two
+ * things the room reads; the stats screen uses the compact row so the answers
+ * get the height.
  */
 function BoardHeader({
   session,
   total,
   clock,
+  hero = false,
 }: {
   session: LiveSession
   total: number
   clock: React.ReactNode
+  hero?: boolean
 }) {
   const index = session.currentIndex
   return (
-    // Fixed height, clock or no clock, so the board's top row sits in the same
-    // place in every state and the room's eyes do not have to find it again.
-    <div className="mb-10 flex h-[10.5rem] shrink-0 items-end gap-12 border-b-2 border-line pb-6">
-      <div className="min-w-0 flex-1">
-        <p className="flex items-baseline gap-5 font-cond text-3xl font-semibold uppercase tracking-[0.08em] text-ink-muted">
-          {index !== null && (
-            <span>
-              Question <span className="text-ink">{index + 1}</span> of {total}
-            </span>
-          )}
-          <span className="truncate text-ink-faint">{session.quizTitle}</span>
-        </p>
-        <Stops total={total} current={index} size="lg" className="mt-5" />
+    <div className="mb-10 shrink-0">
+      <div className={cx('flex items-start justify-between gap-12', hero ? 'h-[20rem]' : 'h-[13.5rem]')}>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-10">
+            {index !== null && (
+              <span className={cx('display', hero ? 'text-[11.25rem]' : 'text-[9rem]')}>
+                <span className="sr-only">Question </span>Q{index + 1}
+                <span className="sr-only"> of {total}</span>
+              </span>
+            )}
+            <Stops total={total} current={index} size="lg" />
+          </div>
+          <p className="mt-5 truncate text-[1.5rem] font-bold uppercase tracking-[0.16em]">
+            {session.quizTitle} · {session.sectionName}
+          </p>
+        </div>
+        {/* The clock's slot is kept whenever the row is hero-sized, so nothing
+            on the top row moves while a question is open. */}
+        <div className={cx('flex shrink-0 justify-end', hero ? 'w-[19.5rem]' : 'w-0')}>{clock}</div>
       </div>
-      {/* The clock's slot is kept in every state, so the stop line is the same
-          length whether a question is open or not. */}
-      <div className="flex w-[15rem] shrink-0 justify-end">{clock}</div>
+      <span aria-hidden="true" className="block h-2.5 bg-ink" />
     </div>
   )
 }
 
-/** How many of the room have answered, as a count and a filling rule. */
+/** How many of the room have answered, as a count and a filling bar. */
 function AnsweredMeter({ answered, of }: { answered: number; of: number }) {
   const fraction = of > 0 ? Math.min(1, answered / of) : 0
   return (
     <div className="flex items-center gap-8">
-      <span className="flex shrink-0 items-baseline gap-4">
-        <Roll value={String(answered)} className="led text-6xl text-accent" />
-        <span className="font-cond text-3xl font-medium text-ink-muted">of {of} answered</span>
+      <span className="flex shrink-0 items-baseline gap-5">
+        <Roll value={String(answered)} className="led text-[4.5rem] text-shape-blue" />
+        <span className="text-[1.5rem] font-bold uppercase tracking-[0.16em]">of {of} answered</span>
       </span>
-      <span className="h-3 flex-1 bg-line" aria-hidden="true">
+      <span className="h-5 flex-1 bg-surface-raised" aria-hidden="true">
         <span
-          className="block h-full bg-accent transition-[width] duration-300"
+          className="block h-full bg-shape-blue transition-[width] duration-500 ease-out"
           style={{ width: `${fraction * 100}%` }}
         />
       </span>
@@ -486,7 +518,7 @@ function AnsweredMeter({ answered, of }: { answered: number; of: number }) {
 }
 
 /**
- * Top three on steps, the remainder as rows.
+ * The top three as the three shapes, the remainder as rows beside them.
  *
  * The split is core/podium.ts, because the tie cases are what make it more than
  * a slice: two students on equal points are both rank 1 and nobody is rank 2, so
@@ -501,62 +533,56 @@ function Podium({ rows }: { rows: LeaderboardRow[] }) {
   if (crowded || steps.length === 0) return <LeaderRows rows={rows} from={1} />
 
   return (
-    <div className="mt-2 flex flex-1 flex-col">
-      {/* Fixed-width steps on a base rule exactly as wide as they are, so a
-          board with one or two finishers still reads as steps rather than a
-          banner across the screen. 26rem a step is 416px: "Venkataraman
-          Subramanian" wraps to two centred lines instead of overflowing. */}
-      <div className="flex justify-center">
-        <div className="flex items-end gap-8 border-b-[3px] border-accent-dim">
-          {podiumDisplayOrder(steps).map((step) => (
-            <div key={step.rank} className="flex w-[26rem] min-w-0 flex-col items-center">
-              {/* Names above the block, so the tallest step does not push its own
-                  label off the top of the board. */}
-              <div className="mb-5 w-full text-center">
-                {/* Two things keep a long name centred over its step.
-                    The column is flex-1 rather than w-1/4, so the three steps use
-                    the whole board instead of 75% of it — at 1280 that is 360px a
-                    step rather than 180, and "Venkataraman" (197px at this size)
-                    fits on one line instead of overflowing.
-                    And break-words as a backstop: a line WIDER than its box cannot
-                    be centred — it overflows to the right — so a name that still
-                    does not fit must break rather than sit off-centre. It only
-                    triggers when the word genuinely cannot fit. */}
-                {step.entries.map((entry) => (
-                  <p
-                    key={entry.displayName}
-                    className="break-words font-cond text-4xl font-semibold leading-tight"
-                  >
-                    {entry.displayName}
-                  </p>
-                ))}
-                <p className="mt-1 font-cond text-3xl font-medium text-ink-muted">
-                  {step.entries[0]!.correctCount}/{step.entries[0]!.deliveredCount}
+    <div className="flex min-h-0 flex-1 items-end gap-16">
+      <div className="flex min-w-0 flex-1 items-end justify-center gap-6">
+        {podiumDisplayOrder(steps).map((step) => (
+          <div key={step.rank} className="flex w-[24rem] min-w-0 flex-col items-center gap-5">
+            <PodiumShape rank={step.rank} />
+            {/* Names under the shape, wrapping rather than truncating: a long
+                full name loses the surname to an ellipsis, the exact ambiguity
+                full names were adopted to remove. break-words only triggers when
+                a single word genuinely cannot fit. */}
+            <div className="w-full text-center">
+              {step.entries.map((entry) => (
+                <p key={entry.displayName} className="break-words text-[2.25rem] font-bold leading-tight">
+                  {entry.displayName}
                 </p>
-              </div>
-              <div
-                className={cx(
-                  'flex w-full items-start justify-center rounded-t-md border-[3px] border-b-0',
-                  step.rank === 1 ? 'border-accent bg-accent' : 'border-accent-dim bg-accent-wash',
-                )}
-                style={{ height: `${podiumHeight(step.rank) * 13}rem` }}
-              >
-                <span
-                  className={cx(
-                    'led pt-5 text-[7rem]',
-                    step.rank === 1 ? 'text-accent-ink' : 'text-accent',
-                  )}
-                >
-                  {step.rank}
-                </span>
-              </div>
+              ))}
+              <p className="mt-2 text-[1.5rem] font-bold uppercase tracking-[0.16em]">
+                {step.entries[0]!.correctCount}/{step.entries[0]!.deliveredCount}
+              </p>
             </div>
-          ))}
-        </div>
+          </div>
+        ))}
       </div>
 
-      {rest.length > 0 && <LeaderRows rows={rest} from={4} className="mt-8" />}
+      {rest.length > 0 && <LeaderRows rows={rest} from={4} className="w-[24rem] shrink-0 self-center" />}
     </div>
+  )
+}
+
+/** First a red circle, second a blue square, third a yellow triangle. */
+function PodiumShape({ rank }: { rank: 1 | 2 | 3 }) {
+  const size = Math.round(podiumHeight(rank) * 300)
+  if (rank === 1) {
+    return (
+      <span className="flex items-center justify-center rounded-full bg-shape-red" style={{ width: size, height: size }}>
+        <span className="led text-[8rem] text-paper">1</span>
+      </span>
+    )
+  }
+  if (rank === 2) {
+    return (
+      <span className="flex items-center justify-center bg-shape-blue" style={{ width: size, height: size }}>
+        <span className="led text-[7rem] text-paper">2</span>
+      </span>
+    )
+  }
+  return (
+    <span className="relative flex items-end justify-center" style={{ width: size * 1.3, height: size }}>
+      <Shape kind="triangle" colour="yellow" size={size * 1.3} style={{ height: size }} className="absolute inset-0" />
+      <span className="led relative pb-4 text-[5.5rem] text-ink">3</span>
+    </span>
   )
 }
 
@@ -572,18 +598,18 @@ function LeaderRows({
   className?: string
 }) {
   return (
-    <ol className={className}>
+    <ol className={cx('border-b-2 border-ink', className)}>
       {rows.map((row, i) => (
         <li
           key={`${row.rank}-${row.displayName}-${i}`}
-          className="flex items-center gap-10 border-b border-line py-3 text-4xl"
+          className="flex items-baseline gap-6 border-t-2 border-ink py-3 text-[1.75rem]"
         >
-          <span className="led w-20 shrink-0 text-right text-5xl text-accent">{row.rank}</span>
-          <span className="min-w-0 flex-1 truncate font-cond font-semibold">{row.displayName}</span>
+          <span className="led w-14 shrink-0">{row.rank}</span>
+          <span className="min-w-0 flex-1 truncate font-medium">{row.displayName}</span>
           {/* Must match the phones in the room. Showing points here and
               fractions there would have the class comparing two different
               numbers for the same board. */}
-          <span className="shrink-0 font-cond font-semibold">
+          <span className="shrink-0 font-black">
             {row.correctCount}/{row.deliveredCount}
           </span>
         </li>
@@ -593,7 +619,7 @@ function LeaderRows({
 }
 
 function Footer({ children }: { children: React.ReactNode }) {
-  return <div className="mt-auto pt-10">{children}</div>
+  return <div className="mt-auto shrink-0 pt-10">{children}</div>
 }
 
 /**
@@ -602,7 +628,10 @@ function Footer({ children }: { children: React.ReactNode }) {
  * below §13's 44px floor.
  */
 function questionSize(textMd: string): string {
-  const n = textMd.length
+  // A display equation sets on its own lines at a larger optical size, so it
+  // costs the height of a much longer sentence: count it as one.
+  const displayMath = (textMd.match(/\$\$/g) ?? []).length / 2
+  const n = textMd.length + displayMath * 140
   if (n <= 90) return 'text-[6.5rem] leading-[1.05]'
   if (n <= 170) return 'text-[5.25rem] leading-[1.08]'
   if (n <= 300) return 'text-[4.25rem] leading-[1.1]'

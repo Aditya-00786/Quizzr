@@ -166,7 +166,7 @@ function RequestCard({
         </div>
 
         {request.note && (
-          <p className="mt-3 border-l-2 border-line pl-3 text-sm text-ink-muted">{request.note}</p>
+          <p className="mt-3 bg-surface-raised px-3 py-2 text-sm text-ink-muted">{request.note}</p>
         )}
 
         {request.requesterIsStaff && (
@@ -257,7 +257,7 @@ function SuggestionRow({
   onBind: () => void
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line px-4 py-3">
+    <div className="flex flex-wrap items-center justify-between gap-3 border border-line px-4 py-3">
       <div className="min-w-0">
         <p className="text-sm font-medium">{suggestion.studentName}</p>
         <p className="mt-0.5 text-xs text-ink-muted">

@@ -140,11 +140,11 @@ export function QuizzesPanel({
             own section's delivery.
           </EmptyState>
         ) : (
-          // The departure board again: one ruled row per quiz, fixed columns,
-          // so four quizzes across three sections can be read down a column
-          // ("which sections have sat Quiz 3?") rather than block by block.
+          // One heavy-ruled row per quiz, fixed columns, so four quizzes across
+          // three sections can be read down a column ("which sections have sat
+          // Quiz 3?") rather than block by block.
           <div>
-            <div className="hidden grid-cols-[minmax(0,1.2fr),minmax(0,1.5fr),9.5rem,9rem] gap-6 border-b border-line px-5 py-2.5 lg:grid">
+            <div className="hidden grid-cols-[minmax(0,1.2fr),minmax(0,1.5fr),9.5rem,9rem] gap-6 px-5 py-2.5 lg:grid">
               <span className="board-label">Quiz</span>
               <span className="board-label">Sections</span>
               <span className="board-label">Standings</span>
@@ -157,11 +157,11 @@ export function QuizzesPanel({
               )
 
               return (
-                <li key={quiz.id} className="border-t border-line px-5 py-4 first:border-t-0">
+                <li key={quiz.id} className="border-t-[3px] border-ink px-5 py-5">
                   <div className="grid gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1.2fr),minmax(0,1.5fr),9.5rem,9rem]">
                     <div className="min-w-0">
-                      <h3 className="font-cond text-lg font-semibold leading-snug">{quiz.title}</h3>
-                      <p className="mt-0.5 text-[14px] text-ink-muted">
+                      <h3 className="text-[22px] font-bold leading-tight">{quiz.title}</h3>
+                      <p className="mt-1.5 text-[14px] text-ink-muted">
                         {quiz.scheduledFor
                           ? new Date(quiz.scheduledFor).toLocaleString()
                           : 'Not scheduled'}
@@ -169,7 +169,7 @@ export function QuizzesPanel({
                       {/* What each section actually sits, and out of what. The
                           ratio is the useful part: it is what decides how much a
                           leaked paper is worth in the next room. */}
-                      <p className="mt-0.5 text-[13px] text-ink-faint">
+                      <p className="mt-0.5 text-[13px] text-ink-muted">
                         {quiz.questionCount} of {quiz.poolSize} in the pool ·{' '}
                         {quiz.timeLimitMs / 1000}s per question ·{' '}
                         {quiz.transitionMs === 0 ? 'no gap' : `${quiz.transitionMs / 1000}s between`}
@@ -187,25 +187,27 @@ export function QuizzesPanel({
                             <Link
                               to={`/admin/sessions/${session.id}`}
                               className={[
-                                'grid grid-cols-[minmax(4.5rem,1fr),auto,auto] items-center gap-2 rounded-card border px-3 py-1.5 transition-colors sm:grid-cols-[minmax(0,1fr),auto,6.5rem] sm:gap-3',
+                                // A section that is running is a solid red bar; one
+                                // that has finished is a hairline outline.
+                                'grid min-h-[40px] grid-cols-[minmax(4.5rem,1fr),auto,auto] items-center gap-2 px-3 py-1.5 transition-colors duration-150 sm:grid-cols-[minmax(0,1fr),auto,6.5rem] sm:gap-3',
                                 finished
-                                  ? 'border-line hover:border-line-strong hover:bg-surface-raised'
-                                  : 'border-accent/50 bg-accent-wash hover:border-accent',
+                                  ? 'border-2 border-line hover:border-ink'
+                                  : 'bg-accent text-paper hover:bg-accent-hover',
                               ].join(' ')}
                             >
-                              <span className="truncate text-[15px] font-medium">
+                              <span className="truncate text-[15px] font-bold">
                                 {session.sectionName}
                               </span>
-                              <code className="led text-[20px] tracking-[0.1em] text-accent">
+                              <code className="led font-sans text-[18px] tracking-[0.08em]">
                                 {session.joinCode}
                               </code>
                               <span
                                 className={[
-                                  'flex items-center justify-end gap-1.5 whitespace-nowrap font-cond text-[12px] font-semibold uppercase tracking-[0.06em] sm:text-[13px]',
-                                  finished ? 'text-ink-faint' : 'text-accent',
+                                  'flex items-center justify-end gap-1.5 whitespace-nowrap text-[12px] font-bold uppercase tracking-[0.14em]',
+                                  finished ? 'text-ink-muted' : 'text-paper',
                                 ].join(' ')}
                               >
-                                <Lamp on={!finished} />
+                                <Lamp on={!finished} onColour={!finished} />
                                 {session.state.replace(/_/g, ' ').toLowerCase()}
                               </span>
                             </Link>
@@ -262,7 +264,7 @@ export function QuizzesPanel({
                     <div className="flex flex-wrap items-start gap-x-4 gap-y-2 lg:flex-col lg:items-end">
                       <Link
                         to={`/admin/quizzes/${quiz.id}/analytics`}
-                        className="font-cond text-[14px] font-semibold uppercase tracking-[0.06em] text-ink-muted hover:text-ink"
+                        className="text-[12px] font-bold uppercase tracking-[0.16em] text-ink underline-offset-4 hover:underline"
                       >
                         Comparison
                       </Link>
@@ -271,7 +273,7 @@ export function QuizzesPanel({
                           type="button"
                           onClick={() => setEditing(editing === quiz.id ? null : quiz.id)}
                           aria-expanded={editing === quiz.id}
-                          className="font-cond text-[14px] font-semibold uppercase tracking-[0.06em] text-ink-muted hover:text-ink"
+                          className="text-[12px] font-bold uppercase tracking-[0.16em] text-ink underline-offset-4 hover:underline"
                         >
                           {editing === quiz.id ? 'Close settings' : 'Settings'}
                         </button>
@@ -294,14 +296,14 @@ export function QuizzesPanel({
                           taken back casually, and a row is where hands go to
                           open a section during class. */}
                       {canDelete && (
-                        <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4">
+                        <div className="mt-4 flex flex-wrap items-center gap-3 border-t-[3px] border-ink pt-4">
                           <DeleteWithImpact
                             target="quiz"
                             id={quiz.id}
                             label={quiz.title}
                             onDone={() => void invalidate()}
                           />
-                          <span className="text-[13px] text-ink-faint">
+                          <span className="text-[13px] text-ink-muted">
                             Removes the quiz and every section's session of it.
                           </span>
                         </div>
@@ -406,11 +408,11 @@ function OpenSessionButton({
       <button
         type="button"
         onClick={() => toast.show({ ...reason, tone: 'warn' })}
-        className="flex w-full items-center justify-between gap-3 rounded-card border border-warn/40 bg-warn-wash px-3 py-1.5 text-left transition-colors hover:border-warn"
+        className="flex min-h-[40px] w-full items-center justify-between gap-3 bg-warn-fill px-3 py-1.5 text-left text-ink transition-colors duration-150 hover:bg-warn-wash"
         title={reason.title}
       >
-        <span className="truncate text-[15px] font-medium text-warn">{section.name}</span>
-        <span className="flex items-center gap-1.5 font-cond text-[13px] font-semibold uppercase tracking-[0.06em] text-warn">
+        <span className="truncate text-[15px] font-bold">{section.name}</span>
+        <span className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.14em]">
           <Icon name="info" />
           Unavailable
         </span>
@@ -426,12 +428,12 @@ function OpenSessionButton({
       busy={busy}
       disabled={check.isLoading}
       onClick={onOpen}
-      className="h-9 w-full justify-between border-dashed normal-case tracking-normal"
+      className="h-10 w-full justify-between border-2 border-dashed normal-case tracking-normal hover:bg-surface-raised hover:text-ink"
     >
-      <span className="font-sans text-[15px] font-medium">{section.name}</span>
-      <span className="flex items-center gap-1.5 text-accent">
+      <span className="text-[15px] font-medium">{section.name}</span>
+      <span className="flex items-center gap-1.5 text-action">
         <Icon name="plus" />
-        <span className="font-cond text-[13px] font-semibold uppercase tracking-[0.06em]">Open</span>
+        <span className="text-[12px] font-bold uppercase tracking-[0.14em]">Open</span>
       </span>
     </Button>
   )
@@ -519,7 +521,7 @@ function QuizSettings({
   const fresh = sectionsBeforeReuse(quiz.poolSize, Number(questionCount) || 1)
 
   return (
-    <div className="mt-3 rounded-card border border-line bg-surface-sunken p-4">
+    <div className="mt-3 border border-line bg-surface-sunken p-4">
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label="Questions per section" hint={`Pool has ${quiz.poolSize}`}>
           <Input
@@ -660,10 +662,10 @@ function ManualPicker({
   const exact = selected.length === quiz.questionCount
 
   return (
-    <div className="mt-3 rounded-card border border-accent/30 bg-surface p-4">
+    <div className="mt-3 border-t-[6px] border-ink bg-surface-raised p-4">
       <div className="flex items-baseline justify-between gap-3">
-        <h4 className="text-sm font-semibold">{sectionName}</h4>
-        <span className={`text-xs ${exact ? 'text-good' : 'text-ink-faint'}`}>
+        <h4 className="text-[15px] font-bold uppercase tracking-[0.06em]">{sectionName}</h4>
+        <span className={`text-xs font-bold ${exact ? 'text-good' : 'text-ink-muted'}`}>
           {selected.length} of {quiz.questionCount} chosen
         </span>
       </div>
@@ -680,14 +682,14 @@ function ManualPicker({
                   type="button"
                   onClick={() => toggle(question.id)}
                   className={[
-                    'flex w-full items-start gap-2.5 rounded border px-3 py-2 text-left text-sm',
-                    isOn ? 'border-accent bg-accent-wash' : 'border-line hover:bg-surface-raised',
+                    'flex w-full items-start gap-2.5 border-2 px-3 py-2 text-left text-sm transition-colors duration-150',
+                    isOn ? 'border-action bg-action-wash' : 'border-line bg-paper hover:border-ink',
                   ].join(' ')}
                 >
                   <span
                     className={[
-                      'mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border text-[10px]',
-                      isOn ? 'border-accent bg-accent text-accent-ink' : 'border-line-strong',
+                      'mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center border-2 text-[12px]',
+                      isOn ? 'border-action bg-action text-paper' : 'border-ink',
                     ].join(' ')}
                   >
                     {isOn && <Icon name="check" />}

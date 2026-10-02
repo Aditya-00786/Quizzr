@@ -57,7 +57,7 @@ export function SettingsPanel({ courseId }: { courseId: string }) {
               type="checkbox"
               checked={draft.perQuizMarksEnabled}
               onChange={(e) => setDraft({ ...draft, perQuizMarksEnabled: e.target.checked })}
-              className="mt-0.5 rounded border-line-strong"
+              className="mt-0.5 border-line-strong"
             />
             <span className="text-sm">
               <span className="font-medium">Award marks per quiz</span>
@@ -100,7 +100,7 @@ export function SettingsPanel({ courseId }: { courseId: string }) {
               type="checkbox"
               checked={draft.cumulativeBonusEnabled}
               onChange={(e) => setDraft({ ...draft, cumulativeBonusEnabled: e.target.checked })}
-              className="mt-0.5 rounded border-line-strong"
+              className="mt-0.5 border-line-strong"
             />
             <span className="text-sm">
               <span className="font-medium">Use the standing for bonus marks</span>

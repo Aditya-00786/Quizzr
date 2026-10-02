@@ -80,7 +80,7 @@ export function BanksPanel({
                 <td className="px-5 py-3">
                   <Link
                     to={`/admin/banks/${bank.id}`}
-                    className="font-medium text-accent hover:underline"
+                    className="text-[16px] font-bold text-ink underline decoration-2 underline-offset-4 hover:text-action"
                   >
                     {bank.title}
                   </Link>
@@ -112,7 +112,7 @@ export function BanksPanel({
                         button is invalid markup and breaks keyboard semantics. */}
                     <Link
                       to={`/admin/banks/${bank.id}`}
-                      className="inline-flex h-8 items-center rounded-card px-3 text-sm font-medium text-ink-muted hover:bg-surface-raised hover:text-ink"
+                      className="inline-flex h-8 items-center px-3 text-sm font-medium text-ink-muted hover:bg-surface-raised hover:text-ink"
                     >
                       Edit
                     </Link>

@@ -49,7 +49,7 @@ import {
 } from '@data/student.ts'
 import { getLeaderboardTop, getOwnStanding, type LeaderboardRow, type OwnStanding } from '@data/liveSession.ts'
 import { Button, Notice, cx } from '../components/primitives.tsx'
-import { Icon, Lamp, LetterCell, Roll, Stops, type CellState } from '../components/board.tsx'
+import { ClockDisc, Icon, Lamp, LetterCell, Roll, Shape, Stops, letterColour, type CellState } from '../components/board.tsx'
 import { MarkdownMath, preloadMathFonts } from '../components/MarkdownMath.tsx'
 import { formatClock, useCountdown, useServerClock } from '../hooks/useServerClock.ts'
 
@@ -183,10 +183,17 @@ export function StudentSession({
     case 'LOBBY':
       return (
         <Frame {...frame}>
+          {/* Waiting is the one screen with time to look at: the composition
+              gets its shapes back, settled at the bottom edge. */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[150px] overflow-hidden">
+            <Shape kind="square" colour="blue" size={150} className="absolute bottom-0 left-0" />
+            <Shape kind="triangle" colour="yellow" size={150} className="absolute bottom-0 left-[150px]" style={{ height: 75 }} />
+            <Shape kind="circle" colour="red" size={180} className="absolute -bottom-[90px] -right-[40px]" />
+          </div>
           <BoardMessage lamp title="You're in" detail="Waiting for the instructor to start.">
-            <p className="mt-10 border-t border-line pt-5 text-[15px] text-ink-muted">
+            <p className="mt-10 border-t-[3px] border-ink pt-5 text-[16px] text-ink-muted">
               You'll appear on the board as{' '}
-              <strong className="font-semibold text-ink">{displayName}</strong>.
+              <strong className="font-bold text-ink">{displayName}</strong>.
             </p>
           </BoardMessage>
         </Frame>
@@ -230,11 +237,8 @@ export function StudentSession({
       return (
         <Frame {...frame}>
           <div className="flex flex-1 flex-col items-center justify-center pb-16 text-center">
-            <p className="board-label">Next question in</p>
-            <Roll
-              value={formatClock(transition.remainingMs)}
-              className="led mt-4 text-[112px] text-accent"
-            />
+            <ClockDisc seconds={formatClock(transition.remainingMs)} size={220} />
+            <p className="mt-6 text-[15px] font-bold uppercase tracking-[0.16em]">Until the next question</p>
           </div>
         </Frame>
       )
@@ -320,34 +324,34 @@ function QuestionView({
 
       {/* No question text: it is on the projector. Said plainly, because a
           phone showing only four options with no explanation looks broken. */}
-      <p className="mt-5 flex items-center gap-2 text-[15px] text-ink-muted">
-        <Icon name="projector" className="text-lg text-ink-faint" />
+      <p className="mt-6 flex items-center gap-2 text-[15px] text-ink-muted">
+        <Icon name="projector" className="text-lg" />
         The question is on the screen at the front.
       </p>
 
-      {/* One board, ruled into rows — not four floating tiles. The chosen row
-          lights its cell and takes the amber wash; nothing else moves. */}
-      <ul className="mt-4 overflow-hidden rounded-card border border-line bg-surface">
+      {/* Rows ruled in heavy black, not four floating tiles. Choosing fills the
+          option's shape and inverts its row to black. */}
+      <ul className="-mx-3.5 mt-4 border-b-[3px] border-ink">
         {options.map((option, i) => {
           const isChosen = selectedOptionId === option.optionId
           const cell: CellState = isChosen ? 'chosen' : locked ? 'muted' : 'idle'
           return (
-            <li key={option.optionId} className="border-t border-line first:border-t-0">
+            <li key={option.optionId} className="border-t-[3px] border-ink">
               <button
                 type="button"
                 disabled={locked}
                 onClick={() => onSelect(option.optionId)}
                 aria-pressed={isChosen}
                 className={cx(
-                  'flex min-h-16 w-full items-center gap-4 px-3.5 py-3 text-left text-[17px] leading-snug transition-colors duration-150',
+                  'flex min-h-[68px] w-full items-center gap-4 px-3.5 py-3 text-left text-[19px] font-medium leading-snug transition-colors duration-200 ease-out',
                   isChosen
-                    ? 'bg-accent-wash'
+                    ? 'bg-ink text-paper'
                     : locked
                       ? 'opacity-50'
                       : 'active:bg-surface-raised',
                 )}
               >
-                {/* Letter in a fixed cell, so options are distinguishable
+                {/* The letter's own shape, so options are distinguishable
                     without colour (§13, WCAG 2.1 AA). */}
                 <LetterCell letter={OPTION_LETTERS[i] ?? '?'} state={cell} />
                 <span className="min-w-0 flex-1">
@@ -363,7 +367,7 @@ function QuestionView({
           It stays unlit until something is chosen, so the screen still asks for
           one thing at a time — choose, then confirm — without the button
           appearing out of nowhere and moving the layout. */}
-      <div className="sticky bottom-0 -mx-5 -mb-6 mt-auto bg-surface-sunken px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-5">
+      <div className="sticky bottom-0 -mx-6 -mb-6 mt-auto bg-paper px-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-6">
         <Button
           variant="primary"
           size="lg"
@@ -377,14 +381,14 @@ function QuestionView({
 
         <p className="mt-2.5 min-h-5 text-center text-[14px]" aria-live="polite">
           {refusedReason ? (
-            <span className="inline-flex items-center gap-1.5 text-bad">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-bad">
               <Icon name="cross" />
               {explainSubmitError(refusedReason)}
             </span>
           ) : selectedOptionId && !locked ? (
-            <span className="text-ink-faint">You can change your choice until you submit.</span>
+            <span className="text-ink-muted">You can change your choice until you submit.</span>
           ) : (
-            <span className="text-ink-faint">Choose an answer, then submit.</span>
+            <span className="text-ink-muted">Choose an answer, then submit.</span>
           )}
         </p>
       </div>
@@ -393,15 +397,15 @@ function QuestionView({
 }
 
 /**
- * Where the student is, and how long they have: the stop line on the left, the
- * clock on the right, and a single rule under both that drains as time runs.
+ * Where the student is, and how long they have: the question number shouted on
+ * the left with its row of squares, the clock disc on the right draining as the
+ * time runs.
  */
 function QuestionHeader({
   index,
   total,
   remainingMs,
   fraction,
-  low,
 }: {
   index: number
   total: number
@@ -410,28 +414,16 @@ function QuestionHeader({
   low: boolean
 }) {
   return (
-    <div>
-      <div className="flex items-end gap-5">
-        <div className="min-w-0 flex-1 pb-1.5">
-          <p className="board-label">
-            Question <span className="text-ink">{index + 1}</span> of {total}
-          </p>
-          <Stops total={total} current={index} className="mt-2.5" />
-        </div>
-        <div className="text-right">
-          <span className="sr-only">Seconds left</span>
-          <Roll
-            value={formatClock(remainingMs)}
-            className={cx('led text-[56px] leading-none', low ? 'text-bad' : 'text-accent')}
-          />
-        </div>
+    <div className="flex items-start justify-between gap-4">
+      <div className="min-w-0 pt-1.5">
+        <p className="display text-[96px]">
+          <span className="sr-only">Question </span>Q{index + 1}
+          <span className="sr-only"> of {total}</span>
+        </p>
+        <Stops total={total} current={index} className="mt-3" />
       </div>
-      <div className="mt-3 h-1 overflow-hidden bg-line" aria-hidden="true">
-        <div
-          className={cx('h-full transition-[width] duration-100 ease-linear', low ? 'bg-bad' : 'bg-accent')}
-          style={{ width: `${Math.max(0, fraction * 100)}%` }}
-        />
-      </div>
+      <span className="sr-only">Seconds left</span>
+      <ClockDisc seconds={formatClock(remainingMs)} fraction={fraction} size={128} />
     </div>
   )
 }
@@ -459,20 +451,27 @@ function SubmittedView({
   return (
     <div className="flex flex-1 flex-col">
       <div>
-        <p className="board-label">
-          Question <span className="text-ink">{question.index + 1}</span> of {question.total}
+        <p className="text-[12px] font-bold uppercase tracking-[0.16em]">
+          Question {question.index + 1} of {question.total}
         </p>
-        <Stops total={question.total} current={question.index} className="mt-2.5" />
+        <Stops total={question.total} current={question.index} className="mt-3" />
       </div>
 
       <div className="flex flex-1 flex-col items-center justify-center pb-16 text-center">
-        <p className="flex items-center gap-2 font-cond text-2xl font-semibold text-good">
+        <p className="flex items-center gap-3 text-[34px] font-black uppercase leading-none text-good">
           <Icon name="check" />
-          Answer submitted
+          Submitted
         </p>
-        <p className="mt-10 board-label">Results in</p>
-        <Roll value={formatClock(remainingMs)} className="led mt-3 text-[96px] text-accent" />
-        <p className="mt-8 max-w-xs text-[15px] text-ink-muted">
+        <ClockDisc
+          seconds={formatClock(remainingMs)}
+          fraction={
+            remainingMs !== null && question.timeLimitMs > 0 ? remainingMs / question.timeLimitMs : null
+          }
+          size={200}
+          className="mt-12"
+        />
+        <p className="mt-4 text-[15px] font-bold uppercase tracking-[0.16em]">Until the results</p>
+        <p className="mt-8 max-w-xs text-[16px] text-ink-muted">
           Waiting for the rest of the room. You can put your phone down.
         </p>
       </div>
@@ -541,26 +540,33 @@ function RevealView({
 }
 
 function Verdict({ verdict }: { verdict: 'correct' | 'incorrect' | 'none' }) {
-  const look = {
-    correct: { icon: 'check', text: 'Correct', tone: 'border-good bg-good-wash text-good' },
-    incorrect: { icon: 'cross', text: 'Incorrect', tone: 'border-bad bg-bad-wash text-bad' },
-    none: { icon: 'info', text: 'No answer recorded', tone: 'border-line-strong text-ink-muted' },
-  } as const
-  const v = look[verdict]
+  // A full-bleed block across the top of the screen, the verdict shouted in it.
+  // Blue for right, red for wrong; the icon and the word say it either way.
+  if (verdict === 'none') {
+    return (
+      <div className="border-[3px] border-ink px-4 py-5">
+        <p className="flex items-center gap-2.5 text-[24px] font-black uppercase leading-none">
+          <Icon name="info" />
+          No answer recorded
+        </p>
+        <p className="mt-2 text-[15px] text-ink-muted">This one counts as unanswered.</p>
+      </div>
+    )
+  }
+  const right = verdict === 'correct'
   return (
-    <div className={cx('rounded-card border-2 px-4 py-5 text-center', v.tone)}>
-      <p
-        className={cx(
-          'flex items-center justify-center gap-2.5 font-cond font-bold uppercase leading-none tracking-[0.04em]',
-          verdict === 'none' ? 'text-[22px]' : 'text-[32px]',
-        )}
-      >
-        <Icon name={v.icon} className={verdict === 'none' ? 'text-[20px]' : 'text-[28px]'} />
-        {v.text}
-      </p>
-      {verdict === 'none' && (
-        <p className="mt-2 text-[14px] text-ink-muted">This one counts as unanswered.</p>
+    <div
+      className={cx(
+        'relative -mx-6 -mt-5 overflow-hidden px-6 pb-7 pt-12 text-paper',
+        right ? 'bg-good-fill' : 'bg-accent',
       )}
+    >
+      <Shape kind="circle" colour="ink" size={160} className="absolute -right-10 top-10" />
+      {/* Fluid: the word has to fit a 320px phone as well as a 430px one. */}
+      <p className="relative flex items-center gap-[0.25em] text-[clamp(32px,11vw,46px)] font-black uppercase leading-[0.9] tracking-[-0.02em]">
+        <Icon name={right ? 'check' : 'cross'} className="text-[0.75em]" />
+        {right ? 'Correct' : 'Incorrect'}
+      </p>
     </div>
   )
 }
@@ -580,8 +586,7 @@ function QuestionStatement({
 }) {
   if (!textMd) return null
   return (
-    <div className={cx('text-[17px] leading-snug', className)}>
-      <p className="board-label mb-2">The question</p>
+    <div className={cx('text-[17px] font-medium leading-snug', className)}>
       <MarkdownMath source={textMd} block />
     </div>
   )
@@ -634,12 +639,12 @@ function Distribution({
   return (
     <div className="mt-6">
       <div className="mb-2.5 flex items-baseline justify-between gap-3">
-        <p className="board-label">How the room answered</p>
-        <p className="text-[13px] text-ink-faint">
-          {payload.answered} of {participants ?? '—'} answered
+        <p className="text-[12px] font-bold uppercase tracking-[0.16em]">How the room answered</p>
+        <p className="text-[12px] font-bold uppercase tracking-[0.16em] text-ink-muted">
+          {payload.answered} of {participants ?? '—'}
         </p>
       </div>
-      <ul className="overflow-hidden rounded-card border border-line bg-surface">
+      <ul className="border-b-[3px] border-ink">
         {rows.map((row, i) => {
           const count = payload.distribution[row.optionId] ?? 0
           const isCorrect = payload.correctOptionIds.includes(row.optionId)
@@ -650,18 +655,26 @@ function Distribution({
           // screen where that is the thing they came to find out.
           const isMyMistake = isMine && !isCorrect
           const cell: CellState = isCorrect ? 'correct' : isMyMistake ? 'wrong' : 'muted'
+          const letter = OPTION_LETTERS[i] ?? '?'
 
           return (
             <li
               key={row.optionId}
+              // The rows that matter to this student — the right answer and
+              // their own — are ruled in heavy black; the rest in hairline.
               className={cx(
-                'border-t border-line px-3 py-3 first:border-t-0',
-                isCorrect ? 'bg-good-wash' : isMyMistake ? 'bg-bad-wash' : undefined,
+                'py-3',
+                isCorrect || isMyMistake ? 'border-t-[3px] border-ink' : 'border-t-[1.5px] border-line',
               )}
             >
-              <div className="flex items-start gap-3">
-                <LetterCell letter={OPTION_LETTERS[i] ?? '?'} state={cell} size="sm" />
-                <span className="min-w-0 flex-1 text-[15px] leading-snug">
+              <div className="flex items-center gap-3.5">
+                <LetterCell letter={letter} state={cell} size="sm" />
+                <span
+                  className={cx(
+                    'min-w-0 flex-1 text-[17px] leading-snug',
+                    isCorrect || isMyMistake ? 'font-bold' : 'text-ink-muted',
+                  )}
+                >
                   {row.textMd === null ? (
                     <span className="text-ink-faint">Option {OPTION_LETTERS[i]}</span>
                   ) : (
@@ -671,32 +684,31 @@ function Distribution({
                 {/* "your answer" rather than "you", because on a red row the
                     bare pronoun could be read as naming who got it right. */}
                 {isCorrect && (
-                  <span className="flex shrink-0 items-center gap-1 font-cond text-[13px] font-semibold uppercase tracking-[0.06em] text-good">
+                  <span className="flex shrink-0 items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.14em] text-ink">
                     <Icon name="check" />
                     {isMine ? 'Your answer' : 'Correct'}
                   </span>
                 )}
                 {isMyMistake && (
-                  <span className="flex shrink-0 items-center gap-1 font-cond text-[13px] font-semibold uppercase tracking-[0.06em] text-bad">
+                  <span className="flex shrink-0 items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.14em] text-bad">
                     <Icon name="cross" />
                     Your answer
                   </span>
                 )}
               </div>
-              <div className="mt-2.5 flex items-center gap-3 pl-9">
-                <span className="h-1.5 flex-1 overflow-hidden bg-line">
+              <div className="mt-2 flex items-center gap-3 pl-[40px]">
+                {/* Each bar in its letter's own colour, the same colour the
+                    projector uses for it. */}
+                <span className="h-2.5 flex-1 overflow-hidden bg-line">
                   <span
-                    className={cx(
-                      'block h-full',
-                      isCorrect ? 'bg-good' : isMyMistake ? 'bg-bad' : 'bg-ink-faint',
-                    )}
-                    style={{ width: `${(count / max) * 100}%` }}
+                    className="block h-full"
+                    style={{ width: `${(count / max) * 100}%`, background: letterColour(letter) }}
                   />
                 </span>
                 {/* Fixed width for the same reason as the projector's tick:
                     an unreserved count makes a one-digit row's bar longer than a
                     two-digit row's, for no reason a reader could guess. */}
-                <span className="led w-8 shrink-0 text-right text-[20px] text-ink-muted">
+                <span className="led w-8 shrink-0 text-right text-[20px]">
                   {count}
                 </span>
               </div>
@@ -728,10 +740,10 @@ function LeaderboardView({ sessionId }: { sessionId: string }) {
           needing to be decoded. */}
       {own?.rank && <OwnRank own={own} />}
 
-      <p className="board-label mb-3 mt-7">Top 10</p>
+      <h2 className="mb-5 mt-8 text-[28px] font-black uppercase leading-none">Top 10</h2>
       <TopThree rows={top} />
 
-      <p className="mt-6 text-[13px] leading-relaxed text-ink-faint">
+      <p className="mt-6 text-[13px] leading-relaxed text-ink-muted">
         The live board is provisional — voids and dropped quizzes can move it. The published
         standing is the authoritative one.
       </p>
@@ -741,18 +753,18 @@ function LeaderboardView({ sessionId }: { sessionId: string }) {
 
 function OwnRank({ own }: { own: OwnStanding }) {
   return (
-    <div className="flex items-center justify-between gap-4 rounded-card border border-accent/50 bg-accent-wash px-4 py-4">
+    <div className="-mx-6 -mt-5 flex items-center justify-between gap-4 bg-ink px-6 py-6 text-paper">
       <div>
-        <p className="board-label text-accent/80">Your place</p>
-        <p className="mt-1 text-[15px] text-ink-muted">
+        <p className="text-[12px] font-bold uppercase tracking-[0.16em]">Your place</p>
+        <p className="mt-1.5 text-[16px] text-paper/80">
           of {own.participants} ·{' '}
-          <span className="text-ink">
+          <span className="font-bold text-paper">
             {own.correctCount}/{own.deliveredCount}
           </span>{' '}
           correct
         </p>
       </div>
-      <Roll value={String(own.rank)} className="led text-[64px] text-accent" />
+      <Roll value={String(own.rank)} className="led text-[72px] text-shape-yellow" />
     </div>
   )
 }
@@ -771,54 +783,66 @@ function TopThree({ rows }: { rows: LeaderboardRow[] }) {
 
   return (
     <div>
-      {/* Fixed-width steps on a base rule that is exactly as wide as they
-          are, so one finisher is one step and not a banner. */}
+      {/* The podium is the three shapes: first a red circle, second a blue
+          square, third a yellow triangle, standing on one black base rule. */}
       <div className="flex justify-center">
-        <div className="flex items-end gap-2 border-b-2 border-accent-dim">
+        <div className="flex items-end gap-2 border-b-[3px] border-ink">
           {podiumDisplayOrder(steps).map((step) => (
             <div key={step.rank} className="flex w-[6.5rem] min-w-0 flex-col items-center">
-              <div className="mb-2 w-full text-center">
+              <div className="mb-2.5 w-full text-center">
                 {/* Names wrap rather than truncate. A step is a third of a phone
                     screen, and "Venkataraman ..." loses the surname — the exact
-                    ambiguity full names were adopted to remove. A taller label
-                    costs nothing here: the steps align on their bottoms.
-                    Wrapping at spaces only; break-words would split the word. */}
+                    ambiguity full names were adopted to remove. Wrapping at
+                    spaces only; break-words would split the word. */}
                 {step.entries.map((entry) => (
-                  <p key={entry.displayName} className="font-cond text-[15px] font-semibold leading-tight">
+                  <p key={entry.displayName} className="text-[15px] font-bold leading-tight">
                     {entry.displayName}
                   </p>
                 ))}
-                <p className="mt-0.5 text-[13px] text-ink-muted">
+                <p className="mt-0.5 text-[13px] font-bold tracking-[0.08em] text-ink-muted">
                   {step.entries[0]!.correctCount}/{step.entries[0]!.deliveredCount}
                 </p>
               </div>
-              <div
-                className={cx(
-                  'flex w-full items-start justify-center rounded-t-[3px] border-2 border-b-0',
-                  step.rank === 1 ? 'border-accent bg-accent' : 'border-accent-dim bg-accent-wash',
-                )}
-                style={{ height: `${podiumHeight(step.rank) * 4.5}rem` }}
-              >
-                <span
-                  className={cx(
-                    'led pt-2 text-[34px]',
-                    step.rank === 1 ? 'text-accent-ink' : 'text-accent',
-                  )}
-                >
-                  {step.rank}
-                </span>
-              </div>
+              <PodiumShape rank={step.rank} />
             </div>
           ))}
         </div>
       </div>
 
       {rest.length > 0 && (
-        <div className="mt-4">
+        <div className="mt-5">
           <LeaderRows rows={rest} />
         </div>
       )}
     </div>
+  )
+}
+
+/** One podium step as its shape, sized by how high it stands. */
+function PodiumShape({ rank }: { rank: 1 | 2 | 3 }) {
+  const size = Math.round(podiumHeight(rank) * 92)
+  if (rank === 1) {
+    return (
+      <span
+        className="flex items-center justify-center rounded-full bg-shape-red"
+        style={{ width: size, height: size }}
+      >
+        <span className="led text-[40px] text-paper">{rank}</span>
+      </span>
+    )
+  }
+  if (rank === 2) {
+    return (
+      <span className="flex items-center justify-center bg-shape-blue" style={{ width: size, height: size }}>
+        <span className="led text-[36px] text-paper">{rank}</span>
+      </span>
+    )
+  }
+  return (
+    <span className="relative flex items-end justify-center" style={{ width: size * 1.2, height: size }}>
+      <Shape kind="triangle" colour="yellow" size={size * 1.2} style={{ height: size }} className="absolute inset-0" />
+      <span className="led relative pb-1.5 text-[30px] text-ink">{rank}</span>
+    </span>
   )
 }
 
@@ -828,13 +852,13 @@ function LeaderRows({ rows }: { rows: PodiumEntry[] }) {
       {rows.map((row, i) => (
         <li
           key={`${row.rank}-${row.displayName}-${i}`}
-          className="flex items-center gap-4 border-t border-line py-2.5 text-[15px] first:border-t-0"
+          className="flex items-center gap-4 border-t-2 border-ink py-2.5 text-[16px] last:border-b-2"
         >
-          <span className="led w-7 shrink-0 text-right text-[20px] text-accent">{row.rank}</span>
-          <span className="min-w-0 flex-1 truncate">{row.displayName}</span>
+          <span className="led w-7 shrink-0 text-right text-[20px]">{row.rank}</span>
+          <span className="min-w-0 flex-1 truncate font-medium">{row.displayName}</span>
           {/* Points order the board; the score a student can actually check is
               how many they got right, out of how many were asked. */}
-          <span className="shrink-0 font-semibold">
+          <span className="shrink-0 font-black">
             {row.correctCount}/{row.deliveredCount}
           </span>
         </li>
@@ -852,24 +876,26 @@ function FinalView({ sessionId }: { sessionId: string }) {
 
   return (
     <div className="flex flex-1 flex-col items-center justify-center pb-16 text-center">
-      <p className="font-cond text-2xl font-semibold">Quiz finished</p>
+      <p className="display text-[56px]">Quiz finished</p>
       {own?.rank ? (
         <>
-          <p className="board-label mt-10">Your place</p>
-          <p className="led mt-3 text-[112px] text-accent">{own.rank}</p>
-          <p className="mt-2 text-[15px] text-ink-muted">of {own.participants}</p>
+          <p className="mt-12 text-[13px] font-bold uppercase tracking-[0.16em]">Your place</p>
+          <span className="mt-4 flex h-[180px] w-[180px] items-center justify-center rounded-full bg-shape-red">
+            <span className="led text-[96px] text-paper">{own.rank}</span>
+          </span>
+          <p className="mt-3 text-[16px] text-ink-muted">of {own.participants}</p>
           {/* One number, not two. A points total next to a rank invited
               arithmetic that does not work — the marks are accuracy-based
               (§6.3), so points explain the ORDER and nothing else. */}
-          <dl className="mt-8 flex items-baseline gap-3 border-t border-line pt-4">
-            <dt className="board-label">Correct</dt>
-            <dd className="font-cond text-2xl font-semibold">
+          <dl className="mt-8 flex items-baseline gap-3 border-t-[3px] border-ink pt-4">
+            <dt className="text-[12px] font-bold uppercase tracking-[0.16em]">Correct</dt>
+            <dd className="led text-[32px]">
               {own.correctCount}/{own.deliveredCount}
             </dd>
           </dl>
         </>
       ) : (
-        <p className="mt-3 text-[15px] text-ink-muted">Your results will appear in your history.</p>
+        <p className="mt-4 text-[16px] text-ink-muted">Your results will appear in your history.</p>
       )}
     </div>
   )
@@ -908,10 +934,13 @@ function explainSubmitError(reason: string): string {
 
 function Loading({ label }: { label: string }) {
   return (
-    <div role="status" className="flex flex-1 items-center justify-center pb-16">
-      <span className="font-cond text-xl font-semibold uppercase tracking-[0.1em] text-ink-muted">
-        {label}
+    <div role="status" className="flex flex-1 flex-col items-center justify-center gap-4 pb-16">
+      <span aria-hidden="true" className="flex items-end gap-2.5">
+        <span className="h-5 w-5 rounded-full border-[3px] border-shape-red animate-[shape-fill-red_1.2s_ease-out_infinite]" />
+        <span className="h-5 w-5 border-[3px] border-shape-blue animate-[shape-fill-blue_1.2s_ease-out_infinite]" />
+        <svg viewBox="0 0 20 20" className="h-5 w-5 animate-[shape-fill-yellow-svg_1.2s_ease-out_infinite]"><path d="M10 1.5L18.5 18.5H1.5z" fill="currentColor" stroke="#f2b91d" strokeWidth={2.5} /></svg>
       </span>
+      <span className="text-[15px] font-bold uppercase tracking-[0.16em] text-ink-muted">{label}</span>
     </div>
   )
 }
@@ -932,12 +961,12 @@ function BoardMessage({
 }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center pb-10 text-center">
-      <p className="flex items-center gap-3 font-cond text-[34px] font-semibold leading-none">
-        {lamp && <Lamp on className="h-3 w-3" />}
+      <p className="display flex items-center gap-3 text-[52px]">
+        {lamp && <Lamp on className="!h-5 !w-5" />}
         {icon && <Icon name={icon} className="text-accent" />}
         {title}
       </p>
-      <p className="mt-3 text-[17px] text-ink-muted">{detail}</p>
+      <p className="mt-4 text-[17px] text-ink-muted">{detail}</p>
       {children}
     </div>
   )
@@ -962,12 +991,13 @@ function Frame({
   children: React.ReactNode
 }) {
   return (
-    <div className="mx-auto flex min-h-[100dvh] max-w-md flex-col">
-      <header className="flex h-14 items-center justify-between gap-4 border-b border-line px-5">
-        <span className="led shrink-0 text-[22px] text-accent">{courseCode}</span>
-        <span className="min-w-0 truncate font-cond text-[17px] font-semibold">{quizTitle}</span>
+    <div className="relative mx-auto flex min-h-[100dvh] max-w-md flex-col overflow-x-hidden">
+      <header className="flex h-14 items-center gap-3 px-6 text-[12px] font-bold uppercase tracking-[0.16em]">
+        <span className="shrink-0">{courseCode}</span>
+        <span aria-hidden="true">·</span>
+        <span className="min-w-0 truncate text-ink-muted">{quizTitle}</span>
       </header>
-      <main className="flex flex-1 flex-col px-5 pb-6 pt-5">{children}</main>
+      <main className="flex flex-1 flex-col px-6 pb-6 pt-5">{children}</main>
     </div>
   )
 }

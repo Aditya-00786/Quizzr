@@ -1,10 +1,11 @@
 /**
- * Interface primitives, drawn as parts of the station board.
+ * Interface primitives, drawn in the Bauhaus world.
  *
- * Clean and minimal here means: a flat black board, rules instead of shadows,
- * amber for the one thing that is live or actionable, and no component that
- * exists only to look designed. Status is never conveyed by colour alone (§13 —
- * WCAG 2.1 AA), so every tone carries a word or an icon as well.
+ * Square corners, heavy black rules instead of boxes and shadows, bold capitals
+ * for anything that names an action or a state, and the three primaries each
+ * with one job: blue to act, red for what is live or wrong, yellow for what
+ * wants attention. Status is never conveyed by colour alone (§13 — WCAG 2.1 AA),
+ * so every tone carries a word or an icon as well.
  */
 
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
@@ -19,7 +20,9 @@ export function cx(...parts: Array<string | false | null | undefined>): string {
 // ---------------------------------------------------------------------------
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'ghost' | 'danger'
+  /** primary is the action blue; accent is red, for the rare screen whose
+      composition is red. */
+  variant?: 'primary' | 'accent' | 'secondary' | 'ghost' | 'danger'
   /** lg is the thumb-zone action on a phone: Submit, Join. */
   size?: 'sm' | 'md' | 'lg'
   busy?: boolean
@@ -34,20 +37,20 @@ export function Button({
   disabled,
   ...rest
 }: ButtonProps) {
-  // Semi-condensed caps: the signage cut. A button names its action the way a
-  // platform sign names a destination — short, upper case, unmistakable.
+  // Bold spaced capitals on a flat block: a button is a sign naming its action.
   const base =
-    'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-card font-cond font-semibold uppercase tracking-[0.06em] transition-colors duration-150 disabled:opacity-40 disabled:pointer-events-none'
+    'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-none font-bold uppercase tracking-[0.14em] transition-colors duration-150 disabled:opacity-40 disabled:pointer-events-none'
   const sizes = {
-    sm: 'h-8 px-3 text-[13px]',
-    md: 'h-10 px-4 text-[15px]',
-    lg: 'h-14 px-6 text-lg',
+    sm: 'h-9 px-3.5 text-[12px]',
+    md: 'h-11 px-5 text-[13px]',
+    lg: 'h-16 px-6 text-[18px]',
   }
   const variants = {
-    primary: 'bg-accent text-accent-ink hover:bg-accent-hover active:bg-accent',
-    secondary: 'border border-line-strong text-ink hover:border-ink-faint hover:bg-surface-raised',
-    ghost: 'text-ink-muted hover:bg-surface-raised hover:text-ink',
-    danger: 'border border-bad/60 text-bad hover:bg-bad-wash',
+    primary: 'bg-action text-action-ink hover:bg-action-hover',
+    accent: 'bg-accent text-accent-ink hover:bg-accent-hover',
+    secondary: 'border-[3px] border-ink bg-transparent text-ink hover:bg-ink hover:text-paper',
+    ghost: 'text-ink underline decoration-2 underline-offset-4 hover:bg-surface-raised',
+    danger: 'border-[3px] border-bad text-bad hover:bg-bad hover:text-paper',
   }
 
   return (
@@ -62,12 +65,13 @@ export function Button({
   )
 }
 
+/** The busy mark: a ring with one quarter open, turning. */
 export function Spinner({ className }: { className?: string }) {
   return (
     <span
       aria-hidden="true"
       className={cx(
-        'inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent',
+        'inline-block h-3.5 w-3.5 animate-spin rounded-full border-[3px] border-current border-t-transparent',
         className,
       )}
     />
@@ -91,9 +95,9 @@ export function Field({
     <label className="block">
       <span className="field-label">{label}</span>
       {children}
-      {hint && !error && <span className="mt-1 block text-xs text-ink-faint">{hint}</span>}
+      {hint && !error && <span className="mt-1.5 block text-[13px] text-ink-muted">{hint}</span>}
       {error && (
-        <span className="mt-1 flex items-center gap-1 text-xs text-bad">
+        <span className="mt-1.5 flex items-center gap-1.5 text-[13px] font-semibold text-bad">
           <Icon name="cross" />
           {error}
         </span>
@@ -112,7 +116,7 @@ export function Textarea({ className, ...rest }: TextareaHTMLAttributes<HTMLText
 
 export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select className={cx('input pr-8', className)} {...rest}>
+    <select className={cx('input pr-9', className)} {...rest}>
       {children}
     </select>
   )
@@ -129,17 +133,19 @@ export function Badge({
   children: ReactNode
   className?: string
 }) {
+  // Flat blocks of colour, the way a Bauhaus label is a printed bar rather
+  // than a pill. Every tone keeps its word, so colour is never the message.
   const tones = {
-    neutral: 'text-ink-muted border-line-strong',
-    good: 'bg-good-wash text-good border-good/40',
-    warn: 'bg-warn-wash text-warn border-warn/40',
-    bad: 'bg-bad-wash text-bad border-bad/40',
-    accent: 'bg-accent-wash text-accent border-accent/40',
+    neutral: 'border-2 border-ink text-ink',
+    good: 'bg-good-fill text-paper',
+    warn: 'bg-warn-fill text-ink',
+    bad: 'bg-bad text-paper',
+    accent: 'bg-accent text-accent-ink',
   }
   return (
     <span
       className={cx(
-        'inline-flex items-center gap-1 rounded-[3px] border px-1.5 py-px font-cond text-[12px] font-semibold uppercase tracking-[0.08em]',
+        'inline-flex items-center gap-1 px-2 py-0.5 text-[12px] font-bold uppercase leading-[1.35] tracking-[0.14em]',
         tones[tone],
         className,
       )}
@@ -165,16 +171,12 @@ export function Card({
   return (
     <section className={cx('card', className)}>
       {(title || actions) && (
-        <header className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
+        <header className="flex flex-wrap items-start justify-between gap-4 px-5 py-4">
           <div className="min-w-0">
-            {title && (
-              <h2 className="font-cond text-[17px] font-semibold tracking-[0.01em]">{title}</h2>
-            )}
-            {description && (
-              <p className="mt-0.5 max-w-readable text-sm text-ink-muted">{description}</p>
-            )}
+            {title && <h2 className="text-[22px] font-extrabold uppercase leading-tight tracking-[-0.005em]">{title}</h2>}
+            {description && <p className="mt-1 max-w-readable text-[15px] text-ink-muted">{description}</p>}
           </div>
-          {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+          {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
         </header>
       )}
       {children}
@@ -183,8 +185,9 @@ export function Card({
 }
 
 /**
- * Inline messages. `tone` sets the colour, but the icon and the wording carry
- * the meaning on their own — a colour-blind reader loses nothing.
+ * Inline messages: a flat block of the tone's colour with its icon. `tone`
+ * sets the colour, but the icon and the wording carry the meaning on their own,
+ * so a colour-blind reader loses nothing.
  */
 export function Notice({
   tone = 'neutral',
@@ -198,11 +201,18 @@ export function Notice({
   className?: string
 }) {
   const tones = {
-    neutral: 'border-line-strong/60 bg-surface text-ink-muted',
-    good: 'border-good/40 bg-good-wash text-good',
-    warn: 'border-warn/40 bg-warn-wash text-warn',
-    bad: 'border-bad/40 bg-bad-wash text-bad',
-    accent: 'border-accent/40 bg-accent-wash text-accent',
+    neutral: 'border-[3px] border-ink text-ink',
+    good: 'bg-good-wash text-ink',
+    warn: 'bg-warn-wash text-ink',
+    bad: 'bg-bad-wash text-ink',
+    accent: 'bg-accent-wash text-ink',
+  }
+  const marks = {
+    neutral: 'text-ink',
+    good: 'text-good',
+    warn: 'text-ink',
+    bad: 'text-bad',
+    accent: 'text-accent',
   }
   const icons: Record<Tone, IconName> = {
     neutral: 'info',
@@ -213,23 +223,13 @@ export function Notice({
   }
 
   return (
-    <div className={cx('rounded-card border px-4 py-3 text-sm', tones[tone], className)}>
-      <div className="flex gap-2.5">
-        <Icon name={icons[tone]} className="mt-0.5 text-base" />
+    <div className={cx('px-4 py-3.5 text-sm', tones[tone], className)}>
+      <div className="flex gap-3">
+        <Icon name={icons[tone]} className={cx('mt-0.5 text-[18px]', marks[tone])} />
         <div className="min-w-0 flex-1">
-          {title && <p className="font-semibold">{title}</p>}
-          {/* The body is warm white on every tone: a paragraph in amber or red
-              is shouting, and only the title needs to carry the tone. */}
+          {title && <p className="font-bold">{title}</p>}
           {children && (
-            <div
-              className={cx(
-                title ? 'mt-1' : undefined,
-                'text-[14px] leading-relaxed',
-                tone !== 'neutral' && 'text-ink/85',
-              )}
-            >
-              {children}
-            </div>
+            <div className={cx(title ? 'mt-1' : undefined, 'text-[14px] leading-relaxed')}>{children}</div>
           )}
         </div>
       </div>
@@ -247,10 +247,18 @@ export function EmptyState({
   action?: ReactNode
 }) {
   return (
-    <div className="px-5 py-12 text-center">
-      <p className="font-cond text-base font-semibold text-ink">{title}</p>
-      {children && <p className="mx-auto mt-1 max-w-md text-sm text-ink-muted">{children}</p>}
-      {action && <div className="mt-4 flex justify-center">{action}</div>}
+    <div className="flex flex-col items-center px-5 py-12 text-center">
+      {/* The three primaries, small and quiet: an empty composition. */}
+      <span aria-hidden="true" className="mb-4 flex items-end gap-2 opacity-90">
+        <span className="h-4 w-4 rounded-full border-[3px] border-shape-red" />
+        <span className="h-4 w-4 border-[3px] border-shape-blue" />
+        <svg viewBox="0 0 20 20" className="h-[18px] w-[18px]">
+          <path d="M10 2L18.5 18H1.5z" fill="none" stroke="#f2b91d" strokeWidth={3} />
+        </svg>
+      </span>
+      <p className="text-lg font-extrabold uppercase tracking-[0.02em] text-ink">{title}</p>
+      {children && <p className="mx-auto mt-1.5 max-w-md text-[15px] text-ink-muted">{children}</p>}
+      {action && <div className="mt-5 flex justify-center">{action}</div>}
     </div>
   )
 }
@@ -260,9 +268,9 @@ export function Table({ head, children }: { head: ReactNode[]; children: ReactNo
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
         <thead>
-          <tr className="board-label">
+          <tr className="board-label border-b-[3px] border-ink">
             {head.map((h, i) => (
-              <th key={i} className="px-5 py-2.5 font-semibold">
+              <th key={i} className="px-4 py-2.5 font-bold">
                 {h}
               </th>
             ))}
@@ -275,9 +283,9 @@ export function Table({ head, children }: { head: ReactNode[]; children: ReactNo
 }
 
 /**
- * The top of a screen. A course code, when there is one, sits on the title line
- * as a lit board code — not above it as a label, where it would compete with
- * the title for which line is the heading.
+ * The top of a screen: the title shouted in heavy capitals. A course code, when
+ * there is one, sits on the title line in spaced blue capitals, so it reads as
+ * part of the heading rather than a label above it.
  */
 export function PageHeader({
   code,
@@ -291,15 +299,20 @@ export function PageHeader({
   children?: ReactNode
 }) {
   return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="flex flex-wrap items-baseline gap-x-3 gap-y-1 font-cond text-[28px] font-semibold leading-tight tracking-[0.005em]">
-          {code && <span className="led text-[22px] text-accent">{code}</span>}
-          <span className="min-w-0">{title}</span>
+        {/* No wrapping between the code and the title: a long title wraps
+            inside its own span, so the code never ends up stacked above it
+            like a label. */}
+        <h1 className="flex items-baseline gap-4">
+          {code && (
+            <span className="shrink-0 text-[18px] font-bold uppercase tracking-[0.16em] text-action">{code}</span>
+          )}
+          <span className="display min-w-0 text-[40px] sm:text-[52px]">{title}</span>
         </h1>
-        {children && <p className="mt-1.5 max-w-readable text-[15px] text-ink-muted">{children}</p>}
+        {children && <p className="mt-3 max-w-readable text-[15px] text-ink-muted">{children}</p>}
       </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
   )
 }

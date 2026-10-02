@@ -89,7 +89,7 @@ export function SessionResults() {
           <Icon name="arrowLeft" /> {live.quizTitle} · {live.sectionName}
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="mt-1 font-cond text-[28px] font-semibold leading-tight">Session results</h1>
+          <h1 className="display mt-3 text-[40px] sm:text-[52px]">Session results</h1>
           {capabilities.data?.includes('export_csv') && (
             <Button size="sm" busy={exporting.isPending} onClick={() => exporting.mutate()}>
               Export CSV
@@ -134,7 +134,7 @@ export function SessionResults() {
                         type="button"
                         onClick={() => setSelected(selected === i ? null : i)}
                         className={[
-                          'rounded px-1.5 py-0.5 hover:bg-surface-raised',
+                          'px-1.5 py-0.5 hover:bg-surface-raised',
                           q.voided ? 'text-warn line-through' : '',
                           !q.delivered ? 'opacity-40' : '',
                         ].join(' ')}
@@ -258,7 +258,7 @@ function Cell({
   return (
     <span
       title={detail}
-      className={`inline-flex h-6 w-6 items-center justify-center rounded text-xs font-semibold ${className}`}
+      className={`inline-flex h-6 w-6 items-center justify-center text-xs font-semibold ${className}`}
     >
       {glyph}
     </span>
@@ -270,7 +270,7 @@ function Legend({ state, label }: { state: CellState; label: string }) {
   return (
     <span className="flex items-center gap-1.5">
       <span
-        className={`inline-flex h-5 w-5 items-center justify-center rounded text-xs font-semibold ${className}`}
+        className={`inline-flex h-5 w-5 items-center justify-center text-xs font-semibold ${className}`}
       >
         {glyph}
       </span>

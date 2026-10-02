@@ -68,7 +68,7 @@ export function DeleteWithImpact({
   if (isDeleted) {
     return (
       <div className="flex items-center gap-2">
-        <span className="text-xs text-warn">Deleted — recoverable for 30 days</span>
+        <span className="bg-warn-wash px-2 py-0.5 text-[12px] font-bold uppercase tracking-[0.12em] text-ink">Deleted — recoverable for 30 days</span>
         <Button size="sm" busy={restore.isPending} onClick={() => restore.mutate()}>
           Restore
         </Button>
@@ -93,8 +93,8 @@ export function DeleteWithImpact({
     (target === 'course' && typed.trim() !== courseCode)
 
   return (
-    <div className="w-full space-y-3 rounded-card border border-bad/30 bg-bad-wash/40 p-4">
-      <p className="text-sm font-medium">Delete {label}?</p>
+    <div className="w-full space-y-3 border-t-[6px] border-bad bg-bad-wash p-4">
+      <p className="text-[15px] font-extrabold uppercase tracking-[0.04em]">Delete {label}?</p>
 
       {impact.isLoading && <p className="text-sm text-ink-muted">Working out the impact…</p>}
 

@@ -92,19 +92,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={toast.id}
             className={[
-              // No shadow: the board is flat. A toast is lifted off the page by
-              // a full-strength border instead.
-              'pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-card border-2 px-4 py-3',
-              toast.tone === 'warn'
-                ? 'border-warn bg-warn-wash text-warn'
-                : 'border-line-strong bg-surface-raised text-ink',
+              // No shadow: the page is flat. A toast is a solid block of colour,
+              // black for a fact, yellow for a warning.
+              'pointer-events-auto flex w-full max-w-sm items-start gap-3 px-4 py-3.5',
+              toast.tone === 'warn' ? 'bg-warn-fill text-ink' : 'bg-ink text-paper',
             ].join(' ')}
           >
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium">{toast.title}</p>
+              <p className="text-[15px] font-bold">{toast.title}</p>
               {toast.detail && (
                 <p
-                  className={`mt-0.5 text-xs ${toast.tone === 'warn' ? 'text-warn/80' : 'text-ink-muted'}`}
+                  className={`mt-1 text-[13px] ${toast.tone === 'warn' ? 'text-ink' : 'text-paper/80'}`}
                 >
                   {toast.detail}
                 </p>
@@ -114,9 +112,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               type="button"
               onClick={() => dismiss(toast.id)}
               aria-label="Dismiss"
-              className="shrink-0 text-xs opacity-60 hover:opacity-100"
+              className="shrink-0 opacity-70 hover:opacity-100"
             >
-              <Icon name="cross" className="text-sm" />
+              <Icon name="cross" className="text-base" />
             </button>
           </div>
         ))}
