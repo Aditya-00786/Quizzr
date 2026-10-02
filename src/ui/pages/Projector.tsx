@@ -427,7 +427,7 @@ function Lobby({ session, joined }: { session: LiveSession; joined: number }) {
         </div>
 
         <div className="mt-auto flex items-baseline gap-6 border-t-[10px] border-ink pt-6">
-          <Roll value={String(joined)} className="led text-[7rem]" />
+          <Roll value={String(joined)} className="led text-[7rem] text-accent" />
           <span className="text-[2.5rem] font-bold uppercase tracking-[0.04em]">joined</span>
         </div>
       </div>

@@ -491,7 +491,7 @@ Every size below is a named step in the frontmatter. Phone and staff sizes are i
 - **Option** 2.125rem. **Leader name** (700) 2.25rem. **Stats-view question** (500) 2.75rem: the question repeated above the distribution, exactly at the 44px floor.
 - **Question** (900, uppercase) is fitted to its length. 6.5rem up to 90 characters, 5.25rem up to 170, 4.25rem up to 300, and 4.5rem is the base `projector-q` scale.
 - **Display:** 6rem for the lobby head, 7.5rem for the section name, 8rem for headline states. The question number in the header is 9rem, or 11.25rem when the header is hero-sized.
-- **Numerals:** 7rem for the joined count and second place on the podium, 8rem for first, 5.5rem for third.
+- **Numerals:** 7rem for the joined count (in live-red) and for every podium step.
 
 ### Named Rules
 **The One Face Rule.** Jost is the only typeface. The `cond` and `led` font aliases resolve to it and exist only so older class names keep working. Don't add a second display face.
