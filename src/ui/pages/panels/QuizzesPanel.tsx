@@ -180,7 +180,7 @@ export function QuizzesPanel({
                     {/* One line per section: name, code, state. The sections
                         still to open sit in the same column, so a gap in the
                         board is visible as a gap. */}
-                    <ul className="min-w-0 space-y-1.5">
+                    <ul className="section-rows min-w-0 space-y-1.5">
                       {quiz.sessions.map((session) => {
                         const finished = session.state === 'ENDED' || session.state === 'ABANDONED'
                         return (
@@ -189,8 +189,9 @@ export function QuizzesPanel({
                               to={`/admin/sessions/${session.id}`}
                               className={[
                                 // A section that is running is a solid red bar; one
-                                // that has finished is a hairline outline.
-                                'grid min-h-[40px] grid-cols-[minmax(4.5rem,1fr),auto,auto] items-center gap-2 px-3 py-1.5 transition-colors duration-150 sm:grid-cols-[minmax(0,1fr),auto,6.5rem] sm:gap-3',
+                                // that has finished is a hairline outline. The columns
+                                // are in .section-row.
+                                'section-row min-h-[40px] px-3 py-1.5 transition-colors duration-150',
                                 finished
                                   ? 'border-2 border-line hover:border-ink'
                                   : 'bg-accent text-paper hover:bg-accent-hover',
@@ -204,12 +205,12 @@ export function QuizzesPanel({
                               </code>
                               <span
                                 className={[
-                                  'flex items-center justify-end gap-1.5 whitespace-nowrap text-[12px] font-bold uppercase tracking-[0.14em]',
+                                  'section-row-state flex items-center gap-1.5 whitespace-nowrap text-[12px] font-bold uppercase tracking-[0.14em]',
                                   finished ? 'text-ink-muted' : 'text-paper',
                                 ].join(' ')}
                               >
                                 <Lamp on={!finished} onColour={!finished} />
-                                {session.state.replace(/_/g, ' ').toLowerCase()}
+                                {boardStateLabel(session.state)}
                               </span>
                             </Link>
                           </li>
@@ -438,6 +439,24 @@ function OpenSessionButton({
       </span>
     </Button>
   )
+}
+
+/**
+ * The state as this board shows it. Shorter than the state's own name, so the
+ * longest label ("leaderboard") fits the fixed column that keeps every row's
+ * join code aligned; "transition countdown" in full would run over the code.
+ */
+function boardStateLabel(state: string): string {
+  switch (state) {
+    case 'QUESTION_ACTIVE':
+      return 'question'
+    case 'SHOWING_STATS':
+      return 'stats'
+    case 'TRANSITION_COUNTDOWN':
+      return 'countdown'
+    default:
+      return state.replace(/_/g, ' ').toLowerCase()
+  }
 }
 
 function explainPreflight(code: string): string {
