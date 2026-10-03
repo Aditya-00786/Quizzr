@@ -38,6 +38,9 @@ const QuizAnalytics = lazy(() =>
 const StudentHistory = lazy(() =>
   import('./pages/StudentHistory.tsx').then((m) => ({ default: m.StudentHistory })),
 )
+const QuizReview = lazy(() =>
+  import('./pages/QuizReview.tsx').then((m) => ({ default: m.QuizReview })),
+)
 const StudentDashboard = lazy(() =>
   import('./pages/StudentDashboard.tsx').then((m) => ({ default: m.StudentDashboard })),
 )
@@ -57,6 +60,17 @@ export function App() {
               <RequireAuth audience="student">
                 <Suspense fallback={<LoadingScreen />}>
                   <StudentDashboard />
+                </Suspense>
+              </RequireAuth>
+            }
+          />
+          {/* One quiz, question by question, once results are published. */}
+          <Route
+            path="/my/:courseId/quizzes/:quizId"
+            element={
+              <RequireAuth audience="student">
+                <Suspense fallback={<LoadingScreen />}>
+                  <QuizReview />
                 </Suspense>
               </RequireAuth>
             }

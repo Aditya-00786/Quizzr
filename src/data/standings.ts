@@ -256,3 +256,39 @@ export async function getStandingsBoard(courseId: string): Promise<StandingsBoar
   if (error) throw new Error(`getStandingsBoard: ${error.message}`)
   return data as StandingsBoard
 }
+
+// ---------------------------------------------------------------------------
+// A student's breakdown of one quiz (§8.5)
+// ---------------------------------------------------------------------------
+
+export interface QuizReview {
+  ok: boolean
+  /** ERR_NOT_PUBLISHED until standings are visible; ERR_NOT_SAT for a quiz they missed. */
+  error?: 'ERR_NOT_FOUND' | 'ERR_NOT_ENROLLED' | 'ERR_NOT_PUBLISHED' | 'ERR_NOT_SAT'
+  quizTitle: string
+  sectionName: string
+  endedAt: string | null
+  /** The student's roster id, for lettering options in the order they saw them. */
+  studentId: string
+  correct: number
+  /** Questions asked and not voided: what the score is out of. */
+  delivered: number
+  rank: number | null
+  sectionSize: number
+  questions: Array<{
+    questionId: string
+    index: number
+    textMd: string
+    voided: boolean
+    options: Array<{ optionId: string; textMd: string; isCorrect: boolean }>
+    /** null when the student did not answer. */
+    myOptionId: string | null
+    myCorrect: boolean | null
+  }>
+}
+
+export async function getQuizReview(quizId: string): Promise<QuizReview> {
+  const { data, error } = await supabase.rpc('my_quiz_review', { p_quiz_id: quizId })
+  if (error) throw new Error(`getQuizReview: ${error.message}`)
+  return data as QuizReview
+}

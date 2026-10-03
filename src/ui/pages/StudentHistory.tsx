@@ -70,7 +70,7 @@ export function StudentHistory() {
             <section>
               <h2 className="text-[13px] font-bold uppercase tracking-[0.16em]">Your quizzes</h2>
               <div className="mt-3">
-                <QuizList data={data} />
+                <QuizList data={data} courseId={courseId} />
               </div>
             </section>
 
@@ -90,7 +90,7 @@ export function StudentHistory() {
   )
 }
 
-function QuizList({ data }: { data: MyHistory }) {
+function QuizList({ data, courseId }: { data: MyHistory; courseId: string }) {
   if (data.quizzes.length === 0) {
     return (
       <p className="border-y-[3px] border-ink py-6 text-[16px] text-ink-muted">
@@ -115,6 +115,20 @@ function QuizList({ data }: { data: MyHistory }) {
                 {quiz.session_rank !== null && <span>Rank {quiz.session_rank} in your section</span>}
                 {data.perQuizMarksEnabled && quiz.session_marks !== null && <span>{quiz.session_marks} marks</span>}
               </p>
+              {/* The question-by-question breakdown is released with the
+                  standing, for a quiz the student sat. */}
+              {quiz.session_rank !== null &&
+                (data.standingsVisible ? (
+                  <Link
+                    to={`/my/${courseId}/quizzes/${quiz.quiz_id}`}
+                    className="mt-1.5 inline-flex items-center gap-1.5 text-[13px] font-bold uppercase tracking-[0.14em] underline decoration-2 underline-offset-4 hover:text-ink-muted"
+                  >
+                    Question by question
+                    <Icon name="arrowRight" />
+                  </Link>
+                ) : (
+                  <p className="mt-1 text-[13px] text-ink-muted">Breakdown after your instructor publishes results.</p>
+                ))}
               {(quiz.dropped || !quiz.counts_toward_standings || quiz.questions_voided > 0) && (
                 <p className="mt-1.5 flex flex-wrap gap-1.5">
                   {quiz.dropped && <Badge tone="neutral">dropped</Badge>}

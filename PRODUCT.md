@@ -29,7 +29,7 @@ A graded instrument, not a game. The question appears only on the projector and 
 
 ## Capabilities and Constraints
 
-- Surfaces: student join and live session (`/`, `/join/:code`), student dashboard (`/me`: the courses they are on; `/my/:courseId`: each quiz sat in a course, their standing once published, the top 10), staff admin (`/admin/...`: courses, sections, roster, question banks, quizzes, members, requests, standings, settings, analytics, results), live control (`/admin/sessions/:id`), projector (`/project/:id`).
+- Surfaces: student join and live session (`/`, `/join/:code`), student dashboard (`/me`: the courses they are on; `/my/:courseId`: each quiz sat in a course, their standing once published, the top 10; `/my/:courseId/quizzes/:quizId`: a quiz question by question, once published), staff admin (`/admin/...`: courses, sections, roster, question banks, quizzes, members, requests, standings, settings, analytics, results), live control (`/admin/sessions/:id`), projector (`/project/:id`).
 - Stack: React 18 + Vite + TypeScript + Tailwind; Supabase. `ui/` may import only `core/` and `data/`.
 - Questions and options render Markdown + LaTeX (KaTeX).
 - Phone bundle budget 250 KB gzipped; the admin surface is lazy-loaded.
