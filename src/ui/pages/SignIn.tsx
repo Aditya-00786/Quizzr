@@ -8,9 +8,10 @@
  * a student type it, get bounced to Google, come back to an empty field, and
  * have learned nothing.
  *
- * Staff sign in at /admin instead. There is deliberately no staff affordance
- * here: this is the page 300 phones open, and it should ask them exactly one
- * question.
+ * Staff sign in at /admin instead. This is the page 300 phones open, and it
+ * should ask them exactly one question, so the way to the staff sign-in is a
+ * quiet line under the button, shown only before signing in — never a choice
+ * of role at the top.
  */
 
 import { useState } from 'react'

@@ -14,6 +14,7 @@
  */
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { devSignIn, signInWithGoogle } from '@data/auth.ts'
 import { ALLOWED_EMAIL_DOMAIN } from '@data/client.ts'
 import { Button, Field, Input, Notice } from '../components/primitives.tsx'
@@ -217,12 +218,16 @@ export function SignInPanel({
   audience,
   redirectTo,
   onSignedIn,
+  otherEntry = true,
 }: {
   audience: 'student' | 'staff'
   /** Where OAuth returns to. Must be a path this app serves. */
   redirectTo: string
   /** Dev sign-in only: OAuth reloads the page and needs no callback. */
   onSignedIn?: (() => void) | undefined
+  /** A link to the other audience's sign-in. Off where the page is about one
+      quiz (a join link), so nothing leads away from the code it carries. */
+  otherEntry?: boolean
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -268,6 +273,22 @@ export function SignInPanel({
         <Notice tone="bad" className="mt-3">
           {error}
         </Notice>
+      )}
+
+      {/* For whoever opened the other door. Quiet, under the one button that
+          matters, and only before signing in: both doors are the same sign-in,
+          so this changes the wording that follows, never what anyone can do. */}
+      {otherEntry && (
+        <p className="mt-6 border-t border-line pt-4 text-[14px] text-ink-muted">
+          {audience === 'student' ? 'Teaching a course?' : 'Here to take a quiz?'}{' '}
+          <Link
+            to={audience === 'student' ? '/admin' : '/'}
+            className="inline-flex items-center gap-1 font-bold text-ink underline decoration-2 underline-offset-4 hover:text-ink-muted"
+          >
+            {audience === 'student' ? 'Staff sign in' : 'Student sign in'}
+            <Icon name="arrowRight" />
+          </Link>
+        </p>
       )}
 
       {import.meta.env.DEV && <DevSignIn redirectTo={redirectTo} onSignedIn={onSignedIn} />}

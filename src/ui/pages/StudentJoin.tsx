@@ -64,7 +64,7 @@ export function StudentJoin() {
   if (!identity) {
     return (
       <Shell code={joinCode}>
-        <SignInPanel audience="student" redirectTo={`/join/${joinCode}`} />
+        <SignInPanel audience="student" redirectTo={`/join/${joinCode}`} otherEntry={false} />
       </Shell>
     )
   }
