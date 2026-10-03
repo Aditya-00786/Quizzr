@@ -39,28 +39,27 @@ export function useServerClock(): { clock: ServerClock | null; resync: () => voi
  * Milliseconds remaining until an absolute server deadline, ticking locally.
  *
  * Ticks at 100 ms so the displayed second changes within a tenth of a second of
- * the real boundary; the value itself is always recomputed from the deadline, so
- * a missed tick or a backgrounded tab cannot make the countdown drift.
+ * the real boundary. The value is computed from the deadline during render, not
+ * kept in state: state would lag one render behind a new deadline, and that
+ * stale value is what closed questions on Resume. Paused, the countdown runs on
+ * to the old deadline and reaches zero; Resume pushes the deadline out, but the
+ * first render after it still carried the zero, and live control's auto-close
+ * read it as "time is up" and closed a question that had time left.
  */
 export function useCountdown(
   deadlineAt: string | null,
   clock: ServerClock | null,
 ): { remainingMs: number | null; expired: boolean } {
-  const [remainingMs, setRemainingMs] = useState<number | null>(null)
+  const [, setTick] = useState(0)
 
   useEffect(() => {
-    if (!deadlineAt || !clock) {
-      setRemainingMs(null)
-      return
-    }
-
-    const deadline = Date.parse(deadlineAt)
-    const tick = () => setRemainingMs(Math.max(0, deadline - (Date.now() + clock.offsetMs)))
-
-    tick()
-    const timer = window.setInterval(tick, 100)
+    if (!deadlineAt || !clock) return
+    const timer = window.setInterval(() => setTick((n) => n + 1), 100)
     return () => window.clearInterval(timer)
   }, [deadlineAt, clock])
+
+  const remainingMs =
+    deadlineAt && clock ? Math.max(0, Date.parse(deadlineAt) - (Date.now() + clock.offsetMs)) : null
 
   return { remainingMs, expired: remainingMs !== null && remainingMs <= 0 }
 }
