@@ -172,10 +172,6 @@ function StandingPanel({ data }: { data: MyHistory }) {
               <dd className="font-bold tabular-nums">{data.standing.cumCorrect}</dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-ink-muted">Points</dt>
-              <dd className="font-bold tabular-nums">{data.standing.cumPoints}</dd>
-            </div>
-            <div className="flex justify-between gap-4">
               <dt className="text-ink-muted">Quizzes counted</dt>
               <dd className="font-bold tabular-nums">
                 {data.standing.quizzesAttended}/{data.standing.quizzesEligible}
@@ -189,19 +185,20 @@ function StandingPanel({ data }: { data: MyHistory }) {
                 ? `Published ${new Date(data.publishedAt).toLocaleDateString()}. A later change does not alter it until your instructor publishes again.`
                 : null}
           </p>
-          {/* §8.5 — which quizzes were dropped, and why. */}
+          {/* §8.5 — which quizzes were dropped, and why. The rule is the
+              course's; whether it has touched this student yet is theirs, so
+              the panel says which, rather than "your lowest is not counted"
+              over a standing that counts every quiz. */}
           {data.dropLowestN > 0 && (
             <div className="mt-4 border-t-[3px] border-ink pt-3 text-[14px]">
               <p className="font-bold">
-                Your lowest {data.dropLowestN} quiz{data.dropLowestN === 1 ? ' is' : 'zes are'} not counted
+                This course drops your lowest {data.dropLowestN === 1 ? 'quiz' : `${data.dropLowestN} quizzes`}
               </p>
               <p className="mt-1 text-ink-muted">
-                Missed quizzes score zero, so they are dropped first. That is what the allowance is
-                for: it absorbs an absence before it costs you.
+                {dropped.length > 0
+                  ? `Dropped for you: ${dropped.map((q) => q.title).join(', ')}.`
+                  : `None dropped yet. It applies once you have more than ${data.dropLowestN === 1 ? 'one quiz' : `${data.dropLowestN} quizzes`} in the course.`}
               </p>
-              {dropped.length > 0 && (
-                <p className="mt-1 text-ink-muted">Dropped for you: {dropped.map((q) => q.title).join(', ')}.</p>
-              )}
             </div>
           )}
         </>

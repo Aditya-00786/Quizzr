@@ -39,11 +39,14 @@ export function Button({
 }: ButtonProps) {
   // Bold spaced capitals on a flat block: a button is a sign naming its action.
   const base =
-    'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-none font-bold uppercase tracking-[0.14em] transition-colors duration-150 disabled:opacity-40 disabled:pointer-events-none'
+    'inline-flex items-center justify-center gap-2 rounded-none font-bold uppercase tracking-[0.14em] transition-colors duration-150 disabled:opacity-40 disabled:pointer-events-none'
   const sizes = {
-    sm: 'h-9 px-3.5 text-[12px]',
-    md: 'h-11 px-5 text-[13px]',
-    lg: 'h-16 px-6 text-[18px]',
+    sm: 'h-9 whitespace-nowrap px-3.5 text-[12px]',
+    md: 'h-11 whitespace-nowrap px-5 text-[13px]',
+    // The full-width action. Its label can be long ("Sign in with Google") and
+    // the button as narrow as a small phone, so it wraps and grows rather than
+    // spilling past its own edges.
+    lg: 'min-h-16 px-6 py-2.5 text-center text-[18px] leading-tight',
   }
   const variants = {
     primary: 'bg-action text-action-ink hover:bg-action-hover',
