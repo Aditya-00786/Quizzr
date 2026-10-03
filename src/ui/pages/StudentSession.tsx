@@ -25,6 +25,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { shuffleOptionsForStudent } from '@core/shuffle.ts'
 import {
   podiumDisplayOrder,
@@ -901,6 +902,13 @@ function FinalView({ sessionId }: { sessionId: string }) {
       ) : (
         <p className="mt-4 text-[16px] text-ink-muted">Your results will appear in your history.</p>
       )}
+      <Link
+        to="/me"
+        className="mt-10 inline-flex items-center gap-1.5 text-[15px] font-bold uppercase tracking-[0.14em] underline decoration-2 underline-offset-4 hover:text-ink-muted lg:text-[17px]"
+      >
+        Your courses and results
+        <Icon name="arrowRight" />
+      </Link>
     </div>
   )
 }

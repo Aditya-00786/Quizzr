@@ -220,3 +220,58 @@ export async function getSessionState(sessionId: string): Promise<PublicSessionS
 // own section — so any such helper would return null for precisely the students
 // who need it. join_session() returns courseId alongside ERR_NOT_ENROLLED, and
 // request_access() resolves the course from the join code server-side.
+
+// ---------------------------------------------------------------------------
+// The student's dashboard, and the quiz they were in
+// ---------------------------------------------------------------------------
+
+export interface MyEnrolment {
+  courseId: string
+  courseCode: string
+  courseName: string
+  sectionName: string
+}
+
+/** The courses the student is on, with their section in each. */
+export async function myEnrolments(): Promise<MyEnrolment[]> {
+  const { data, error } = await supabase.rpc('my_enrolments')
+  if (error) throw new Error(`myEnrolments: ${error.message}`)
+  return ((data ?? []) as Array<Record<string, string>>).map((row) => ({
+    courseId: row.course_id!,
+    courseCode: row.course_code!,
+    courseName: row.course_name!,
+    sectionName: row.section_name!,
+  }))
+}
+
+export interface ResumableSession {
+  sessionId: string
+  joinCode: string
+  /** Anything but ENDED or ABANDONED. LOBBY means it has not started yet. */
+  state: string
+  quizTitle: string
+  courseCode: string
+  courseName: string
+  sectionName: string
+}
+
+/**
+ * The most recent quiz the student joined that is still going, or null.
+ * Rejoining is joining again with its code: the server lets an existing
+ * participant back in even after entry is locked.
+ */
+export async function myResumableSession(): Promise<ResumableSession | null> {
+  const { data, error } = await supabase.rpc('my_resumable_session')
+  if (error) throw new Error(`myResumableSession: ${error.message}`)
+  const row = ((data ?? []) as Array<Record<string, string>>)[0]
+  if (!row) return null
+  return {
+    sessionId: row.session_id!,
+    joinCode: row.join_code!,
+    state: row.state!,
+    quizTitle: row.quiz_title!,
+    courseCode: row.course_code!,
+    courseName: row.course_name!,
+    sectionName: row.section_name!,
+  }
+}

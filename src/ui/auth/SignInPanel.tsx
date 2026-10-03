@@ -341,10 +341,17 @@ function DevSignIn({
                 </button>
               ))}
             </div>
-            <p className="mt-2 text-[12px] text-ink-faint">
-              Join code <span className="font-mono text-ink-muted">{seeded.joinCode}</span> · password{' '}
-              <span className="font-mono text-ink-muted">{seeded.password}</span>
-            </p>
+            {/* One code per section of each demo course; they change every seed. */}
+            <ul className="mt-2 space-y-0.5 text-[12px] text-ink-faint">
+              {(seeded.joinCodes ?? []).map((c) => (
+                <li key={c.joinCode}>
+                  {c.section} <span className="font-mono text-ink-muted">{c.joinCode}</span>
+                </li>
+              ))}
+              <li>
+                Password <span className="font-mono text-ink-muted">{seeded.password}</span>
+              </li>
+            </ul>
           </div>
         )}
 
@@ -369,7 +376,8 @@ function DevSignIn({
 
 interface SeededPersonas {
   password: string
-  joinCode: string
+  /** One per section of each demo course, labelled with both. */
+  joinCodes?: Array<{ section: string; joinCode: string }>
   personas: Array<{ email: string; name: string; kind: string; label: string }>
 }
 

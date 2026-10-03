@@ -38,6 +38,9 @@ const QuizAnalytics = lazy(() =>
 const StudentHistory = lazy(() =>
   import('./pages/StudentHistory.tsx').then((m) => ({ default: m.StudentHistory })),
 )
+const StudentDashboard = lazy(() =>
+  import('./pages/StudentDashboard.tsx').then((m) => ({ default: m.StudentDashboard })),
+)
 
 export function App() {
   return (
@@ -46,6 +49,18 @@ export function App() {
         <Routes>
           <Route path="/" element={<SignIn />} />
           <Route path="/join/:joinCode" element={<StudentJoin />} />
+          {/* The student's dashboard: every course, every quiz sat, standings
+              once published. Signing in still opens the join page. */}
+          <Route
+            path="/me"
+            element={
+              <RequireAuth audience="student">
+                <Suspense fallback={<LoadingScreen />}>
+                  <StudentDashboard />
+                </Suspense>
+              </RequireAuth>
+            }
+          />
           {/* A student's own results (§8.5). Behind auth, own row only by RLS. */}
           <Route
             path="/my/:courseId"

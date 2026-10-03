@@ -14,7 +14,7 @@
  */
 
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { isValidJoinCode } from '@core/ids.ts'
 import { Button } from '../components/primitives.tsx'
 import { CodeCells, Icon, Shape } from '../components/board.tsx'
@@ -26,6 +26,7 @@ import {
   useSignOut,
 } from '../auth/AuthProvider.tsx'
 import { AuthScreen, SignInPanel } from '../auth/SignInPanel.tsx'
+import { ResumePrompt } from '../components/ResumePrompt.tsx'
 
 export function SignIn() {
   const navigate = useNavigate()
@@ -50,6 +51,9 @@ export function SignIn() {
 
   return (
     <AuthScreen variant="join" topLine={signedInName(identity)}>
+      {/* A quiz they were in and is still running, offered back after a
+          dropped connection or a fresh sign-in. */}
+      <ResumePrompt />
       <JoinByCode onSignOut={() => void signOut()} onJoin={(code) => navigate(`/join/${code}`)} />
     </AuthScreen>
   )
@@ -140,13 +144,24 @@ function JoinByCode({
       </Button>
 
       <div className="mt-auto flex items-end justify-between pt-16 lg:pt-8">
-        <button
-          type="button"
-          onClick={onSignOut}
-          className="text-[15px] underline decoration-2 underline-offset-4 hover:text-ink-muted"
-        >
-          Sign out
-        </button>
+        <span className="flex flex-col items-start gap-3">
+          {/* Looking back is one tap away, but not where signing in lands:
+              in class, the code is the thing a student came for. */}
+          <Link
+            to="/me"
+            className="inline-flex items-center gap-1.5 text-[15px] font-bold underline decoration-2 underline-offset-4 hover:text-ink-muted"
+          >
+            Your courses and results
+            <Icon name="arrowRight" />
+          </Link>
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="text-[15px] underline decoration-2 underline-offset-4 hover:text-ink-muted"
+          >
+            Sign out
+          </button>
+        </span>
         {/* The phone's one shape; on a laptop the composition is around the sheet. */}
         <Shape kind="circle" colour="red" size={60} className="lg:hidden" />
       </div>

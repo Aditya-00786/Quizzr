@@ -1,5 +1,6 @@
 /**
- * A student's own results and standing (PRD §8.5).
+ * One course, from the student's side (PRD §8.5): every quiz they have sat in
+ * it, their standing, and the top 10 once standings are published.
  *
  * "A student sees their own per-quiz results and standing, INCLUDING WHICH
  * QUIZZES WERE DROPPED AND WHY. If drop-lowest is applied silently, students
@@ -12,10 +13,13 @@
  * do not need to argue about.
  */
 
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { getMyHistory, getStandingsBoard } from '@data/standings.ts'
-import { Badge, Card, EmptyState, Notice } from '../components/primitives.tsx'
+import { getMyHistory, getStandingsBoard, type MyHistory } from '@data/standings.ts'
+import { myEnrolments } from '@data/student.ts'
+import { Badge, Notice } from '../components/primitives.tsx'
+import { Icon, LetterCell } from '../components/board.tsx'
+import { StudentShell } from '../components/StudentShell.tsx'
 import { LoadingScreen } from '../auth/AuthProvider.tsx'
 
 export function StudentHistory() {
@@ -25,204 +29,209 @@ export function StudentHistory() {
     queryKey: ['my-history', courseId],
     queryFn: () => getMyHistory(courseId),
   })
-
   const board = useQuery({
     queryKey: ['standings-board', courseId],
     queryFn: () => getStandingsBoard(courseId),
   })
-
-  if (history.isLoading) return <LoadingScreen />
+  // Shared with the course list, so coming from it costs no extra request.
+  const enrolments = useQuery({ queryKey: ['my-enrolments'], queryFn: myEnrolments })
+  const enrolment = enrolments.data?.find((e) => e.courseId === courseId)
 
   const data = history.data
-  if (!data?.ok) {
-    return (
-      <div className="mx-auto max-w-md px-5 py-16">
-        <Notice tone="bad" title="Not available">
+
+  return (
+    <StudentShell>
+      <Link to="/me" className="inline-flex items-center gap-1.5 text-[14px] text-ink-muted hover:text-ink">
+        <Icon name="arrowLeft" />
+        Your courses
+      </Link>
+
+      {history.isLoading ? (
+        <LoadingScreen />
+      ) : !data?.ok ? (
+        <Notice tone="bad" className="mt-6" title="Not available">
           {data?.error === 'ERR_NOT_ENROLLED'
             ? 'You are not on this course roster.'
             : 'Could not load your results.'}
         </Notice>
-      </div>
+      ) : (
+        <>
+          {enrolment && (
+            <p className="mt-4 text-[13px] font-bold uppercase tracking-[0.16em] text-action">
+              {enrolment.courseCode} · {enrolment.sectionName}
+            </p>
+          )}
+          <h1 className="display mt-2 text-[44px] lg:text-[72px]">{enrolment?.courseName ?? 'Your results'}</h1>
+          <p className="mt-3 max-w-prose text-[16px] text-ink-muted lg:text-[18px]">
+            Every number here is computed from your own answers. Nothing is hidden.
+          </p>
+
+          <div className="mt-10 lg:grid lg:grid-cols-[minmax(0,1fr),22rem] lg:items-start lg:gap-14">
+            <section>
+              <h2 className="text-[13px] font-bold uppercase tracking-[0.16em]">Your quizzes</h2>
+              <div className="mt-3">
+                <QuizList data={data} />
+              </div>
+            </section>
+
+            <div className="mt-10 space-y-8 lg:mt-0">
+              <StandingPanel data={data} />
+              {board.data?.visible && board.data.top.length > 0 && <TopTen top={board.data.top} />}
+            </div>
+          </div>
+
+          <p className="mt-12 max-w-prose text-[13px] text-ink-muted">
+            If a number here does not look right, show your instructor this page. It is the same
+            data they see.
+          </p>
+        </>
+      )}
+    </StudentShell>
+  )
+}
+
+function QuizList({ data }: { data: MyHistory }) {
+  if (data.quizzes.length === 0) {
+    return (
+      <p className="border-y-[3px] border-ink py-6 text-[16px] text-ink-muted">
+        No quizzes yet. Your results appear here after each quiz.
+      </p>
     )
   }
-
-  const counted = data.quizzes.filter((q) => q.counts_toward_standings && !q.dropped)
-  const dropped = data.quizzes.filter((q) => q.dropped)
-
   return (
-    <div className="mx-auto max-w-2xl px-5 py-8">
-      <h1 className="display text-[52px]">Your results</h1>
-      <p className="mt-1 text-sm text-ink-muted">
-        Every number here is computed from your own answers. Nothing is hidden.
-      </p>
-
-      {/* The standing, or an honest statement of why there isn't one yet. */}
-      <Card className="mt-6" title="Standing">
-        {!data.standingsVisible ? (
-          <div className="px-5 py-5">
-            <Notice tone="neutral" title="Not published yet">
-              Your instructor publishes standings when they are ready. Your per-quiz results below
-              are already final.
-            </Notice>
-          </div>
-        ) : data.standing === null ? (
-          <div className="px-5 py-5">
-            <p className="text-sm text-ink-muted">
-              No standing yet — it appears once a quiz has been delivered by every section.
+    <ul className="border-b-[3px] border-ink">
+      {data.quizzes.map((quiz, i) => (
+        <li key={quiz.quiz_id} className={`border-t-[3px] border-ink py-4 ${quiz.dropped ? 'opacity-60' : ''}`}>
+          <div className="flex items-center gap-4">
+            <LetterCell letter={'ABC'[i % 3]!} state="chosen" size="sm" />
+            <div className="min-w-0 flex-1">
+              <p className={`text-[17px] font-bold leading-snug lg:text-[19px] ${quiz.dropped ? 'line-through' : ''}`}>
+                {quiz.title}
+              </p>
+              <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink-muted">
+                <span>
+                  {quiz.scheduled_for ? new Date(quiz.scheduled_for).toLocaleDateString() : 'Date not set'}
+                </span>
+                {quiz.session_rank !== null && <span>Rank {quiz.session_rank} in your section</span>}
+                {data.perQuizMarksEnabled && quiz.session_marks !== null && <span>{quiz.session_marks} marks</span>}
+              </p>
+              {(quiz.dropped || !quiz.counts_toward_standings || quiz.questions_voided > 0) && (
+                <p className="mt-1.5 flex flex-wrap gap-1.5">
+                  {quiz.dropped && <Badge tone="neutral">dropped</Badge>}
+                  {!quiz.counts_toward_standings && <Badge tone="warn">not counted</Badge>}
+                  {quiz.questions_voided > 0 && <Badge tone="warn">{quiz.questions_voided} voided</Badge>}
+                </p>
+              )}
+            </div>
+            {/* Correct out of the questions that count: the number a student can check. */}
+            <p className="shrink-0 text-right">
+              <span className="led text-[28px] lg:text-[32px]">
+                {quiz.correct_count}/{quiz.questions_counted}
+              </span>
+              <span className="block text-[12px] font-bold uppercase tracking-[0.14em] text-ink-muted">
+                correct
+              </span>
             </p>
           </div>
-        ) : (
-          <div className="space-y-4 px-5 py-5">
-            <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
-              <p className="flex items-baseline gap-3">
-                <span className="board-label">Standing</span>
-                <span className="led text-[64px]">{data.standing.standing}</span>
-              </p>
-              <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
-                <div>
-                  <dt className="text-xs text-ink-faint">Correct this semester</dt>
-                  <dd className="tabular font-medium">{data.standing.cumCorrect}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-ink-faint">Points</dt>
-                  <dd className="tabular font-medium">{data.standing.cumPoints}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-ink-faint">Quizzes counted</dt>
-                  <dd className="tabular font-medium">
-                    {data.standing.quizzesAttended}/{data.standing.quizzesEligible}
-                  </dd>
-                </div>
-              </dl>
-            </div>
+          {quiz.questions_voided > 0 && (
+            <p className="mt-2 pl-[42px] text-[13px] text-ink-muted">
+              {quiz.questions_voided} question{quiz.questions_voided === 1 ? ' was' : 's were'} voided for
+              everyone, so {quiz.questions_voided === 1 ? 'it counts' : 'they count'} for nobody, and{' '}
+              {quiz.questions_voided === 1 ? 'is' : 'are'} not in the {quiz.questions_counted} above either.
+            </p>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
 
-            {data.standingsVisibility === 'live' && (
-              <Notice tone="warn" title="Provisional until the end of the semester">
-                Voided questions and the dropped-quiz setting can move this. The published standing
-                at the end is the authoritative one.
-              </Notice>
-            )}
-            {data.publishedAt && data.standingsVisibility === 'on_publish' && (
-              <p className="text-xs text-ink-faint">
-                Published {new Date(data.publishedAt).toLocaleString()}. A later change does not
-                alter this until your instructor publishes again.
-              </p>
-            )}
-
-            {/* §8.5 — which quizzes were dropped, and why. */}
-            {data.dropLowestN > 0 && (
-              <Notice tone="neutral" title={`Your lowest ${data.dropLowestN} quiz${data.dropLowestN === 1 ? '' : 'zes'} ${data.dropLowestN === 1 ? 'is' : 'are'} not counted`}>
-                <p>
-                  Because missed quizzes score zero, they are dropped first. That is the point of the
-                  allowance — it absorbs an absence before it costs you.
-                </p>
-                {dropped.length > 0 && (
-                  <p className="mt-1.5">
-                    Dropped for you: {dropped.map((q) => q.title).join(', ')}.
-                  </p>
-                )}
-              </Notice>
-            )}
-          </div>
-        )}
-      </Card>
-
-      <Card className="mt-4" title="Per quiz">
-        {data.quizzes.length === 0 ? (
-          <EmptyState title="No quizzes yet">
-            Your results appear here after each quiz.
-          </EmptyState>
-        ) : (
-          <ul className="divide-y divide-line">
-            {data.quizzes.map((quiz) => (
-              <li
-                key={quiz.quiz_id}
-                className={`px-5 py-4 ${quiz.dropped ? 'bg-surface-sunken' : ''}`}
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className={`font-medium ${quiz.dropped ? 'text-ink-muted line-through' : ''}`}>
-                      {quiz.title}
-                    </p>
-                    <p className="mt-0.5 text-xs text-ink-faint">
-                      {quiz.scheduled_for
-                        ? new Date(quiz.scheduled_for).toLocaleDateString()
-                        : 'Date not set'}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {quiz.dropped && <Badge tone="neutral">dropped</Badge>}
-                    {!quiz.counts_toward_standings && <Badge tone="warn">not counted</Badge>}
-                    {quiz.questions_voided > 0 && (
-                      <Badge tone="warn">
-                        {quiz.questions_voided} voided
-                      </Badge>
-                    )}
-                  </div>
-                </div>
-
-                <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">
-                  <div>
-                    <dt className="text-xs text-ink-faint">Correct</dt>
-                    <dd className="tabular font-medium">
-                      {quiz.correct_count} of {quiz.questions_counted}
-                    </dd>
-                  </div>
-                  {data.perQuizMarksEnabled && (
-                    <div>
-                      <dt className="text-xs text-ink-faint">Marks</dt>
-                      <dd className="tabular font-medium">{quiz.session_marks ?? '—'}</dd>
-                    </div>
-                  )}
-                  <div>
-                    <dt className="text-xs text-ink-faint">Points</dt>
-                    <dd className="tabular text-ink-muted">{quiz.total_points}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-ink-faint">Rank in your section</dt>
-                    <dd className="tabular text-ink-muted">{quiz.session_rank ?? '—'}</dd>
-                  </div>
-                </dl>
-
-                {quiz.questions_voided > 0 && (
-                  <p className="mt-2 text-xs text-ink-muted">
-                    {quiz.questions_voided} question{quiz.questions_voided === 1 ? ' was' : 's were'}{' '}
-                    voided for everyone, so {quiz.questions_voided === 1 ? 'it' : 'they'} count for
-                    nobody — and {quiz.questions_voided === 1 ? 'it is' : 'they are'} not in the{' '}
-                    {quiz.questions_counted} above either.
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-
-      {/* §8.4 — the top 10 by name, and nothing else about anyone else. */}
-      {board.data?.visible && board.data.top.length > 0 && (
-        <Card className="mt-4" title="Top 10">
-          <ol className="divide-y divide-line">
-            {board.data.top.map((row, i) => (
-              <li
-                key={`${row.standing}-${row.displayName}-${i}`}
-                className="flex items-center gap-3 px-5 py-2 text-sm"
-              >
-                <span className="tabular w-6 shrink-0 text-ink-faint">{row.standing}</span>
-                <span className="min-w-0 flex-1 truncate">{row.displayName}</span>
-                <span className="tabular shrink-0 font-medium">{row.cumCorrect}</span>
-              </li>
-            ))}
-          </ol>
-          <p className="border-t border-line px-5 py-2.5 text-xs text-ink-faint">
-            Only the top 10 is shown, by name.
+function StandingPanel({ data }: { data: MyHistory }) {
+  const dropped = data.quizzes.filter((q) => q.dropped)
+  return (
+    <aside className="border-[3px] border-ink p-5 lg:p-6">
+      <p className="text-[12px] font-bold uppercase tracking-[0.16em]">Course standing</p>
+      {!data.standingsVisible ? (
+        <>
+          <p className="mt-3 text-[22px] font-black uppercase leading-tight">Not published yet</p>
+          <p className="mt-2 text-[15px] text-ink-muted">
+            Your instructor publishes standings when they are ready. Your quiz results are already
+            final.
           </p>
-        </Card>
+        </>
+      ) : data.standing === null ? (
+        <p className="mt-3 text-[15px] text-ink-muted">
+          No standing yet. It appears once a quiz has been delivered to every section.
+        </p>
+      ) : (
+        <>
+          <p className="led mt-2 text-[72px] leading-none">{data.standing.standing}</p>
+          <dl className="mt-4 space-y-1.5 border-t-[3px] border-ink pt-3 text-[15px]">
+            <div className="flex justify-between gap-4">
+              <dt className="text-ink-muted">Correct this semester</dt>
+              <dd className="font-bold tabular-nums">{data.standing.cumCorrect}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-ink-muted">Points</dt>
+              <dd className="font-bold tabular-nums">{data.standing.cumPoints}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-ink-muted">Quizzes counted</dt>
+              <dd className="font-bold tabular-nums">
+                {data.standing.quizzesAttended}/{data.standing.quizzesEligible}
+              </dd>
+            </div>
+          </dl>
+          <p className="mt-3 text-[13px] text-ink-muted">
+            {data.standingsVisibility === 'live'
+              ? 'Provisional: voids and dropped quizzes can still move it. The standing published at the end is the one that counts.'
+              : data.publishedAt
+                ? `Published ${new Date(data.publishedAt).toLocaleDateString()}. A later change does not alter it until your instructor publishes again.`
+                : null}
+          </p>
+          {/* §8.5 — which quizzes were dropped, and why. */}
+          {data.dropLowestN > 0 && (
+            <div className="mt-4 border-t-[3px] border-ink pt-3 text-[14px]">
+              <p className="font-bold">
+                Your lowest {data.dropLowestN} quiz{data.dropLowestN === 1 ? ' is' : 'zes are'} not counted
+              </p>
+              <p className="mt-1 text-ink-muted">
+                Missed quizzes score zero, so they are dropped first. That is what the allowance is
+                for: it absorbs an absence before it costs you.
+              </p>
+              {dropped.length > 0 && (
+                <p className="mt-1 text-ink-muted">Dropped for you: {dropped.map((q) => q.title).join(', ')}.</p>
+              )}
+            </div>
+          )}
+        </>
       )}
+    </aside>
+  )
+}
 
-      <p className="mt-6 text-xs text-ink-faint">
-        Counted quizzes: {counted.length}. If a number here does not look right, show your
-        instructor this page — it is the same data they see.
-      </p>
-    </div>
+function TopTen({
+  top,
+}: {
+  top: Array<{ standing: number; displayName: string; cumCorrect: number }>
+}) {
+  return (
+    // §8.4 — the top 10 by name, and nothing else about anyone else.
+    <section>
+      <h2 className="text-[13px] font-bold uppercase tracking-[0.16em]">Top 10</h2>
+      <ol className="mt-3 border-b-2 border-ink">
+        {top.map((row, i) => (
+          <li
+            key={`${row.standing}-${row.displayName}-${i}`}
+            className="flex items-center gap-4 border-t-2 border-ink py-2.5 text-[16px]"
+          >
+            <span className="led w-7 shrink-0 text-right text-[20px]">{row.standing}</span>
+            <span className="min-w-0 flex-1 truncate font-medium">{row.displayName}</span>
+            <span className="shrink-0 font-black">{row.cumCorrect}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-2 text-[12px] text-ink-muted">Only the top 10 is shown, by name.</p>
+    </section>
   )
 }

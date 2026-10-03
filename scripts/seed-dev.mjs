@@ -24,11 +24,7 @@ import { dirname, join } from 'node:path'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const DOMAIN = 'goa.bits-pilani.ac.in'
 const PASSWORD = 'quizzr123'
-const COURSE_CODE = 'DEMO-CS-F211'
-// Delivery settings now live on the quiz, not on each question. The pool is
-// deliberately larger than the draw so the exhaustion rule is visible: 5 of 8
-// means two sections get wholly different papers.
-const QUIZ_QUESTION_COUNT = 5
+// Delivery settings live on the quiz, not on each question.
 const QUIZ_TIME_LIMIT_MS = 30_000
 const QUIZ_TRANSITION_MS = 5_000
 
@@ -88,17 +84,26 @@ function isLocalKey(key) {
 // ---------------------------------------------------------------------------
 // the cast
 
+// Two demo courses, each owned by its own professor, so a student on both sees
+// a dashboard with more than one course and a professor sees only their own.
+const DSA = 'DEMO-CS-F211'
+const CP = 'DEMO-CS-F111'
+
+// `courses` maps a course code to the person's role in it.
 const STAFF = [
-  { email: `prof.demo@${DOMAIN}`, name: 'Prof. Anjali Rao', role: 'owner', note: 'Owner + may create courses' },
-  { email: `ta.demo@${DOMAIN}`, name: 'Vikram Shah', role: 'ta', note: 'TA — runs sessions; no delete, no settings, no new courses' },
+  { email: `prof.demo@${DOMAIN}`, name: 'Prof. Anjali Rao', courses: { [DSA]: 'owner' }, note: `Owner of ${DSA} + may create courses` },
+  { email: `ta.demo@${DOMAIN}`, name: 'Vikram Shah', courses: { [DSA]: 'ta' }, note: 'TA — runs sessions; no delete, no settings, no new courses' },
+  { email: `shubhangi.demo@${DOMAIN}`, name: 'Prof. Shubhangi G', courses: { [CP]: 'owner' }, note: `Owner of ${CP} + may create courses` },
 ]
 
+// `sections` maps a course code to the student's section in it; a course
+// missing from the map is one they are not on.
 const STUDENTS = [
-  { email: `f20230101@${DOMAIN}`, name: 'Aarav Sharma', display: 'Aarav Sharma', bits: '2023A7PS0101G', section: 'A', note: 'Normal student, Section A' },
-  { email: `f20230102@${DOMAIN}`, name: 'Diya Patel', display: 'Diya Patel', bits: '2023A7PS0102G', section: 'A', note: 'Normal student, Section A' },
-  { email: `f20230103@${DOMAIN}`, name: 'Kabir Nair', display: 'Kabir Nair', bits: '2023A3PS0103G', section: 'A', note: 'Normal student, Section A' },
-  { email: `f20230104@${DOMAIN}`, name: 'Meera Iyer', display: 'Meera Iyer', bits: '2023B3A70104G', section: 'A', note: 'Dual degree — exercises the B3A7 → f2023 email mapping' },
-  { email: `f20230105@${DOMAIN}`, name: 'Rohan Das', display: 'Rohan Das', bits: '2023A7PS0105G', section: 'B', note: "Section B — use Section A's code to see ERR_WRONG_SECTION" },
+  { email: `f20230101@${DOMAIN}`, name: 'Aarav Sharma', display: 'Aarav Sharma', bits: '2023A7PS0101G', sections: { [DSA]: 'A', [CP]: 'A' }, note: 'Normal student; on both courses' },
+  { email: `f20230102@${DOMAIN}`, name: 'Diya Patel', display: 'Diya Patel', bits: '2023A7PS0102G', sections: { [DSA]: 'A', [CP]: 'A' }, note: 'Normal student; on both courses' },
+  { email: `f20230103@${DOMAIN}`, name: 'Kabir Nair', display: 'Kabir Nair', bits: '2023A3PS0103G', sections: { [DSA]: 'A', [CP]: 'B' }, note: 'On both courses, in different sections' },
+  { email: `f20230104@${DOMAIN}`, name: 'Meera Iyer', display: 'Meera Iyer', bits: '2023B3A70104G', sections: { [DSA]: 'A' }, note: `Dual degree (B3A7 → f2023 mapping); ${DSA} only` },
+  { email: `f20230105@${DOMAIN}`, name: 'Rohan Das', display: 'Rohan Das', bits: '2023A7PS0105G', sections: { [DSA]: 'B', [CP]: 'B' }, note: "Section B in both — use a Section A code to see ERR_WRONG_SECTION" },
 ]
 
 const EXTRAS = [
@@ -114,7 +119,7 @@ const ALL = [...STAFF, ...STUDENTS, ...EXTRAS]
 //
 // Deliberately mixed shapes: plain text, inline maths, display maths, and a long
 // one, so the phone layout gets tested on more than one.
-const QUESTIONS = [
+const DSA_QUESTIONS = [
   {
     text: 'What is the worst-case time complexity of inserting into an unsorted array of length $n$, assuming spare capacity?',
     options: ['$O(1)$', '$O(\\log n)$', '$O(n)$', '$O(n \\log n)$'],
@@ -162,20 +167,84 @@ const QUESTIONS = [
   },
 ]
 
+// Seven for a quiz that delivers four: the same pool-larger-than-the-draw rule,
+// in plain C, with code spans so the phone layout sees monospace too.
+const CP_QUESTIONS = [
+  {
+    text: 'What does `printf("%d", 7 / 2);` print in C?',
+    options: ['`3`', '`3.5`', '`4`', '`3.0`'],
+    correct: 0,
+  },
+  {
+    text: 'Which loop always runs its body at least once?',
+    options: ['`while`', '`for`', '`do … while`', 'None of them'],
+    correct: 2,
+  },
+  {
+    text: 'In C, `sizeof(char)` is:',
+    options: ['Always 1', 'Always 2', 'Always 4', 'Machine-dependent'],
+    correct: 0,
+  },
+  {
+    text: 'Given `int a[5];`, what is the index of the last element?',
+    options: ['`5`', '`4`', '`6`', '`-1`'],
+    correct: 1,
+  },
+  {
+    text: 'Which operator gives the remainder of integer division?',
+    options: ['`%`', '`/`', '`//`', '`mod`'],
+    correct: 0,
+  },
+  {
+    text: 'How many times does the body of `for (int i = 0; i < 10; i += 3)` run?',
+    options: ['3', '4', '9', '10'],
+    correct: 1,
+  },
+  {
+    text: 'A function that calls itself is called:',
+    options: ['Recursive', 'Iterative', 'Inline', 'Static'],
+    correct: 0,
+  },
+]
+
+// Each course: its owner (who opens its sessions), its bank and its first quiz.
+// The draw is smaller than the pool so the sections get different papers.
+const COURSES = [
+  {
+    code: DSA,
+    name: 'Data Structures & Algorithms (demo)',
+    owner: STAFF[0].email,
+    bank: 'Midsem revision (demo)',
+    quiz: 'Quiz 1 — trees and recurrences',
+    questions: DSA_QUESTIONS,
+    draw: 5,
+  },
+  {
+    code: CP,
+    name: 'Computer Programming (demo)',
+    owner: STAFF[2].email,
+    bank: 'Lab revision (demo)',
+    quiz: 'Quiz 1 — C basics and control flow',
+    questions: CP_QUESTIONS,
+    draw: 4,
+  },
+]
+
 // ---------------------------------------------------------------------------
 // helpers
 
 /**
  * Opens a session per section through the create_session Edge Function.
  *
- * Called as prof.demo rather than with the service key, because the function
- * checks run_sessions on the caller — which is the behaviour worth exercising.
+ * Called as the course's owner rather than with the service key, because the
+ * function checks run_sessions on the caller — which is the behaviour worth
+ * exercising.
  */
-async function createSessions(quizId, sections) {
+async function createSessions(ownerEmail, quizId, sections) {
   const anonKey = env.VITE_SUPABASE_ANON_KEY
   const asProf = createClient(URL_, anonKey, { auth: { persistSession: false } })
   const signedIn = await asProf.auth.signInWithPassword({
-    email: STAFF[0].email,
+    email: ownerEmail,
     password: PASSWORD,
   })
   if (signedIn.error) throw new Error(`sign in as prof: ${signedIn.error.message}`)
@@ -230,7 +299,9 @@ async function deleteUsersByEmail(emails) {
 
 async function clean() {
   // The course cascades to sections, roster, banks, quizzes, sessions, answers.
-  must(await admin.from('courses').delete().eq('course_code', COURSE_CODE), 'delete course')
+  for (const course of COURSES) {
+    must(await admin.from('courses').delete().eq('course_code', course.code), `delete ${course.code}`)
+  }
   for (const person of STAFF) {
     await admin.rpc('revoke_course_creation', { p_email: person.email })
   }
@@ -268,25 +339,15 @@ function lanIp() {
 
 // ---------------------------------------------------------------------------
 
-async function seed() {
-  console.log(`Seeding ${URL_} …\n`)
-  await clean()
-
-  // ---- course, settings, sections
+/** One course: settings, two sections, staff, roster, a published bank, a quiz. */
+async function seedCourse(spec) {
   const course = must(
-    await admin
-      .from('courses')
-      .insert({ course_code: COURSE_CODE, course_name: 'Data Structures & Algorithms (demo)' })
-      .select('id')
-      .single(),
-    'courses',
+    await admin.from('courses').insert({ course_code: spec.code, course_name: spec.name }).select('id').single(),
+    `courses ${spec.code}`,
   )
   const courseId = course.id
 
-  must(
-    await admin.from('course_settings').insert({ course_id: courseId, drop_lowest_n: 1 }),
-    'course_settings',
-  )
+  must(await admin.from('course_settings').insert({ course_id: courseId, drop_lowest_n: 1 }), 'course_settings')
 
   const sections = must(
     await admin
@@ -304,19 +365,20 @@ async function seed() {
   }
 
   // ---- staff. Must not collide with a roster email (§3.2 rejects that).
+  const staff = STAFF.filter((s) => s.courses[spec.code])
   must(
     await admin
       .from('course_members')
-      .insert(STAFF.map((s) => ({ course_id: courseId, email: s.email, role: s.role }))),
+      .insert(staff.map((s) => ({ course_id: courseId, email: s.email, role: s.courses[spec.code] }))),
     'course_members',
   )
 
   // ---- roster
   must(
     await admin.from('roster').insert(
-      STUDENTS.map((s) => ({
+      STUDENTS.filter((s) => s.sections[spec.code]).map((s) => ({
         course_id: courseId,
-        section_id: sectionId[s.section],
+        section_id: sectionId[s.sections[spec.code]],
         student_name: s.name,
         bits_id: s.bits,
         email: s.email,
@@ -329,27 +391,18 @@ async function seed() {
 
   // ---- bank, version, questions, options
   const bank = must(
-    await admin
-      .from('question_banks')
-      .insert({ course_id: courseId, title: 'Midsem revision (demo)' })
-      .select('id')
-      .single(),
+    await admin.from('question_banks').insert({ course_id: courseId, title: spec.bank }).select('id').single(),
     'question_banks',
   )
-
   const version = must(
-    await admin
-      .from('bank_versions')
-      .insert({ bank_id: bank.id, version_no: 0 })
-      .select('id')
-      .single(),
+    await admin.from('bank_versions').insert({ bank_id: bank.id, version_no: 0 }).select('id').single(),
     'bank_versions',
   )
 
   // No snapshots built here: create_session freezes them when it deals a
   // section's paper, which is the only place that should decide what a session
   // delivers.
-  for (const [i, q] of QUESTIONS.entries()) {
+  for (const [i, q] of spec.questions.entries()) {
     const question = must(
       await admin
         .from('questions')
@@ -358,7 +411,6 @@ async function seed() {
         .single(),
       `questions[${i}]`,
     )
-
     must(
       await admin
         .from('question_options')
@@ -383,17 +435,17 @@ async function seed() {
     'publish bank_version',
   )
 
-  // ---- quiz + one session for Section A, left in LOBBY so a human drives it
+  // ---- the quiz; its sessions are opened later, once the owner's account exists
   const quiz = must(
     await admin
       .from('quizzes')
       .insert({
         course_id: courseId,
-        title: 'Quiz 1 — trees and recurrences',
+        title: spec.quiz,
         bank_version_id: version.id,
         scheduled_for: new Date().toISOString(),
         state: 'planned',
-        question_count: QUIZ_QUESTION_COUNT,
+        question_count: spec.draw,
         time_limit_ms: QUIZ_TIME_LIMIT_MS,
         transition_ms: QUIZ_TRANSITION_MS,
       })
@@ -402,19 +454,28 @@ async function seed() {
     'quizzes',
   )
 
+  return { spec, quizId: quiz.id, sectionId }
+}
+
+async function seed() {
+  console.log(`Seeding ${URL_} …\n`)
+  await clean()
+
+  // ---- courses: sections, staff, roster, bank, quiz
+  const quizzes = []
+  for (const spec of COURSES) quizzes.push(await seedCourse(spec))
 
   // ---- who may create courses.
   //
   // Platform-level and allowlisted, so it does not follow from being an owner of
-  // this course — a fresh seed would otherwise leave nobody able to create the
-  // next one. Only the professor gets it: the TA has real capability inside the
-  // course and still cannot stand up new ones, which is the distinction worth
-  // being able to see in the demo.
-  const grant = await admin.rpc('grant_course_creation', {
-    p_email: STAFF[0].email,
-    p_note: 'demo seed',
-  })
-  if (grant.error) throw new Error(`grant_course_creation: ${grant.error.message}`)
+  // a course — a fresh seed would otherwise leave nobody able to create the next
+  // one. Only the professors get it: the TA has real capability inside a course
+  // and still cannot stand up new ones, which is the distinction worth being
+  // able to see in the demo.
+  for (const course of COURSES) {
+    const grant = await admin.rpc('grant_course_creation', { p_email: course.owner, p_note: 'demo seed' })
+    if (grant.error) throw new Error(`grant_course_creation: ${grant.error.message}`)
+  }
 
   // ---- auth users
   for (const person of ALL) {
@@ -432,12 +493,16 @@ async function seed() {
   // Not written here. Each section's paper comes from create_session, which runs
   // core/questionDraw.ts — so the demo exercises the same code as production and
   // this script grows no second, drifting copy of the draw. It runs after the
-  // accounts exist because the function is called as prof.demo, whose
+  // accounts exist because the function is called as each course's owner, whose
   // run_sessions capability is the thing worth exercising.
-  const sessionsCreated = await createSessions(quiz.id, [
-    ['Section A', sectionId.A],
-    ['Section B', sectionId.B],
-  ])
+  const sessionsCreated = []
+  for (const q of quizzes) {
+    const opened = await createSessions(q.spec.owner, q.quizId, [
+      ['Section A', q.sectionId.A],
+      ['Section B', q.sectionId.B],
+    ])
+    sessionsCreated.push(...opened.map((o) => ({ ...o, course: q.spec })))
+  }
 
   // ---- the persona list the dev sign-in panel offers as one-tap buttons.
   // A file rather than an env var, so re-seeding needs no dev-server restart.
@@ -450,14 +515,22 @@ async function seed() {
       {
         password: PASSWORD,
         // Generated per section by create_session, so it changes each seed.
-        joinCodes: sessionsCreated.map((x) => ({ section: x.name, joinCode: x.joinCode })),
+        joinCodes: sessionsCreated.map((x) => ({
+          section: `${x.course.code.replace('DEMO-', '')} ${x.name}`,
+          joinCode: x.joinCode,
+        })),
         personas: [
-          ...STAFF.map((s) => ({ email: s.email, name: s.name, kind: 'staff', label: s.role })),
+          ...STAFF.map((s) => ({
+            email: s.email,
+            name: s.name,
+            kind: 'staff',
+            label: Object.entries(s.courses).map(([code, role]) => `${role} · ${code.replace('DEMO-', '')}`).join(', '),
+          })),
           ...STUDENTS.map((s) => ({
             email: s.email,
             name: s.name,
             kind: 'student',
-            label: `Section ${s.section}`,
+            label: Object.entries(s.sections).map(([code, sec]) => `${code.replace('DEMO-', '')} ${sec}`).join(' · '),
           })),
           ...EXTRAS.map((s) => ({ email: s.email, name: s.name, kind: 'edge', label: 'edge case' })),
         ],
@@ -471,17 +544,21 @@ async function seed() {
   const ip = lanIp()
   const pad = (s, n) => String(s).padEnd(n)
 
-  console.log(`Course     ${COURSE_CODE} — Data Structures & Algorithms (demo)`)
-  console.log(`Quiz       Quiz 1 — ${QUIZ_QUESTION_COUNT} of ${QUESTIONS.length} in the pool, ${QUIZ_TIME_LIMIT_MS / 1000}s each`)
-  if (sessionsCreated.length > 0) {
-    for (const s of sessionsCreated) {
-      console.log(
-        `           ${pad(s.name, 10)} join code ${s.joinCode}` +
-          (s.reused > 0 ? `  (${s.reused} question(s) reused from another section)` : '  (all fresh)'),
-      )
+  for (const spec of COURSES) {
+    console.log(`Course     ${spec.code} — ${spec.name}`)
+    console.log(`Quiz       ${spec.quiz} — ${spec.draw} of ${spec.questions.length} in the pool, ${QUIZ_TIME_LIMIT_MS / 1000}s each`)
+    const opened = sessionsCreated.filter((x) => x.course === spec)
+    if (opened.length > 0) {
+      for (const s of opened) {
+        console.log(
+          `           ${pad(s.name, 10)} join code ${s.joinCode}` +
+            (s.reused > 0 ? `  (${s.reused} question(s) reused from another section)` : '  (all fresh)'),
+        )
+      }
+    } else {
+      console.log(`           no sessions — open them from /admin, or serve functions and re-seed`)
     }
-  } else {
-    console.log(`           no sessions — open them from /admin, or serve functions and re-seed`)
+    console.log('')
   }
   console.log(`Password   ${PASSWORD}   (every account below)\n`)
 
