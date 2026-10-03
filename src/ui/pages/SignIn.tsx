@@ -78,9 +78,11 @@ function JoinByCode({
 
   return (
     <>
-      <h2 className="display mt-20 text-[72px]">
-        Join
-        <br />
+      {/* One line on a laptop, so the sheet fits a 720px-tall screen and can
+          be centred in it. */}
+      <h2 className="display mt-20 text-[72px] lg:mt-6 lg:text-[64px]">
+        Join{' '}
+        <br className="lg:hidden" />
         code
       </h2>
       <p className="mt-4 text-[17px] leading-snug text-ink-muted">Six characters, from the screen at the front.</p>
@@ -137,7 +139,7 @@ function JoinByCode({
         <Icon name="arrowRight" />
       </Button>
 
-      <div className="mt-auto flex items-end justify-between pt-16">
+      <div className="mt-auto flex items-end justify-between pt-16 lg:pt-8">
         <button
           type="button"
           onClick={onSignOut}
@@ -145,7 +147,8 @@ function JoinByCode({
         >
           Sign out
         </button>
-        <Shape kind="circle" colour="red" size={60} />
+        {/* The phone's one shape; on a laptop the composition is around the sheet. */}
+        <Shape kind="circle" colour="red" size={60} className="lg:hidden" />
       </div>
     </>
   )

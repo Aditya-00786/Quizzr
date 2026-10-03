@@ -20,9 +20,9 @@ import { joinSession, type JoinResult } from '@data/student.ts'
 import { myRequestStatus, requestAccess, watchMyRequest, type MyRequestStatus } from '@data/accessRequests.ts'
 import { Badge, Button, Field, Input, Notice, Spinner, Textarea } from '../components/primitives.tsx'
 import { preloadMathFonts } from '../components/MarkdownMath.tsx'
-import { Shape, Wordmark } from '../components/board.tsx'
+import { Wordmark } from '../components/board.tsx'
 import { useAuth, useSignOut } from '../auth/AuthProvider.tsx'
-import { SignInPanel } from '../auth/SignInPanel.tsx'
+import { SheetScreen, SignInPanel } from '../auth/SignInPanel.tsx'
 import { StudentSession } from './StudentSession.tsx'
 import { DomainRejected, LoadingScreen } from '../auth/AuthProvider.tsx'
 import { describeError } from '../errors.ts'
@@ -380,13 +380,12 @@ function emailHint(email: string): string | null {
 
 function Shell({ code, children }: { code: string; children: React.ReactNode }) {
   return (
-    <div className="relative mx-auto flex min-h-screen max-w-md flex-col overflow-hidden px-6 pb-12">
-      <Shape kind="quarter" colour="yellow" size={120} className="absolute right-0 top-0" />
-      <div className="relative flex items-baseline gap-4 pr-[110px] pt-9">
-        <Wordmark className="text-[18px]" />
+    <SheetScreen>
+      <div className="relative flex items-baseline gap-4 pr-[110px] pt-9 lg:pr-0 lg:pt-0">
+        <Wordmark className="text-[18px] lg:text-[28px]" />
         <span className="text-[12px] font-bold uppercase tracking-[0.16em] text-ink-muted">Code {code}</span>
       </div>
-      <div className="relative mt-24 border-t-[8px] border-ink pt-6">{children}</div>
-    </div>
+      <div className="relative mt-24 border-t-[8px] border-ink pt-6 lg:mt-10">{children}</div>
+    </SheetScreen>
   )
 }

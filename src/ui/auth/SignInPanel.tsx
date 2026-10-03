@@ -19,6 +19,7 @@ import { ALLOWED_EMAIL_DOMAIN } from '@data/client.ts'
 import { Button, Field, Input, Notice } from '../components/primitives.tsx'
 import { Icon, Shape, Wordmark } from '../components/board.tsx'
 import { describeError } from '../errors.ts'
+import { useWide } from '../hooks/useWide.ts'
 
 /**
  * The layout every pre-auth screen shares: vertically centred, phone-width, with
@@ -43,33 +44,51 @@ export function AuthScreen({
 }) {
   if (variant === 'join') {
     return (
-      <div className="relative mx-auto flex min-h-screen max-w-md flex-col overflow-hidden px-6 pb-10">
-        <Shape kind="quarter" colour="yellow" size={120} className="absolute right-0 top-0" />
+      <SheetScreen>
         {/* The name gets its own line rather than truncating beside the
             wordmark: "Aarav S…" is exactly the ambiguity full names exist to
             remove. */}
-        <header className="relative pr-[110px] pt-9">
-          <Wordmark className="text-[18px]" />
+        <header className="relative pr-[110px] pt-9 lg:pr-0 lg:pt-0">
+          <Wordmark className="text-[18px] lg:text-[28px]" />
           {topLine && (
-            <span className="mt-2 block text-[12px] font-bold uppercase tracking-[0.16em] text-ink-muted">
+            <span className="mt-2 block text-[12px] font-bold uppercase tracking-[0.16em] text-ink-muted lg:text-[13px]">
               {topLine}
             </span>
           )}
         </header>
         <div className="relative mt-7 flex flex-1 flex-col">{children}</div>
-      </div>
+      </SheetScreen>
     )
   }
 
+  return (
+    <FramedSheet>
+      <header>
+        <h1>
+          <Wordmark className="text-[32px] lg:text-[64px]" />
+        </h1>
+        <p className="mt-2 text-[15px] font-medium leading-snug text-ink-muted lg:mt-3 lg:text-lg">
+          Live Quizzing for BITS Goa
+        </p>
+        <span aria-hidden="true" className="mb-[22px] mt-5 block h-1 bg-ink lg:mb-8 lg:mt-7 lg:h-1.5" />
+      </header>
+      {children}
+    </FramedSheet>
+  )
+}
+
+/**
+ * The framed sheet: the composition fills the screen and bleeds off its
+ * corners, and the screen's content is one framed sheet laid on top. The same
+ * object on a phone and a laptop; only the scale changes, set once here as
+ * sizes the shapes read, so there is one composition rather than two. On a
+ * phone the shapes also scale with the screen's height, capped at their
+ * designed size, so a short phone gets the same arrangement smaller.
+ */
+export function FramedSheet({ children }: { children: ReactNode }) {
   const { screenRef, sheetRef, placement } = useCentredOnOpen()
 
   return (
-    // The framed sheet: the composition fills the screen and bleeds off its
-    // corners, and the sign-in is one framed sheet laid on top. The same object
-    // on a phone and a laptop; only the scale changes, set once here as sizes
-    // the shapes read, so there is one composition rather than two. On a phone
-    // the shapes also scale with the screen's height, capped at their designed
-    // size, so a short phone gets the same arrangement smaller.
     <div
       className={[
         'first-screen relative overflow-hidden px-5 pt-10 lg:px-10 lg:pt-20',
@@ -94,17 +113,8 @@ export function AuthScreen({
         // z-10: where a shape and the sheet meet, the shape goes under it. The
         // band below comes later in the page, so without this it would paint
         // the triangle's tip over the sheet's frame.
-        className="relative z-10 mx-auto w-full border-[6px] border-ink bg-surface-field px-[22px] pb-7 pt-[26px] lg:w-[560px] lg:px-[54px] lg:pb-[52px] lg:pt-12"
+        className="relative z-10 mx-auto flex w-full flex-col border-[6px] border-ink bg-surface-field px-[22px] pb-7 pt-[26px] lg:w-[560px] lg:px-[54px] lg:pb-[52px] lg:pt-12"
       >
-        <header>
-          <h1>
-            <Wordmark className="text-[32px] lg:text-[64px]" />
-          </h1>
-          <p className="mt-2 text-[15px] font-medium leading-snug text-ink-muted lg:mt-3 lg:text-lg">
-            Live Quizzing for BITS Goa
-          </p>
-          <span aria-hidden="true" className="mb-[22px] mt-5 block h-1 bg-ink lg:mb-8 lg:mt-7 lg:h-1.5" />
-        </header>
         {children}
       </div>
 
@@ -159,7 +169,7 @@ function useCentredOnOpen() {
       const wide = window.matchMedia('(min-width: 1024px)').matches
       // The least space kept above the sheet, and under it for the shapes,
       // when the sheet is already taller than the screen.
-      const floor = wide ? 80 : 40
+      const floor = wide ? 48 : 40
       const minBelow = wide ? 200 : 120
       const centred = Math.round((screen.offsetHeight - sheet.offsetHeight) / 2)
       setPlacement(centred > floor ? { top: centred, below: centred } : { top: floor, below: minBelow })
@@ -181,6 +191,26 @@ function useCentredOnOpen() {
   }, [])
 
   return { screenRef, sheetRef, placement }
+}
+
+/**
+ * The screens after sign-in and before the quiz — entering the code, joining,
+ * the errors on the way. On a phone, a column with a yellow quarter in the
+ * corner. From lg up, the sign-in's own framed sheet: centred in what the
+ * browser shows, the shapes laid around it, so signing in and joining read as
+ * one place on a laptop.
+ */
+export function SheetScreen({ children }: { children: ReactNode }) {
+  const wide = useWide()
+  if (wide) return <FramedSheet>{children}</FramedSheet>
+  return (
+    <div className="relative mx-auto flex min-h-screen max-w-md flex-col overflow-hidden px-6 pb-10">
+      {/* A child of the padded column, not of its content, so it meets the
+          screen's edge rather than stopping at the gutter. */}
+      <Shape kind="quarter" colour="yellow" size={120} className="absolute right-0 top-0" />
+      <div className="relative flex flex-1 flex-col">{children}</div>
+    </div>
+  )
 }
 
 export function SignInPanel({
