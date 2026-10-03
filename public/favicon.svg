@@ -1,7 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- The wordmark's mark at tab size: the circle, square and triangle,
-       laid out as a 2×2 grid so each shape stays legible at 16px. -->
-  <circle cx="8.5" cy="8.5" r="6.5" fill="#e03a2f"/>
-  <rect x="17" y="2" width="13" height="13" fill="#2455a4"/>
-  <path d="M16 17L30 30H2z" fill="#f2b91d"/>
+  <!-- The four answer shapes a student taps (A circle, B square, C triangle,
+       D diamond) as a 2×2 grid on a white rounded tile, so each stays
+       legible at 16px and the tile holds its edge on light and dark tab bars. -->
+  <rect width="32" height="32" rx="7" fill="#ffffff"/>
+  <circle cx="10" cy="10" r="5" fill="#e03a2f"/>
+  <rect x="17" y="5" width="10" height="10" fill="#2455a4"/>
+  <path d="M10 16.5L15.5 27H4.5z" fill="#f2b91d"/>
+  <path d="M22 16.5L27.5 22L22 27.5L16.5 22z" fill="#151515"/>
 </svg>
