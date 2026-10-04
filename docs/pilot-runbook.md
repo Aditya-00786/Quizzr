@@ -9,8 +9,10 @@ test suite finds.
 
 **A week ahead**
 
-- [ ] Bookmark `/admin` — that is the staff entry point. `/` is the student page
-      and offers no staff sign-in, so a bookmark to the root will strand you.
+- [ ] Bookmark `/admin` — that is the staff entry point. `/` is the student page;
+      it links to the staff sign-in only by a small line under the button.
+- [ ] Google sign-in is set up end to end ([google-sign-in.md](google-sign-in.md)),
+      and you have signed in once on the hosted site with a campus account.
 - [ ] Upload the real roster. Watch the diff preview: any `✗ unparseable` row is a
       student who cannot join, and the fix is an `email` column for those rows.
       Dual degree, first degree and higher degree all derive; PhD does not.

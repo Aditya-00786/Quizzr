@@ -16,7 +16,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { devSignIn, signInWithGoogle } from '@data/auth.ts'
-import { ALLOWED_EMAIL_DOMAIN } from '@data/client.ts'
+import { ALLOWED_EMAIL_DOMAIN, UserError } from '@data/client.ts'
+import { forgetAccount, lapsedAccount } from './rememberedAccount.ts'
 import { Button, Field, Input, Notice } from '../components/primitives.tsx'
 import { Icon, Shape, Wordmark } from '../components/board.tsx'
 import { describeError } from '../errors.ts'
@@ -221,7 +222,7 @@ export function SignInPanel({
   otherEntry = true,
 }: {
   audience: 'student' | 'staff'
-  /** Where OAuth returns to. Must be a path this app serves. */
+  /** Where Dev sign-in reloads to. Google sign-in stays on the page. */
   redirectTo: string
   /** Dev sign-in only: OAuth reloads the page and needs no callback. */
   onSignedIn?: (() => void) | undefined
@@ -231,6 +232,9 @@ export function SignInPanel({
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // A session that lapsed here, rather than one signed out of: say so, and sign
+  // back in as the same account unless they choose another.
+  const [lapsed, setLapsed] = useState(lapsedAccount)
 
   const copy =
     audience === 'student'
@@ -248,6 +252,25 @@ export function SignInPanel({
       <h2 className="text-[22px] font-bold leading-tight lg:display lg:text-[40px]">{copy.heading}</h2>
       <p className="mt-2 text-base leading-relaxed text-ink-muted lg:mt-4 lg:text-lg">{copy.detail}</p>
 
+      {lapsed && (
+        <Notice tone="warn" className="mt-6" title="Your session expired">
+          <p>
+            Sign in again as <span className="break-all font-bold">{lapsed}</span> to carry on where
+            you were.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              forgetAccount()
+              setLapsed(null)
+            }}
+            className="mt-2 font-bold underline decoration-2 underline-offset-4 hover:text-ink-muted"
+          >
+            Use another account
+          </button>
+        </Notice>
+      )}
+
       <Button
         variant="primary"
         size="lg"
@@ -256,8 +279,15 @@ export function SignInPanel({
         onClick={() => {
           setBusy(true)
           setError(null)
-          void signInWithGoogle(redirectTo).catch((e: unknown) => {
-            setError(describeError(e, 'Could not start Google sign-in. Try again.'))
+          // Called straight from the click, before any await: the popup must
+          // open inside the gesture. On success the page re-renders signed in.
+          // Busy stays on through success: the sheet is replaced by the
+          // signed-in page.
+          signInWithGoogle({ loginHint: lapsed ?? undefined }).catch((e: unknown) => {
+            // Closing the popup is a choice, not a failure.
+            if (!(e instanceof UserError && e.code === 'ERR_GOOGLE_CANCELLED')) {
+              setError(describeError(e, 'Could not start Google sign-in. Try again.'))
+            }
             setBusy(false)
           })
         }}

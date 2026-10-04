@@ -18,8 +18,8 @@
  * already sends a deliberate sign-out's old pages to the entry page.
  *
  * Direction comes from an ordinal of our own, not the router's index: the
- * router's index restarts at every full page load, and signing in always
- * involves one (the OAuth callback, the dev sign-in).
+ * router's index restarts at every full page load, and signing in can involve
+ * one (the dev sign-in reloads; Google's popup signs in on the page).
  */
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'

@@ -19,10 +19,12 @@ import {
 } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { getSession, onAuthChange, signOut, toIdentity, type Identity } from '@data/auth.ts'
+import { getSession, identityOf, onAuthChange, signOut, type Identity } from '@data/auth.ts'
 import { ALLOWED_EMAIL_DOMAIN } from '@data/client.ts'
+import { sessionTimeLeft } from '@core/sessionPolicy.ts'
 import { Button, Notice } from '../components/primitives.tsx'
 import { AuthScreen, SignInPanel } from './SignInPanel.tsx'
+import { forgetAccount, rememberAccount } from './rememberedAccount.ts'
 
 interface AuthState {
   identity: Identity | null
@@ -62,7 +64,6 @@ function signedOutOnPurpose(): boolean {
     return false
   }
 }
-
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [identity, setIdentity] = useState<Identity | null>(null)
   const [loading, setLoading] = useState(true)
@@ -77,6 +78,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (lastUserId.current !== null && lastUserId.current !== userId) queryClient.clear()
     lastUserId.current = userId
     if (identity) markSignedOut(false)
+    // Only a campus account: an outsider's address is never offered back.
+    if (identity?.domainOk) rememberAccount(identity.email)
   }, [identity, queryClient])
 
   useEffect(() => {
@@ -88,14 +91,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const onPageShow = (event: PageTransitionEvent) => {
       if (!event.persisted) return
       void getSession().then((session) => {
-        if (!cancelled) setIdentity(toIdentity(session?.user ?? null))
+        if (!cancelled) setIdentity(identityOf(session))
       })
     }
     window.addEventListener('pageshow', onPageShow)
 
     void getSession().then((session) => {
       if (cancelled) return
-      setIdentity(toIdentity(session?.user ?? null))
+      setIdentity(identityOf(session))
       setLoading(false)
     })
 
@@ -143,6 +146,8 @@ export function useSignOut(): () => Promise<void> {
 
   return useCallback(async () => {
     markSignedOut(true)
+    // Before the sign-out lands, so no screen ever reads it as a lapse.
+    forgetAccount()
     await doSignOut()
     queryClient.clear()
     navigate(entry, { replace: true })
@@ -151,6 +156,49 @@ export function useSignOut(): () => Promise<void> {
 
 export function useAuth(): AuthState {
   return useContext(AuthContext)
+}
+
+/**
+ * Ends a sign-in at its maximum age (core/sessionPolicy.ts): 12 hours on staff
+ * pages, 7 days elsewhere, never during a quiz.
+ *
+ * Not a deliberate sign-out, so the account stays remembered: the page you are
+ * on asks you to sign in again, says why, and offers the same account. Checked
+ * on a timer and again whenever the tab comes back, since timers stall while a
+ * laptop sleeps.
+ */
+export function SessionLimit() {
+  const { identity, signOut: doSignOut } = useAuth()
+  const { pathname } = useLocation()
+  const authenticatedAt = identity?.authenticatedAt ?? null
+
+  useEffect(() => {
+    if (authenticatedAt === null) return
+    let ended = false
+    const check = () => {
+      const left = sessionTimeLeft(authenticatedAt, pathname, Date.now())
+      if (ended || left === null || left > 0) return
+      ended = true
+      void doSignOut()
+    }
+    check()
+    const left = sessionTimeLeft(authenticatedAt, pathname, Date.now())
+    // setTimeout overflows past 2^31 - 1 ms (about 24 days).
+    const timer =
+      left !== null && left > 0 ? window.setTimeout(check, Math.min(left, 2 ** 31 - 1)) : undefined
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') check()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', check)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', check)
+    }
+  }, [authenticatedAt, pathname, doSignOut])
+
+  return null
 }
 
 export function LoadingScreen({ label = 'Loading' }: { label?: string }) {

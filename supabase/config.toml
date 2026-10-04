@@ -241,6 +241,15 @@ max_frequency = "5s"
 # Use an external OAuth provider. The full list of providers are: `apple`, `azure`, `bitbucket`,
 # `discord`, `facebook`, `github`, `gitlab`, `google`, `keycloak`, `linkedin_oidc`, `notion`, `twitch`,
 # `twitter`, `slack`, `spotify`, `workos`, `zoom`.
+# Google sign-in (docs/google-sign-in.md). The popup sends an ID token, which
+# Auth checks was issued to this client id; no secret is needed for that. The
+# id comes from supabase/.env (gitignored), read automatically by the CLI.
+[auth.external.google]
+enabled = true
+client_id = "env(GOOGLE_CLIENT_ID)"
+secret = ""
+skip_nonce_check = false
+
 [auth.external.apple]
 enabled = false
 client_id = ""

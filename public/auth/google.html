@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Signing in · Quizzr</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #f1efe9;
+        color: #151515;
+        font: 500 16px/1.5 system-ui, sans-serif;
+        text-align: center;
+        padding: 0 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <p id="status">Signing you in…</p>
+    <script>
+      // Google sends its answer here in the fragment (#id_token=…&state=…, or
+      // #error=…). Hand it to the Quizzr tab that opened this popup and close.
+      // Nothing is sent to a server: a fragment never leaves the browser, and it
+      // is wiped from this window's address and history before anything else.
+      ;(function () {
+        var params = new URLSearchParams(window.location.hash.slice(1))
+        history.replaceState(null, '', window.location.pathname)
+        var message = {
+          state: params.get('state'),
+          idToken: params.get('id_token'),
+          error: params.get('error'),
+        }
+        try {
+          var channel = new BroadcastChannel('quizzr-google-sign-in')
+          channel.postMessage(message)
+          channel.close()
+        } catch (e) {
+          /* no channel: the tab will report the window as closed */
+        }
+        window.close()
+        // Still here: this window was not opened by the sign-in button.
+        setTimeout(function () {
+          document.getElementById('status').textContent = message.idToken
+            ? 'Signed in. You can close this window and return to Quizzr.'
+            : 'Sign-in did not finish. Close this window and try again from Quizzr.'
+        }, 300)
+      })()
+    </script>
+  </body>
+</html>

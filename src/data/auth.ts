@@ -7,7 +7,8 @@
  */
 
 import type { Session, User } from '@supabase/supabase-js'
-import { ALLOWED_EMAIL_DOMAIN, supabase } from './client.ts'
+import { ALLOWED_EMAIL_DOMAIN, UserError, supabase } from './client.ts'
+import { requestGoogleIdToken, type GoogleIdToken } from './googleSignIn.ts'
 
 export interface Identity {
   userId: string
@@ -20,11 +21,18 @@ export interface Identity {
    * changes it, so with userId it names one sign-in.
    */
   signedInAt: string | null
+  /**
+   * When this browser's session authenticated, in ms — the clock a sign-in's
+   * maximum age runs on. Read from the session's own token, so a sign-in on
+   * another device (which moves signedInAt) does not extend it.
+   */
+  authenticatedAt: number | null
 }
 
-export function toIdentity(user: User | null): Identity | null {
+export function toIdentity(user: User | null, accessToken?: string): Identity | null {
   if (!user?.email) return null
   const email = user.email.toLowerCase()
+  const lastSignIn = user.last_sign_in_at ? Date.parse(user.last_sign_in_at) : NaN
   return {
     userId: user.id,
     email,
@@ -34,21 +42,109 @@ export function toIdentity(user: User | null): Identity | null {
       null,
     domainOk: email.endsWith(`@${ALLOWED_EMAIL_DOMAIN}`),
     signedInAt: user.last_sign_in_at ?? null,
+    authenticatedAt:
+      (accessToken ? authenticatedAtOf(accessToken) : null) ??
+      (Number.isFinite(lastSignIn) ? lastSignIn : null),
   }
 }
 
-export async function signInWithGoogle(redirectPath = '/'): Promise<void> {
-  const { error } = await supabase.auth.signInWithOAuth({
-    provider: 'google',
-    options: {
-      redirectTo: `${window.location.origin}${redirectPath}`,
-      // `hd` asks Google to show only campus accounts in the picker (§2.1). It
-      // is a hint to the picker, not a guarantee — the domain is still checked
-      // in the database.
-      queryParams: { hd: ALLOWED_EMAIL_DOMAIN, prompt: 'select_account' },
-    },
+export function identityOf(session: Session | null): Identity | null {
+  return toIdentity(session?.user ?? null, session?.access_token)
+}
+
+/**
+ * When a session authenticated, from its access token's `amr` claim.
+ *
+ * Supabase stamps each authentication method with a timestamp and carries the
+ * stamps over unchanged on every refresh, so this is the time the person signed
+ * in, however many times the token has been renewed since. Null when the token
+ * does not say.
+ */
+export function authenticatedAtOf(accessToken: string): number | null {
+  const amr = jwtClaims(accessToken)?.amr
+  if (!Array.isArray(amr)) return null
+  const stamps = amr
+    .map((entry: { timestamp?: unknown } | null) => entry?.timestamp)
+    .filter((t): t is number => typeof t === 'number' && Number.isFinite(t))
+  return stamps.length > 0 ? Math.max(...stamps) * 1000 : null
+}
+
+/** A JWT's claims, unverified: only ever read about a token we already trust. */
+function jwtClaims(token: string): Record<string, unknown> | null {
+  try {
+    const payload = token.split('.')[1]
+    if (!payload) return null
+    const base64 = payload.replace(/-/g, '+').replace(/_/g, '/')
+    return JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '='))) as Record<string, unknown>
+  } catch {
+    return null
+  }
+}
+
+const GOOGLE_CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) || undefined
+
+/**
+ * Signs in with Google, in a popup over the page you are on.
+ *
+ * The popup returns an ID token issued to Quizzr's Google client
+ * (googleSignIn.ts); Supabase verifies it — Google's signature, our client id as
+ * the audience, the nonce of this very attempt — and opens a normal session.
+ * Nothing navigates: the page re-renders signed in. Nothing passes through the
+ * Supabase domain, so Google's screens name Quizzr, and no client secret is
+ * involved anywhere.
+ *
+ * `loginHint` pins the account a lapsed session belonged to, so signing back in
+ * does not land on whichever account Google picks first; without it Google
+ * always shows the account picker.
+ *
+ * MUST be called synchronously from the click (the popup opens before any
+ * await).
+ *
+ * There is one way in. A build made without VITE_GOOGLE_CLIENT_ID cannot sign
+ * anyone in, and says so on the button, rather than quietly falling back to a
+ * different flow with different settings to keep alive.
+ */
+export async function signInWithGoogle(options: { loginHint?: string | undefined } = {}): Promise<void> {
+  if (!GOOGLE_CLIENT_ID) {
+    console.error('VITE_GOOGLE_CLIENT_ID is not set in this build (docs/google-sign-in.md).')
+    throw new UserError(
+      'Google sign-in is not set up on this site yet. Tell whoever runs Quizzr.',
+      'ERR_GOOGLE_NOT_CONFIGURED',
+    )
+  }
+
+  const token = await requestGoogleIdToken({
+    clientId: GOOGLE_CLIENT_ID,
+    hostedDomain: ALLOWED_EMAIL_DOMAIN,
+    loginHint: options.loginHint,
+    // Google answered after the popup looked closed: finish anyway, and the
+    // page follows the session change.
+    onLate: (late) => void completeSignIn(late).catch((e: unknown) => console.error(e)),
   })
-  if (error) throw error
+  await completeSignIn(token)
+}
+
+async function completeSignIn({ idToken, nonce }: GoogleIdToken): Promise<void> {
+  // A courtesy, so an outsider is told before an auth user is ever made for
+  // them. The database checks the domain on everything regardless.
+  const email = emailClaim(idToken)
+  if (email && !email.endsWith(`@${ALLOWED_EMAIL_DOMAIN}`)) {
+    throw new UserError(
+      `${email} is not a @${ALLOWED_EMAIL_DOMAIN} account. Sign in with your campus account.`,
+      'ERR_DOMAIN',
+    )
+  }
+
+  const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token: idToken, nonce })
+  if (error) {
+    console.error('signInWithIdToken failed', error)
+    throw new UserError('Google sign-in did not go through. Try again.', 'ERR_ID_TOKEN')
+  }
+}
+
+function emailClaim(idToken: string): string | null {
+  const email = jwtClaims(idToken)?.email
+  return typeof email === 'string' ? email.toLowerCase() : null
 }
 
 /**
@@ -99,7 +195,7 @@ export async function getSession(): Promise<Session | null> {
 
 export function onAuthChange(handler: (identity: Identity | null) => void): () => void {
   const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-    handler(toIdentity(session?.user ?? null))
+    handler(identityOf(session))
   })
   return () => data.subscription.unsubscribe()
 }

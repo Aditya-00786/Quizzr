@@ -61,7 +61,9 @@ accounts on it — that must not be one mistyped env var away.
 
 ## Signing in
 
-Google OAuth cannot work against a local stack, so use **Dev sign-in** — the
+Google sign-in is not configured on the local stack (see
+[google-sign-in.md](google-sign-in.md#testing-against-the-local-stack) to set it
+up), so use **Dev sign-in** — the
 dashed panel at the bottom of the sign-in card. It lists every seeded account as
 a one-tap button, so you never type `f20230104@goa.bits-pilani.ac.in` on a phone
 keyboard. It exists only in dev builds (`import.meta.env.DEV`) and is stripped

@@ -10,7 +10,7 @@ import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { SignIn } from './pages/SignIn.tsx'
 import { StudentJoin } from './pages/StudentJoin.tsx'
-import { LoadingScreen, RequireAuth } from './auth/AuthProvider.tsx'
+import { LoadingScreen, RequireAuth, SessionLimit } from './auth/AuthProvider.tsx'
 import { FreshStart } from './auth/FreshStart.tsx'
 import { RequireStaff } from './auth/RequireStaff.tsx'
 
@@ -49,6 +49,8 @@ export function App() {
   return (
     <BrowserRouter>
       <FreshStart>
+        {/* A sign-in's maximum age; never during a quiz. */}
+        <SessionLimit />
         <Routes>
           <Route path="/" element={<SignIn />} />
           <Route path="/join/:joinCode" element={<StudentJoin />} />
