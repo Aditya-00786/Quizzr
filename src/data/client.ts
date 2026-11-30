@@ -18,26 +18,27 @@ if (!configuredUrl || !anonKey) {
 }
 
 /**
- * Development only: let a phone on the same Wi-Fi reach the laptop's stack.
+ * Reach the laptop's stack from a page opened somewhere else.
  *
  * `.env.local` points at http://127.0.0.1:54321, which is right on the laptop
- * and useless on a phone — there, 127.0.0.1 is the phone. When the page itself
- * was served from a LAN address, the Supabase stack is on that same machine, so
- * borrow the hostname the page came from. One .env.local then works on both, and
- * it survives the laptop getting a new IP on a different network.
+ * and useless anywhere else — on a phone or a remote computer, 127.0.0.1 is that
+ * device. So when the page was served from any other address (the Wi-Fi IP, an
+ * ngrok tunnel), talk to the page's own origin instead: the dev and preview
+ * servers forward Supabase's paths to the stack (vite.config.ts). One .env.local
+ * then works on the laptop, a phone and through a tunnel, and it survives the
+ * laptop getting a new IP on a different network.
  *
- * Narrow on purpose: DEV builds only, and only when the configured host is
- * loopback. A hosted project URL is never rewritten, so this cannot redirect
- * production traffic to whatever host served the page.
+ * Narrow on purpose: only when the configured host is loopback. A hosted
+ * project URL is never rewritten, so this cannot redirect production traffic to
+ * whatever host served the page.
  */
 function resolveUrl(configured: string): string {
-  if (!import.meta.env.DEV || typeof window === 'undefined') return configured
+  if (typeof window === 'undefined') return configured
   try {
     const target = new URL(configured)
     const loopback = ['127.0.0.1', 'localhost', '[::1]', '::1']
     if (loopback.includes(target.hostname) && !loopback.includes(window.location.hostname)) {
-      target.hostname = window.location.hostname
-      return target.origin
+      return window.location.origin
     }
   } catch {
     // Unparseable — leave it alone and let createClient report it.

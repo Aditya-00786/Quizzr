@@ -23,6 +23,8 @@
     "test:scale": "node scripts/standings-scale.mjs",
     "test:hosted": "node scripts/test-hosted.mjs",
     "seed:dev": "node scripts/seed-dev.mjs",
+    "tunnel:dev": "node scripts/tunnel.mjs dev",
+    "tunnel:preview": "node scripts/tunnel.mjs preview",
     "seed:clean": "node scripts/seed-dev.mjs --clean"
   },
   "dependencies": {

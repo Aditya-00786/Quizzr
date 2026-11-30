@@ -101,11 +101,13 @@ you pick the wrong one. `npm run seed:dev` prints the right one too, and skips
 the virtual interfaces by name.
 
 You do **not** need to edit `.env.local` for this. `.env.local` points Supabase
-at `127.0.0.1`, which on a phone means the phone; so in dev, when the page is
-served from a LAN address, the client points itself at the same host the page
-came from (`src/data/client.ts`). One config works on both, and it survives your
-laptop getting a new IP tomorrow. This applies only to DEV builds and only to
-loopback URLs — a hosted URL is never rewritten.
+at `127.0.0.1`, which on a phone means the phone; so when the page is served
+from any other address, the client talks to the page's own origin
+(`src/data/client.ts`), and the dev server forwards Supabase's paths
+(`/auth/v1`, `/rest/v1`, `/functions/v1`, `/realtime/v1`) to the local stack
+(`vite.config.ts`). One config works on the laptop, a phone and through a tunnel,
+and port 54321 never has to be reachable from the network. A hosted Supabase URL
+is never rewritten or proxied.
 
 If a phone shows a blank screen or "failed to fetch", check what it resolved:
 
@@ -113,10 +115,11 @@ If a phone shows a blank screen or "failed to fetch", check what it resolved:
 window.__quizzrSupabaseUrl
 ```
 
-That should be `http://<your-laptop-ip>:54321`. If it says `127.0.0.1`, the page
-was served from `localhost` rather than the LAN address. If it looks right but
-still fails, the laptop firewall is blocking port 54321 — macOS prompts for this
-the first time and remembers a refusal.
+That should be the address in the phone's address bar. If it says `127.0.0.1`,
+the page was served from `localhost` rather than the LAN address.
+
+To open the app on a computer that is not on your Wi-Fi, see
+[remote-access.md](remote-access.md) (ngrok).
 
 ## After resetting the database
 
