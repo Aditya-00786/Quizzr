@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- The four answer shapes a student taps (A circle, B square, C triangle,
-       D diamond) as a 2×2 grid on a white rounded tile, so each stays
-       legible at 16px and the tile holds its edge on light and dark tab bars. -->
+  <!-- The brand's shapes (circle, square, triangle, diamond) as a 2×2 grid on
+       a white rounded tile, so each stays legible at 16px and the tile holds its
+       edge on light and dark tab bars. -->
   <rect width="32" height="32" rx="7" fill="#ffffff"/>
   <circle cx="10" cy="10" r="5" fill="#e03a2f"/>
   <rect x="17" y="5" width="10" height="10" fill="#2455a4"/>

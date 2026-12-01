@@ -243,6 +243,8 @@ describe('validateBankForPublish (§9.2, test 30)', () => {
         { optionId: 'o1', orderIndex: 0, textMd: '$1/3$', isCorrect: true },
         { optionId: 'o2', orderIndex: 1, textMd: '$1/2$', isCorrect: false },
       ],
+      timeLimitMs: 30_000,
+      explanationMd: null,
       ...overrides,
     }
   }
@@ -276,8 +278,6 @@ describe('validateBankForPublish (§9.2, test 30)', () => {
   })
 
   it('rejects fewer than two options and empty text', () => {
-    // Timing is no longer validated here: a question carries no time limit or
-    // base points, because those belong to the quiz that delivers it.
     const codes = validateBankForPublish([
       question({
         textMd: '   ',
@@ -287,6 +287,17 @@ describe('validateBankForPublish (§9.2, test 30)', () => {
 
     expect(codes).toContain('ERR_EMPTY_QUESTION_TEXT')
     expect(codes).toContain('ERR_TOO_FEW_OPTIONS')
+  })
+
+  it('rejects a time outside 5 to 300 seconds, or not in whole seconds', () => {
+    // Each question's time is set by its author, so the gate checks it.
+    for (const timeLimitMs of [4_000, 301_000, 30_500, Number.NaN]) {
+      expect(validateBankForPublish([question({ timeLimitMs })]).issues.map((i) => i.code)).toContain(
+        'ERR_BAD_TIME_LIMIT',
+      )
+    }
+    expect(validateBankForPublish([question({ timeLimitMs: 5_000 })]).publishable).toBe(true)
+    expect(validateBankForPublish([question({ timeLimitMs: 300_000 })]).publishable).toBe(true)
   })
 
   it('reports the question by its 1-based position, so an author can find it', () => {

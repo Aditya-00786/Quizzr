@@ -79,7 +79,9 @@ async function publish(
 
   const questions = await caller.asService
     .from('questions')
-    .select('id, order_index, text_md, question_options(id, order_index, text_md, is_correct)')
+    .select(
+      'id, order_index, text_md, time_limit_ms, explanation_md, question_options(id, order_index, text_md, is_correct)',
+    )
     .eq('bank_version_id', draft.data.id)
     .order('order_index')
 
@@ -89,6 +91,8 @@ async function publish(
     questionId: q.id as string,
     orderIndex: q.order_index as number,
     textMd: q.text_md as string,
+    timeLimitMs: q.time_limit_ms as number,
+    explanationMd: (q.explanation_md as string | null) ?? null,
     options: ((q.question_options ?? []) as Array<Record<string, unknown>>).map((o) => ({
       optionId: o.id as string,
       orderIndex: o.order_index as number,
@@ -98,7 +102,7 @@ async function publish(
   }))
 
   // The one gate. §9.2: publish is blocked by <2 options, not exactly one
-  // correct, empty text, invalid LaTeX. LaTeX is checked in the editor, which
+  // correct, empty text, a time outside 5–300 s, invalid LaTeX. LaTeX is checked in the editor, which
   // has KaTeX; core/ stays vendor-free.
   const validation = validateBankForPublish(drafts)
   if (!validation.publishable) {
@@ -140,6 +144,8 @@ async function publish(
       bank_version_id: nextVersionId,
       order_index: question.orderIndex,
       text_md: question.textMd,
+      time_limit_ms: question.timeLimitMs,
+      explanation_md: question.explanationMd,
     })
     if (insertedQuestion.error) {
       return fail('ERR_CLONE_FAILED', insertedQuestion.error.message, 500)

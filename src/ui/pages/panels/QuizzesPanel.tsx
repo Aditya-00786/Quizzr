@@ -27,9 +27,14 @@ import {
   setCountsTowardStandings,
   setManualPicks,
   updateQuizSettings,
+  DEFAULT_FOCUS_RULES,
+  FOCUS_AWAY_LIMIT_SECONDS,
+  FOCUS_MAX_LEAVES,
+  type FocusRules,
   type Quiz,
 } from '@data/quizzes.ts'
 import { sectionsBeforeReuse } from '@core/questionDraw.ts'
+import { estimateQuizDuration, formatDuration, paperDuration } from '@core/quizDuration.ts'
 import { MarkdownMath } from '../../components/MarkdownMath.tsx'
 import { useToast } from '../../components/Toast.tsx'
 import {
@@ -41,6 +46,7 @@ import {
   Input,
   Notice,
   Select,
+  Textarea,
 } from '../../components/primitives.tsx'
 import { LoadingScreen } from '../../auth/AuthProvider.tsx'
 import { DeleteWithImpact } from '../../components/DeleteWithImpact.tsx'
@@ -171,10 +177,12 @@ export function QuizzesPanel({
                           ratio is the useful part: it is what decides how much a
                           leaked paper is worth in the next room. */}
                       <p className="mt-0.5 text-[13px] text-ink-muted">
-                        {quiz.questionCount} of {quiz.poolSize} in the pool ·{' '}
-                        {quiz.timeLimitMs / 1000}s per question ·{' '}
+                        {quiz.questionCount} of {quiz.poolSize} in the pool
+                        {durationLabel(quiz, quiz.questionCount, quiz.transitionMs)}
+                        {' · '}
                         {quiz.transitionMs === 0 ? 'no gap' : `${quiz.transitionMs / 1000}s between`}
                       </p>
+                      <p className="mt-0.5 text-[13px] text-ink-muted">{focusSummary(quiz.focus)}</p>
                     </div>
 
                     {/* One line per section: name, code, state. The sections
@@ -197,8 +205,18 @@ export function QuizzesPanel({
                                   : 'bg-accent text-paper hover:bg-accent-hover',
                               ].join(' ')}
                             >
-                              <span className="truncate text-[15px] font-bold">
-                                {session.sectionName}
+                              <span className="min-w-0">
+                                <span className="block truncate text-[15px] font-bold">
+                                  {session.sectionName}
+                                </span>
+                                {/* The paper's running time, under the name, so it is
+                                    plain the sections were dealt papers of about one
+                                    length. */}
+                                {session.questionTimesMs.length > 0 && (
+                                  <span className="tabular block text-[12px] font-medium opacity-80">
+                                    {formatDuration(paperDuration(session.questionTimesMs, quiz.transitionMs))}
+                                  </span>
+                                )}
                               </span>
                               <code className="led font-sans text-[18px] tracking-[0.08em]">
                                 {session.joinCode}
@@ -494,8 +512,8 @@ function QuizSettings({
   onSaved: () => void
 }) {
   const [questionCount, setQuestionCount] = useState(String(quiz.questionCount))
-  const [timeLimitS, setTimeLimitS] = useState(String(quiz.timeLimitMs / 1000))
   const [transitionS, setTransitionS] = useState(String(quiz.transitionMs / 1000))
+  const [focus, setFocus] = useState(() => focusDraftOf(quiz.focus, quiz.studentNote))
   const [error, setError] = useState<string | null>(null)
   const [pickingFor, setPickingFor] = useState<string | null>(null)
 
@@ -506,11 +524,13 @@ function QuizSettings({
 
   const save = useMutation({
     mutationFn: async () => {
+      const rules = focusRulesOf(focus)
       const { staleSessionIds } = await updateQuizSettings({
         quizId: quiz.id,
         questionCount: Number(questionCount),
-        timeLimitMs: Number(timeLimitS) * 1000,
         transitionMs: Number(transitionS) * 1000,
+        ...(rules ? { focus: rules } : {}),
+        studentNote: focus.note,
       })
       // Papers drawn under the old settings. Redealt one at a time; each is a
       // session that has delivered nothing, so nothing is lost.
@@ -542,7 +562,7 @@ function QuizSettings({
 
   return (
     <div className="mt-3 border border-line bg-surface-sunken p-4">
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Questions per section" hint={`Pool has ${quiz.poolSize}`}>
           <Input
             type="number"
@@ -550,15 +570,6 @@ function QuizSettings({
             max={quiz.poolSize}
             value={questionCount}
             onChange={(e) => setQuestionCount(e.target.value)}
-          />
-        </Field>
-        <Field label="Time per question (s)">
-          <Input
-            type="number"
-            min={5}
-            max={300}
-            value={timeLimitS}
-            onChange={(e) => setTimeLimitS(e.target.value)}
           />
         </Field>
         <Field label="Between questions (s)">
@@ -572,12 +583,22 @@ function QuizSettings({
         </Field>
       </div>
 
+      {/* Time is the question's own now, set in the bank; the quiz only says
+          how many and how far apart, so its length follows from the draw. */}
+      <p className="mt-2 text-xs text-ink-muted">
+        Each question keeps the time set for it in the bank, and each section is dealt questions
+        of about the same total time: a section's quiz runs
+        {durationLabel(quiz, Number(questionCount) || 0, (Number(transitionS) || 0) * 1000, true)}.
+      </p>
+
       {/* The number that decides how much a leaked paper is worth next door. */}
       <p className="mt-2 text-xs text-ink-faint">
         {fresh >= sections.length
           ? `Every section gets a completely different paper (${quiz.poolSize} ÷ ${questionCount || 1} = ${fresh} sections before anything repeats).`
           : `${fresh} section${fresh === 1 ? ' gets' : 's get'} a wholly fresh paper; after that questions start to repeat. Add ${Math.max(0, sections.length * (Number(questionCount) || 1) - quiz.poolSize)} more to the pool for no overlap at all.`}
       </p>
+
+      <FocusFields value={focus} onChange={setFocus} />
 
       <div className="mt-4 border-t border-line pt-3">
         <p className="board-label">
@@ -628,7 +649,12 @@ function QuizSettings({
       )}
 
       <div className="mt-4 flex gap-2">
-        <Button variant="primary" busy={save.isPending} onClick={() => save.mutate()}>
+        <Button
+          variant="primary"
+          busy={save.isPending}
+          disabled={focusRulesOf(focus) === null}
+          onClick={() => save.mutate()}
+        >
           Save settings
         </Button>
         <Button variant="ghost" onClick={onClose}>
@@ -781,8 +807,8 @@ function CreateQuizForm({
   const [bankVersionId, setBankVersionId] = useState(versions[0]?.id ?? '')
   const [scheduledFor, setScheduledFor] = useState('')
   const [questionCount, setQuestionCount] = useState('')
-  const [timeLimitS, setTimeLimitS] = useState('45')
   const [transitionS, setTransitionS] = useState('5')
+  const [focus, setFocus] = useState(() => focusDraftOf(DEFAULT_FOCUS_RULES, null))
 
   const poolSize = versions.find((v) => v.id === bankVersionId)?.questionCount ?? 0
   // Default to the whole pool, so leaving the field alone delivers everything
@@ -797,8 +823,9 @@ function CreateQuizForm({
         bankVersionId,
         scheduledFor: scheduledFor ? new Date(scheduledFor).toISOString() : null,
         questionCount: count,
-        timeLimitMs: Number(timeLimitS) * 1000,
         transitionMs: Number(transitionS) * 1000,
+        focus: focusRulesOf(focus) ?? DEFAULT_FOCUS_RULES,
+        studentNote: focus.note,
       }),
     onSuccess: onDone,
   })
@@ -844,7 +871,7 @@ function CreateQuizForm({
           </Select>
         </Field>
 
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           <Field
             label="Questions per section"
             hint={poolSize > 0 ? `Blank uses all ${poolSize}` : 'Pick a version first'}
@@ -858,16 +885,7 @@ function CreateQuizForm({
               placeholder={String(poolSize)}
             />
           </Field>
-          <Field label="Time per question (s)">
-            <Input
-              type="number"
-              min={5}
-              max={300}
-              value={timeLimitS}
-              onChange={(e) => setTimeLimitS(e.target.value)}
-            />
-          </Field>
-          <Field label="Between questions (s)">
+          <Field label="Between questions (s)" hint="Each question's own time is set in the bank.">
             <Input
               type="number"
               min={0}
@@ -893,13 +911,17 @@ function CreateQuizForm({
           <Notice tone="warn">This version has only {poolSize} questions.</Notice>
         )}
 
+        <FocusFields value={focus} onChange={setFocus} />
+
         {create.error && <Notice tone="bad">{describeError(create.error)}</Notice>}
 
         <div className="flex gap-2">
           <Button
             variant="primary"
             busy={create.isPending}
-            disabled={!title.trim() || !bankVersionId || count < 1 || count > poolSize}
+            disabled={
+              !title.trim() || !bankVersionId || count < 1 || count > poolSize || focusRulesOf(focus) === null
+            }
             onClick={() => create.mutate()}
           >
             Create quiz
@@ -911,4 +933,145 @@ function CreateQuizForm({
       </div>
     </Card>
   )
+}
+
+// ---------------------------------------------------------------------------
+// Focus rules: suspending students who leave the quiz
+// ---------------------------------------------------------------------------
+
+interface FocusDraft {
+  enforced: boolean
+  awayS: string
+  maxLeaves: string
+  note: string
+}
+
+const NOTE_MAX_LENGTH = 600
+
+function focusDraftOf(rules: FocusRules, note: string | null): FocusDraft {
+  return {
+    enforced: rules.enforced,
+    awayS: String(Math.round(rules.awayLimitMs / 1000)),
+    maxLeaves: String(rules.maxLeaves),
+    note: note ?? '',
+  }
+}
+
+function awayError(draft: FocusDraft): string | null {
+  const n = Number(draft.awayS)
+  const { min, max } = FOCUS_AWAY_LIMIT_SECONDS
+  return Number.isInteger(n) && n >= min && n <= max ? null : `Whole seconds, ${min} to ${max}.`
+}
+
+function leavesError(draft: FocusDraft): string | null {
+  const n = Number(draft.maxLeaves)
+  const { min, max } = FOCUS_MAX_LEAVES
+  return Number.isInteger(n) && n >= min && n <= max ? null : `A whole number, ${min} to ${max}.`
+}
+
+/** The rules a draft describes, or null while a field is out of range. */
+function focusRulesOf(draft: FocusDraft): FocusRules | null {
+  if (draft.enforced && (awayError(draft) || leavesError(draft))) return null
+  if (draft.note.length > NOTE_MAX_LENGTH) return null
+  return {
+    enforced: draft.enforced,
+    // Switched off, the limits are kept as they were for when it is switched on.
+    awayLimitMs: awayError(draft) ? DEFAULT_FOCUS_RULES.awayLimitMs : Number(draft.awayS) * 1000,
+    maxLeaves: leavesError(draft) ? DEFAULT_FOCUS_RULES.maxLeaves : Number(draft.maxLeaves),
+  }
+}
+
+/** The rules in one line, for the quiz list. */
+function focusSummary(rules: FocusRules): string {
+  if (!rules.enforced) return 'Students may leave the quiz'
+  const s = Math.round(rules.awayLimitMs / 1000)
+  return `Suspends anyone away more than ${s} s or leaving more than ${rules.maxLeaves} ${rules.maxLeaves === 1 ? 'time' : 'times'}`
+}
+
+/**
+ * The focus rules and the note to students. Students are told that leaving
+ * can get them suspended; the limits themselves are not in their note.
+ */
+function FocusFields({ value, onChange }: { value: FocusDraft; onChange: (next: FocusDraft) => void }) {
+  return (
+    <div className="mt-4 space-y-4 border-t border-line pt-4">
+      <label className="flex items-start gap-3">
+        <input
+          type="checkbox"
+          checked={value.enforced}
+          onChange={(e) => onChange({ ...value, enforced: e.target.checked })}
+          className="mt-0.5 h-4 w-4 shrink-0"
+        />
+        <span className="text-sm">
+          <span className="font-semibold">Suspend students who leave the quiz</span>
+          <span className="mt-0.5 block text-ink-muted">
+            From Start to the end, students stay on the quiz page in full screen. Switching app,
+            tab or window, or leaving full screen, counts as leaving. You can reinstate anyone from
+            live control.
+          </span>
+        </span>
+      </label>
+
+      {value.enforced && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Away for more than (s)" error={awayError(value)}>
+            <Input
+              type="number"
+              min={FOCUS_AWAY_LIMIT_SECONDS.min}
+              max={FOCUS_AWAY_LIMIT_SECONDS.max}
+              value={value.awayS}
+              onChange={(e) => onChange({ ...value, awayS: e.target.value })}
+            />
+          </Field>
+          <Field
+            label="Or leaving more than (times)"
+            hint="Absences under 2 seconds are not counted."
+            error={leavesError(value)}
+          >
+            <Input
+              type="number"
+              min={FOCUS_MAX_LEAVES.min}
+              max={FOCUS_MAX_LEAVES.max}
+              value={value.maxLeaves}
+              onChange={(e) => onChange({ ...value, maxLeaves: e.target.value })}
+            />
+          </Field>
+        </div>
+      )}
+
+      <Field
+        label="Note to students (optional)"
+        hint="Shown on every phone before the quiz, under the standard instructions."
+        error={
+          value.note.length > NOTE_MAX_LENGTH
+            ? `${value.note.length} of ${NOTE_MAX_LENGTH} characters — shorten it.`
+            : null
+        }
+      >
+        <Textarea
+          rows={3}
+          value={value.note}
+          onChange={(e) => onChange({ ...value, note: e.target.value })}
+          placeholder="Calculators are allowed. No notes."
+        />
+      </Field>
+    </div>
+  )
+}
+
+/**
+ * " · about 3 min 15 s per section", from the times of the questions in the
+ * pool. The draw matches every section's paper to this length, so it is the
+ * one figure to expect; with `bare`, just the figure.
+ */
+function durationLabel(
+  quiz: Pick<Quiz, 'poolTimesMs'>,
+  questionCount: number,
+  transitionMs: number,
+  bare = false,
+): string {
+  const range = estimateQuizDuration(quiz.poolTimesMs, questionCount, transitionMs)
+  if (!range) return bare ? ' for as long as its questions take' : ''
+  const text = `about ${formatDuration(range.typicalMs)}`
+  return bare ? ` ${text}` : ` · ${text} per section`
 }

@@ -27,6 +27,7 @@ export type ValidationCode =
   | 'ERR_NOT_EXACTLY_ONE_CORRECT'
   | 'ERR_DUPLICATE_ORDER_INDEX'
   | 'ERR_EMPTY_BANK'
+  | 'ERR_BAD_TIME_LIMIT'
 
 export interface ValidationIssue {
   code: ValidationCode
@@ -81,6 +82,19 @@ export function validateQuestion(
     })
   }
 
+  // The author sets each question's time (a harder one gets longer); the
+  // database holds the same range, so this only says it first and in words.
+  if (
+    !Number.isInteger(question.timeLimitMs / 1000) ||
+    question.timeLimitMs < MIN_TIME_LIMIT_MS ||
+    question.timeLimitMs > MAX_TIME_LIMIT_MS
+  ) {
+    issues.push({
+      ...at,
+      code: 'ERR_BAD_TIME_LIMIT',
+      detail: `Time must be a whole number of seconds from ${MIN_TIME_LIMIT_MS / 1000} to ${MAX_TIME_LIMIT_MS / 1000}`,
+    })
+  }
 
   const optionIndexes = new Set(question.options.map((o) => o.orderIndex))
   if (optionIndexes.size !== question.options.length) {

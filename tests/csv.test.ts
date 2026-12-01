@@ -120,7 +120,15 @@ describe('buildSessionCsv (§9.6)', () => {
   it('writes three cells per question in order', () => {
     const line = buildSessionCsv(questions, [row]).split('\r\n')[1]!
     expect(line).toBe(
-      'Asha Kumar,2023H1230001G,h20230001@goa.bits-pilani.ac.in,L1,1,2,50,5,900,4200,1,correct,900,4200,voided,,,unanswered,,',
+      'Asha Kumar,2023H1230001G,h20230001@goa.bits-pilani.ac.in,L1,1,2,50,5,900,4200,1,,correct,900,4200,voided,,,unanswered,,',
+    )
+  })
+
+  it('leaves a suspended student\'s scores empty, says why, and still lists their answers', () => {
+    const suspended = { ...row, correctCount: 0, sessionRank: null, suspended: 'left too often' }
+    const line = buildSessionCsv(questions, [suspended]).split('\r\n')[1]!
+    expect(line).toBe(
+      'Asha Kumar,2023H1230001G,h20230001@goa.bits-pilani.ac.in,L1,,2,,,,,,left too often,correct,900,4200,voided,,,unanswered,,',
     )
   })
 })

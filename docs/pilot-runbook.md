@@ -21,15 +21,33 @@ test suite finds.
       single most likely cause of a student being unable to join, and it presents
       as `ERR_WRONG_SECTION` rather than anything alarming.
 - [ ] Author and **publish** the bank. A quiz can only bind a published version.
+      The quickest way is a spreadsheet: in the bank, **Import / download** →
+      download the blank Excel template, fill one question per row (each with
+      its own time in seconds, and optionally an explanation), and import it.
+      Nothing imports until every row is right, and the preview says what to fix.
 - [ ] Make the pool bigger than the quiz. Each section is dealt its own questions
       from the bound version, avoiding what the other sections got, so
       **pool >= questions-per-quiz x number-of-sections** gives every section a
       completely different paper. Four sections of five needs twenty. Below that
       the quiz still runs; some questions just repeat between rooms.
-- [ ] Set the quiz's questions-per-section, time per question and gap between
-      questions when you create it. Settings stay editable until a section
-      **starts** — after that they are locked, because changing them would put
-      sections on different papers.
+- [ ] Set the quiz's questions-per-section and gap between questions when you
+      create it. Each question's time comes from the bank, and the draw deals
+      every section a paper of about the same total time (never at the cost of a
+      fresh question); the quiz list shows each section's length. A pool with a
+      wide spread of times balances best. Settings stay editable until a section **starts** — after that
+      they are locked, because changing them would put sections on different
+      papers.
+- [ ] Tell the class: tap an answer, then press Submit. If time runs out before
+      Submit, whatever they have chosen is submitted for them; changing a choice
+      is possible only until Submit.
+- [ ] Decide the focus rules in the quiz's settings (on by default): a student
+      who leaves the quiz page — another app, tab or window, or out of full
+      screen — for more than 10 seconds, or more than 3 times, is suspended until
+      you reinstate them. Add a **note to students** if there is anything to say
+      beyond the standard instructions (calculators, notes). Tell the class in
+      advance: when they join they tap **I'm ready**, which puts the phone in full
+      screen, and they stay there until the quiz ends. iPhones cannot go full
+      screen; there it means staying on the page.
 - [ ] Decide `drop_lowest_n` before the first quiz, not after. Changing it later
       reorders standings in public, which is audit-logged for good reason.
 
@@ -97,6 +115,18 @@ Keep two things visible on your laptop:
 | `ERR_WRONG_SECTION` | right person, wrong room's code | give them their own section's code — the screen names their section |
 | `ERR_SESSION_CLOSED` | the session has ended | nothing to do |
 
+**If a student is suspended**, live control lists them under **Suspended** with
+the reason ("Away more than 10 s", "Left more than 3 times"). A suspended phone
+says so and tells the student to ask you. A suspended student's quiz does not count:
+no rank, no marks, and the standings treat it as missed. **Reinstate** puts them
+straight back in, with their count of leaves reset, and the quiz counts for them
+again with every answer they gave before the suspension; the questions they could
+not answer while suspended stay unanswered. Reinstating works after the quiz has
+ended too (the session is ranked again) — recompute the standings afterwards, as
+after a void. A dead battery, a phone call or a dropped Wi-Fi looks
+the same as leaving on purpose, so a short word with the student before
+reinstating is usually all it takes.
+
 **If your browser tab dies mid-question**, the question still closes: the
 watchdog does it within about five seconds of the deadline. Reopen the control
 panel and carry on. This is worth knowing because the instinct is to panic and
@@ -150,6 +180,10 @@ them mid-lecture:
   only `drop_lowest_n`. §18 flags this for revisiting after a semester.
 - **Cross-section leakage is accepted, with detection.** All sections take the
   same questions; the comparison view is the mitigation, not prevention.
+- **The focus rules deter; they do not prove.** They see the quiz page leave
+  the screen, lose focus or leave full screen. A second phone, a neighbour, or
+  notes on the desk are beyond any web page. Treat a suspension as a prompt to
+  talk to the student, not as a finding.
 - **The live standing is provisional.** Voids and settings changes move it. The
   published snapshot is what counts, and students are told so on the board.
 

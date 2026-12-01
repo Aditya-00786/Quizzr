@@ -18,7 +18,7 @@ import {
   Notice,
 } from '../components/primitives.tsx'
 import { AdminShell } from '../components/AdminShell.tsx'
-import { LetterCell, Shape } from '../components/board.tsx'
+import { RowMark, Shape } from '../components/board.tsx'
 import { LoadingScreen } from '../auth/AuthProvider.tsx'
 import { describeError } from '../errors.ts'
 
@@ -130,7 +130,7 @@ export function AdminHome() {
                   className="grid grid-cols-[1fr,auto] items-center gap-x-4 gap-y-1.5 px-1 py-5 transition-colors duration-150 hover:bg-surface-raised md:min-h-[84px] md:grid-cols-[11rem,1fr,8rem,6rem,6rem,13rem] md:py-3"
                 >
                   <span className="flex items-center gap-3">
-                    <LetterCell letter={'ABC'[i % 3]!} state="chosen" size="sm" />
+                    <RowMark index={i} />
                     <span className="whitespace-nowrap text-[17px] font-bold">{course.course_code}</span>
                   </span>
                   <span className="col-span-2 min-w-0 text-[22px] font-bold leading-tight md:col-span-1">

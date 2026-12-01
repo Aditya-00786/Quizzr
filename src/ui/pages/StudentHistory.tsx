@@ -18,7 +18,7 @@ import { useQuery } from '@tanstack/react-query'
 import { getMyHistory, getStandingsBoard, type MyHistory } from '@data/standings.ts'
 import { myEnrolments } from '@data/student.ts'
 import { Badge, Notice } from '../components/primitives.tsx'
-import { Icon, LetterCell } from '../components/board.tsx'
+import { Icon, RowMark } from '../components/board.tsx'
 import { StudentShell } from '../components/StudentShell.tsx'
 import { LoadingScreen } from '../auth/AuthProvider.tsx'
 
@@ -103,7 +103,7 @@ function QuizList({ data, courseId }: { data: MyHistory; courseId: string }) {
       {data.quizzes.map((quiz, i) => (
         <li key={quiz.quiz_id} className={`border-t-[3px] border-ink py-4 ${quiz.dropped ? 'opacity-60' : ''}`}>
           <div className="flex items-center gap-4">
-            <LetterCell letter={'ABC'[i % 3]!} state="chosen" size="sm" />
+            <RowMark index={i} />
             <div className="min-w-0 flex-1">
               <p className={`text-[17px] font-bold leading-snug lg:text-[19px] ${quiz.dropped ? 'line-through' : ''}`}>
                 {quiz.title}
@@ -116,8 +116,8 @@ function QuizList({ data, courseId }: { data: MyHistory; courseId: string }) {
                 {data.perQuizMarksEnabled && quiz.session_marks !== null && <span>{quiz.session_marks} marks</span>}
               </p>
               {/* The question-by-question breakdown is released with the
-                  standing, for a quiz the student sat. */}
-              {quiz.session_rank !== null &&
+                  standing, for a quiz the student sat — suspended or not. */}
+              {(quiz.session_rank !== null || quiz.suspended) &&
                 (data.standingsVisible ? (
                   <Link
                     to={`/my/${courseId}/quizzes/${quiz.quiz_id}`}
@@ -129,8 +129,9 @@ function QuizList({ data, courseId }: { data: MyHistory; courseId: string }) {
                 ) : (
                   <p className="mt-1 text-[13px] text-ink-muted">Breakdown after your instructor publishes results.</p>
                 ))}
-              {(quiz.dropped || !quiz.counts_toward_standings || quiz.questions_voided > 0) && (
+              {(quiz.suspended || quiz.dropped || !quiz.counts_toward_standings || quiz.questions_voided > 0) && (
                 <p className="mt-1.5 flex flex-wrap gap-1.5">
+                  {quiz.suspended && <Badge tone="bad">suspended</Badge>}
                   {quiz.dropped && <Badge tone="neutral">dropped</Badge>}
                   {!quiz.counts_toward_standings && <Badge tone="warn">not counted</Badge>}
                   {quiz.questions_voided > 0 && <Badge tone="warn">{quiz.questions_voided} voided</Badge>}
@@ -140,13 +141,19 @@ function QuizList({ data, courseId }: { data: MyHistory; courseId: string }) {
             {/* Correct out of the questions that count: the number a student can check. */}
             <p className="shrink-0 text-right">
               <span className="led text-[28px] lg:text-[32px]">
-                {quiz.correct_count}/{quiz.questions_counted}
+                {quiz.suspended ? '—' : `${quiz.correct_count}/${quiz.questions_counted}`}
               </span>
               <span className="block text-[12px] font-bold uppercase tracking-[0.14em] text-ink-muted">
-                correct
+                {quiz.suspended ? 'not counted' : 'correct'}
               </span>
             </p>
           </div>
+          {quiz.suspended && (
+            <p className="mt-2 pl-[42px] text-[13px] text-ink-muted">
+              You were suspended for leaving this quiz, so it does not count for you: it is treated
+              as missed. If your instructor reinstates you, it counts, with the answers you gave.
+            </p>
+          )}
           {quiz.questions_voided > 0 && (
             <p className="mt-2 pl-[42px] text-[13px] text-ink-muted">
               {quiz.questions_voided} question{quiz.questions_voided === 1 ? ' was' : 's were'} voided for

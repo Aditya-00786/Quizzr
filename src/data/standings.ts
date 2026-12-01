@@ -220,6 +220,8 @@ export interface MyHistory {
     total_points: number
     session_rank: number | null
     session_marks: number | null
+    /** Suspended for leaving the quiz, so it does not count for them. */
+    suspended: boolean
     questions_counted: number
     questions_voided: number
     dropped: boolean
@@ -270,6 +272,8 @@ export interface QuizReview {
   endedAt: string | null
   /** The student's roster id, for lettering options in the order they saw them. */
   studentId: string
+  /** Suspended for leaving the quiz: it does not count for them. */
+  suspended: boolean
   correct: number
   /** Questions asked and not voided: what the score is out of. */
   delivered: number
@@ -279,6 +283,8 @@ export interface QuizReview {
     questionId: string
     index: number
     textMd: string
+    /** The author's explanation, if they wrote one; released with the breakdown. */
+    explanationMd: string | null
     voided: boolean
     options: Array<{ optionId: string; textMd: string; isCorrect: boolean }>
     /** null when the student did not answer. */

@@ -12,7 +12,7 @@ import { useQuery } from '@tanstack/react-query'
 import { myEnrolments, type MyEnrolment } from '@data/student.ts'
 import { getMyHistory } from '@data/standings.ts'
 import { Notice } from '../components/primitives.tsx'
-import { Icon, LetterCell } from '../components/board.tsx'
+import { Icon, RowMark } from '../components/board.tsx'
 import { StudentShell } from '../components/StudentShell.tsx'
 import { LoadingScreen } from '../auth/AuthProvider.tsx'
 
@@ -52,7 +52,7 @@ export function StudentDashboard() {
           </div>
           <ul className="border-b-[3px] border-ink">
             {(enrolments.data ?? []).map((enrolment, i) => (
-              <CourseRow key={enrolment.courseId} enrolment={enrolment} marker={'ABC'[i % 3]!} />
+              <CourseRow key={enrolment.courseId} enrolment={enrolment} index={i} />
             ))}
           </ul>
         </div>
@@ -61,7 +61,7 @@ export function StudentDashboard() {
   )
 }
 
-function CourseRow({ enrolment, marker }: { enrolment: MyEnrolment; marker: string }) {
+function CourseRow({ enrolment, index }: { enrolment: MyEnrolment; index: number }) {
   const history = useQuery({
     queryKey: ['my-history', enrolment.courseId],
     queryFn: () => getMyHistory(enrolment.courseId),
@@ -76,7 +76,7 @@ function CourseRow({ enrolment, marker }: { enrolment: MyEnrolment; marker: stri
         className="grid grid-cols-[1fr,auto] items-center gap-x-4 gap-y-1.5 px-1 py-5 transition-colors duration-150 hover:bg-surface-raised md:min-h-[84px] md:grid-cols-[11rem,1fr,8rem,6rem,9rem] md:py-3"
       >
         <span className="flex items-center gap-3">
-          <LetterCell letter={marker} state="chosen" size="sm" />
+          <RowMark index={index} />
           <span className="whitespace-nowrap text-[17px] font-bold">{enrolment.courseCode}</span>
         </span>
         <span className="col-span-2 min-w-0 text-[22px] font-bold leading-tight md:col-span-1">

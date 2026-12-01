@@ -11,6 +11,10 @@
  *   2. §2.2 puts cold-path writes in Edge Functions over core/. The draw is
  *      core/questionDraw.ts, tested there, and this handler is transport.
  *
+ * The draw also matches the paper's total time to the other sections' — each
+ * question carries its own time — without ever giving up a fresh question for
+ * it (core/questionDraw.ts, rule 3).
+ *
  * Redraw: passing an existing sessionId re-deals a session that has NOT started.
  * Settings stay editable until a section starts (quiz_settings_locked), so a
  * change to question_count has to be able to throw away the draws made under the
@@ -71,23 +75,31 @@ Deno.serve(async (request) => {
 async function loadQuiz(caller: Caller, quizId: string) {
   return await caller.asService
     .from('quizzes')
-    .select('id, course_id, bank_version_id, question_count, time_limit_ms')
+    .select('id, course_id, bank_version_id, question_count')
     .eq('id', quizId)
     .is('deleted_at', null)
     .single()
 }
 
+interface OtherSections {
+  /** How many other sections each question has gone to: what avoids overlap. */
+  usage: Map<string, number>
+  /** Each other section's paper, as dealt: what the length is matched to. */
+  papers: Array<{ lengthMs: number; questionCount: number }>
+}
+
 /**
- * Questions already dealt to OTHER sections of this quiz, and how many sections
- * each has gone to. This is what makes the draw avoid overlap; deleted sessions
- * are excluded so a session created and removed does not permanently retire the
- * questions it happened to draw.
+ * The papers already dealt to OTHER sections of this quiz. Deleted sessions are
+ * excluded, so a session created and removed does not permanently retire the
+ * questions it happened to draw, nor pull the length target.
+ *
+ * Lengths come from the snapshots, the times each section was actually dealt.
  */
-async function usageByQuestion(
+async function otherSections(
   caller: Caller,
   quizId: string,
   exceptSessionId: string | null,
-): Promise<Map<string, number>> {
+): Promise<OtherSections> {
   const sessions = await caller.asService
     .from('sessions')
     .select('id')
@@ -98,42 +110,57 @@ async function usageByQuestion(
   const ids = (sessions.data ?? [])
     .map((s) => s.id as string)
     .filter((id) => id !== exceptSessionId)
-  if (ids.length === 0) return new Map()
+  if (ids.length === 0) return { usage: new Map(), papers: [] }
 
   const rows = await caller.asService
     .from('session_questions')
-    .select('question_id')
+    .select('session_id, question_id, time:snapshot->timeLimitMs')
     .in('session_id', ids)
   if (rows.error) throw new Error(`usage.questions: ${rows.error.message}`)
 
   const usage = new Map<string, number>()
+  const papers = new Map<string, { lengthMs: number; questionCount: number }>()
   for (const row of rows.data ?? []) {
     const id = row.question_id as string
     usage.set(id, (usage.get(id) ?? 0) + 1)
+    const paper = papers.get(row.session_id as string) ?? { lengthMs: 0, questionCount: 0 }
+    paper.lengthMs += Number(row.time ?? 0)
+    paper.questionCount += 1
+    papers.set(row.session_id as string, paper)
   }
-  return usage
+  return { usage, papers: [...papers.values()] }
 }
 
-/** The pool, with the option text each question needs for its snapshot. */
+/** The pool, with what each question's snapshot needs: wording, time, explanation. */
 async function loadPool(caller: Caller, bankVersionId: string) {
   const questions = await caller.asService
     .from('questions')
-    .select('id, order_index, text_md, question_options(id, order_index, text_md)')
+    .select('id, order_index, text_md, time_limit_ms, explanation_md, question_options(id, order_index, text_md)')
     .eq('bank_version_id', bankVersionId)
     .order('order_index')
   if (questions.error) throw new Error(`pool: ${questions.error.message}`)
   return questions.data ?? []
 }
 
-function snapshotFor(
-  question: { text_md: string; question_options: unknown },
-  timeLimitMs: number,
-): SessionQuestionSnapshot {
+interface PoolQuestion {
+  id: string
+  text_md: string
+  time_limit_ms: number
+  explanation_md: string | null
+  question_options: unknown
+}
+
+/**
+ * Each question carries its own time, set by its author, so a harder question
+ * stays open longer — in every section that is dealt it.
+ */
+function snapshotFor(question: PoolQuestion): SessionQuestionSnapshot {
   const options = (question.question_options ?? []) as Array<Record<string, unknown>>
   return {
     textMd: question.text_md,
-    timeLimitMs,
+    timeLimitMs: question.time_limit_ms,
     basePoints: BASE_POINTS,
+    explanationMd: question.explanation_md,
     options: options
       .map((o) => ({
         optionId: o.id as string,
@@ -149,15 +176,14 @@ async function writeQuestions(
   caller: Caller,
   sessionId: string,
   questionIds: readonly string[],
-  pool: Array<{ id: string; text_md: string; question_options: unknown }>,
-  timeLimitMs: number,
+  pool: PoolQuestion[],
 ): Promise<string | null> {
   const byId = new Map(pool.map((q) => [q.id, q]))
   const rows = questionIds.map((questionId, i) => ({
     session_id: sessionId,
     question_id: questionId,
     order_index: i,
-    snapshot: snapshotFor(byId.get(questionId)!, timeLimitMs),
+    snapshot: snapshotFor(byId.get(questionId)!),
   }))
 
   const written = await caller.asService.from('session_questions').insert(rows)
@@ -200,13 +226,17 @@ async function create(caller: Caller, quizId: string, sectionId: string): Promis
   const denied = await requireCapability(caller, quiz.data.course_id, 'run_sessions')
   if (denied) return denied
 
-  const pool = await loadPool(caller, quiz.data.bank_version_id)
+  const pool = (await loadPool(caller, quiz.data.bank_version_id)) as PoolQuestion[]
+  const others = await otherSections(caller, quizId, null)
   const result = drawQuestionsForSection({
-    pool: pool.map((q) => q.id as string),
+    pool: pool.map((q) => q.id),
     questionCount: quiz.data.question_count,
-    usageByQuestion: await usageByQuestion(caller, quizId, null),
+    usageByQuestion: others.usage,
     manual: await manualPicks(caller, quizId, sectionId),
     random: Math.random,
+    // Each section's paper about as long as the others'.
+    timeLimitMsByQuestion: new Map(pool.map((q) => [q.id, q.time_limit_ms])),
+    otherPapers: others.papers,
   })
   if (!result.ok) return fail(result.error, 'Could not deal this section a paper')
 
@@ -235,13 +265,7 @@ async function create(caller: Caller, quizId: string, sectionId: string): Promis
     return fail('ERR_CREATE_FAILED', session.error.message)
   }
 
-  const wrote = await writeQuestions(
-    caller,
-    sessionId,
-    result.questionIds,
-    pool as never,
-    quiz.data.time_limit_ms,
-  )
+  const wrote = await writeQuestions(caller, sessionId, result.questionIds, pool)
   if (wrote) {
     // The session row without its questions would serve an empty quiz, so it
     // does not get to survive a failure here.
@@ -260,6 +284,8 @@ async function create(caller: Caller, quizId: string, sectionId: string): Promis
       questionCount: result.questionIds.length,
       reusedCount: result.reusedCount,
       manual: result.manual,
+      lengthMs: result.lengthMs ?? null,
+      targetLengthMs: result.targetLengthMs ?? null,
     },
   })
 
@@ -270,6 +296,7 @@ async function create(caller: Caller, quizId: string, sectionId: string): Promis
     questionCount: result.questionIds.length,
     reusedCount: result.reusedCount,
     manual: result.manual,
+    lengthMs: result.lengthMs ?? null,
   })
 }
 
@@ -294,18 +321,22 @@ async function redraw(caller: Caller, sessionId: string): Promise<Response> {
     return fail('ERR_SESSION_STARTED', 'This section has already started the quiz')
   }
 
-  const pool = await loadPool(caller, quiz.data.bank_version_id)
+  const pool = (await loadPool(caller, quiz.data.bank_version_id)) as PoolQuestion[]
+  // Its own current draw is excluded, or the redraw would be avoiding itself
+  // and matching its own length.
+  const others = await otherSections(caller, session.data.quiz_id as string, sessionId)
   const result = drawQuestionsForSection({
-    pool: pool.map((q) => q.id as string),
+    pool: pool.map((q) => q.id),
     questionCount: quiz.data.question_count,
-    // Its own current draw is excluded, or the redraw would be avoiding itself.
-    usageByQuestion: await usageByQuestion(caller, session.data.quiz_id as string, sessionId),
+    usageByQuestion: others.usage,
     manual: await manualPicks(
       caller,
       session.data.quiz_id as string,
       session.data.section_id as string,
     ),
     random: Math.random,
+    timeLimitMsByQuestion: new Map(pool.map((q) => [q.id, q.time_limit_ms])),
+    otherPapers: others.papers,
   })
   if (!result.ok) return fail(result.error, 'Could not deal this section a paper')
 
@@ -315,13 +346,7 @@ async function redraw(caller: Caller, sessionId: string): Promise<Response> {
     .eq('session_id', sessionId)
   if (cleared.error) return fail('ERR_REDRAW_FAILED', cleared.error.message)
 
-  const wrote = await writeQuestions(
-    caller,
-    sessionId,
-    result.questionIds,
-    pool as never,
-    quiz.data.time_limit_ms,
-  )
+  const wrote = await writeQuestions(caller, sessionId, result.questionIds, pool)
   if (wrote) return fail('ERR_REDRAW_FAILED', wrote)
 
   return json({
@@ -330,5 +355,6 @@ async function redraw(caller: Caller, sessionId: string): Promise<Response> {
     questionCount: result.questionIds.length,
     reusedCount: result.reusedCount,
     manual: result.manual,
+    lengthMs: result.lengthMs ?? null,
   })
 }

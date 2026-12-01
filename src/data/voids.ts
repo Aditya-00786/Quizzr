@@ -7,6 +7,7 @@
  */
 
 import { supabase } from './client.ts'
+import type { SuspendReason } from '../core/focusRules.ts'
 
 export interface VoidResult {
   ok: boolean
@@ -145,6 +146,8 @@ export interface ResultRow {
   totalTimeMs: number
   sessionRank: number | null
   sessionMarks: number | null
+  /** Suspended for leaving the quiz: not ranked, and the quiz does not count for them. */
+  suspended: SuspendReason | null
   cells: ResultCell[]
 }
 
@@ -173,7 +176,7 @@ export async function getSessionResults(sessionId: string): Promise<SessionResul
     // Identity is embedded rather than fetched separately: a second query keyed
     // on 400 student ids is ~15 KB of URL and answers 414 (PRD §13 scale).
     .select(
-      'student_id, display_name, correct_count, total_points, total_time_ms, session_rank, session_marks, roster(student_name, bits_id, email, sections!roster_section_id_course_id_fkey(name))',
+      'student_id, display_name, correct_count, total_points, total_time_ms, session_rank, session_marks, suspended_at, suspend_reason, roster(student_name, bits_id, email, sections!roster_section_id_course_id_fkey(name))',
     )
     .eq('session_id', sessionId)
   if (participants.error) throw new Error(`getSessionResults.participants: ${participants.error.message}`)
@@ -223,6 +226,7 @@ export async function getSessionResults(sessionId: string): Promise<SessionResul
       totalTimeMs: p.total_time_ms,
       sessionRank: p.session_rank,
       sessionMarks: p.session_marks,
+      suspended: p.suspended_at !== null ? ((p.suspend_reason ?? 'AWAY_TOO_LONG') as SuspendReason) : null,
       cells: questionList.map((q) => {
         if (q.voided) return { state: 'voided' as const, pointsAwarded: null, elapsedMs: null }
         const answer = mine.get(q.questionId)

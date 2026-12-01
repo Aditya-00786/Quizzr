@@ -8,6 +8,7 @@
  */
 
 import { supabase } from './client.ts'
+import type { SuspendReason } from '../core/focusRules.ts'
 
 export type JoinFailure =
   | 'ERR_DOMAIN'
@@ -90,6 +91,102 @@ export async function submitAnswer(input: {
   })
   if (error) throw new Error(`submitAnswer: ${error.message}`)
   return data as { accepted: boolean; reason: string }
+}
+
+/**
+ * Keeps the student's current selection on the server as they choose it, so
+ * that if the question closes before they press Submit — time ran out, or
+ * the phone went to sleep — the selection is submitted for them. Not a
+ * submission: it can change with every tap, and Submit is still final.
+ */
+export async function saveAnswerDraft(input: {
+  sessionId: string
+  questionId: string
+  optionId: string
+}): Promise<{ saved: boolean; reason?: string }> {
+  const { data, error } = await supabase.rpc('save_answer_draft', {
+    p_session_id: input.sessionId,
+    p_question_id: input.questionId,
+    p_option_id: input.optionId,
+  })
+  if (error) throw new Error(`saveAnswerDraft: ${error.message}`)
+  return data as { saved: boolean; reason?: string }
+}
+
+// ---------------------------------------------------------------------------
+// Focus rules — leaving the quiz
+// ---------------------------------------------------------------------------
+
+export interface FocusStatus {
+  /** The quiz suspends students who leave it. */
+  enforced: boolean
+  /** The rules apply right now: the quiz has started and not yet ended. */
+  active: boolean
+  suspended: boolean
+  reason: SuspendReason | null
+  /** Absences counted against the student since the start, or since reinstated. */
+  leaveCount: number
+  maxLeaves: number
+  awayLimitMs: number
+  /** This report counted the absence that just ended as a leave. */
+  counted: boolean
+  /**
+   * How long the server has had the student away (negative while an absence
+   * inside the grace at Start is not yet counting), or null when it has them here.
+   */
+  awayForMs: number | null
+  /** What is left of the grace period at Start, during which leaving does not count. */
+  graceLeftMs: number
+  /** The instructor's note to students, shown before the quiz. */
+  note: string | null
+}
+
+/**
+ * Tell the server the student has left the quiz ('left') or is on it
+ * ('present'), and learn where they stand. The server applies the rules, on
+ * its own clock wherever it heard the 'left'; awayMs, the phone's own measure,
+ * is used only when that 'left' never arrived. seq orders one phone's reports
+ * so a late 'left' cannot land after the return that followed it.
+ *
+ * Null when the server will not take a report from this student (not joined,
+ * no such session): there are no rules to show them.
+ */
+export async function reportFocus(input: {
+  sessionId: string
+  event: 'left' | 'present'
+  seq: number
+  awayMs?: number
+}): Promise<FocusStatus | null> {
+  // seq 0 is never newer than a report already applied, so the server changes
+  // nothing and only answers: that is how the phone reads its status without
+  // reporting anything (readFocusStatus).
+  const { data, error } = await supabase.rpc('report_focus', {
+    p_session_id: input.sessionId,
+    p_event: input.event,
+    p_seq: input.seq,
+    p_away_ms: Math.max(0, Math.min(3_600_000, Math.round(input.awayMs ?? 0))),
+  })
+  if (error) throw new Error(`reportFocus: ${error.message}`)
+  const result = data as { ok: boolean } & Partial<FocusStatus>
+  if (!result.ok) return null
+  return {
+    enforced: result.enforced === true,
+    active: result.active === true,
+    suspended: result.suspended === true,
+    reason: result.reason ?? null,
+    leaveCount: result.leaveCount ?? 0,
+    maxLeaves: result.maxLeaves ?? 0,
+    awayLimitMs: result.awayLimitMs ?? 0,
+    counted: result.counted === true,
+    awayForMs: typeof result.awayForMs === 'number' ? result.awayForMs : null,
+    graceLeftMs: typeof result.graceLeftMs === 'number' ? Math.max(0, result.graceLeftMs) : 0,
+    note: result.note ?? null,
+  }
+}
+
+/** Where the student stands, without reporting anything. */
+export function readFocusStatus(sessionId: string): Promise<FocusStatus | null> {
+  return reportFocus({ sessionId, event: 'present', seq: 0 })
 }
 
 // ---------------------------------------------------------------------------

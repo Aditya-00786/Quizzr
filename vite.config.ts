@@ -97,6 +97,10 @@ export default defineConfig(({ mode }) => {
             // Everything admin-only stays out of the student's critical path.
             // qrcode.react is used only by the projector, which no phone loads.
             if (id.includes('papaparse') || id.includes('qrcode')) return 'admin-vendor'
+            // ExcelJS is large and only staff importing or exporting a bank load
+            // it, on demand; without this it would ride in the shared vendor chunk
+            // every phone downloads.
+            if (id.includes('exceljs')) return 'sheets'
             if (id.includes('node_modules')) return 'vendor'
             return undefined
           },

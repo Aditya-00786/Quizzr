@@ -18,6 +18,11 @@
  *
  * The map can also be seeded from the server (`hydrated`), so a reload or a
  * change of device does not lose what was already submitted.
+ *
+ * A selection the student never submitted is kept on the server as they make
+ * it, and submitted for them when the question closes. The phone learns of it
+ * at the reveal (`autoSubmitted`), so the verdict is theirs, and says how it
+ * got there.
  */
 
 export interface AnswerProgress {
@@ -29,6 +34,8 @@ export interface AnswerProgress {
   accepted: Record<string, string>
   /** questionId → the error code from the most recent refusal. */
   refused: Record<string, string>
+  /** questionId → the option the server submitted for the student at the close. */
+  autoSubmitted: Record<string, string>
 }
 
 export const noAnswers: AnswerProgress = {
@@ -36,6 +43,7 @@ export const noAnswers: AnswerProgress = {
   sending: {},
   accepted: {},
   refused: {},
+  autoSubmitted: {},
 }
 
 export type AnswerEvent =
@@ -45,6 +53,12 @@ export type AnswerEvent =
   | { kind: 'sending'; questionId: string; optionId: string }
   | { kind: 'accepted'; questionId: string; optionId: string }
   | { kind: 'refused'; questionId: string; reason: string }
+  /**
+   * After the close, the server holds an answer this phone never had accepted:
+   * its selection, submitted for it. Ignored if the phone's own submission was
+   * accepted after all.
+   */
+  | { kind: 'autoSubmitted'; questionId: string; optionId: string }
 
 function without(map: Record<string, string>, key: string): Record<string, string> {
   if (!(key in map)) return map
@@ -62,10 +76,9 @@ export function applyAnswerEvent(state: AnswerProgress, event: AnswerEvent): Ans
       const fromServer: Record<string, string> = {}
       for (const answer of event.answers) fromServer[answer.questionId] = answer.optionId
       return {
+        ...state,
         selected: { ...fromServer, ...state.selected },
-        sending: state.sending,
         accepted: { ...fromServer, ...state.accepted },
-        refused: state.refused,
       }
     }
 
@@ -74,24 +87,23 @@ export function applyAnswerEvent(state: AnswerProgress, event: AnswerEvent): Ans
       // landing mid-flight must not change what the Submit button will send.
       if (state.accepted[event.questionId] || state.sending[event.questionId]) return state
       return {
+        ...state,
         selected: { ...state.selected, [event.questionId]: event.optionId },
-        sending: state.sending,
-        accepted: state.accepted,
         // Choosing again clears the previous complaint about this question.
         refused: without(state.refused, event.questionId),
       }
 
     case 'sending':
       return {
+        ...state,
         selected: { ...state.selected, [event.questionId]: event.optionId },
         sending: { ...state.sending, [event.questionId]: event.optionId },
-        accepted: state.accepted,
         refused: without(state.refused, event.questionId),
       }
 
     case 'accepted':
       return {
-        selected: state.selected,
+        ...state,
         // No longer in flight. The lock is carried by `accepted` from here on,
         // which is what keeps it scoped to this question and no other.
         sending: without(state.sending, event.questionId),
@@ -101,12 +113,21 @@ export function applyAnswerEvent(state: AnswerProgress, event: AnswerEvent): Ans
 
     case 'refused':
       return {
+        ...state,
         // The choice survives a refusal, so a retry is one tap on Submit and
         // not a re-read of the whole question.
-        selected: state.selected,
         sending: without(state.sending, event.questionId),
-        accepted: state.accepted,
         refused: { ...state.refused, [event.questionId]: event.reason },
+      }
+
+    case 'autoSubmitted':
+      if (state.accepted[event.questionId]) return state
+      return {
+        ...state,
+        sending: without(state.sending, event.questionId),
+        accepted: { ...state.accepted, [event.questionId]: event.optionId },
+        refused: without(state.refused, event.questionId),
+        autoSubmitted: { ...state.autoSubmitted, [event.questionId]: event.optionId },
       }
   }
 }
@@ -125,6 +146,8 @@ export interface QuestionAnswerState {
   locked: boolean
   /** The server has it. The question is hidden from here until it closes. */
   submitted: boolean
+  /** The server submitted the student's selection for them when the question closed. */
+  autoSubmitted: boolean
 }
 
 export function answerStateFor(
@@ -139,6 +162,7 @@ export function answerStateFor(
       refusedReason: null,
       locked: false,
       submitted: false,
+      autoSubmitted: false,
     }
   }
   const sendingOptionId = state.sending[questionId] ?? null
@@ -150,5 +174,6 @@ export function answerStateFor(
     refusedReason: state.refused[questionId] ?? null,
     locked: sendingOptionId !== null || acceptedOptionId !== null,
     submitted: acceptedOptionId !== null,
+    autoSubmitted: questionId in state.autoSubmitted,
   }
 }

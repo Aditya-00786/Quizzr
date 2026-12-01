@@ -43,6 +43,8 @@ const PATHS = {
   projector: 'M3 5h18v11H3zM8 20h8M12 16v4',
   pencil: 'M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+  upload: 'M12 16V5M7 10l5-5 5 5M5 20h14',
   minus: 'M5 12h14',
   users: 'M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM20 20v-1.5a3.5 3.5 0 0 0-2.5-3.35M15.5 4.15a3.5 3.5 0 0 1 0 6.7',
 } as const
@@ -141,75 +143,45 @@ export function Stops({
 
 // ---------------------------------------------------------------------------
 
-export type CellState = 'idle' | 'chosen' | 'correct' | 'wrong' | 'muted'
-
-type ShapeKind = 'circle' | 'square' | 'triangle' | 'diamond' | 'dome' | 'wedge'
-
 /**
- * Every option letter owns one shape and one colour, the same on the phone, the
- * projector and the staff screens: A is a red circle, B a blue square, C a
- * yellow triangle, D a black diamond, E and F a red dome and a blue wedge. A
- * student reads the shape of their answer before its text, and nobody has to
- * tell red from blue to tell A from B.
- */
-const LETTER_SHAPES: Record<string, { kind: ShapeKind; fill: string; on: string }> = {
-  A: { kind: 'circle', fill: '#e03a2f', on: '#f1efe9' },
-  B: { kind: 'square', fill: '#2455a4', on: '#f1efe9' },
-  C: { kind: 'triangle', fill: '#f2b91d', on: '#151515' },
-  D: { kind: 'diamond', fill: '#151515', on: '#f1efe9' },
-  E: { kind: 'dome', fill: '#e03a2f', on: '#f1efe9' },
-  F: { kind: 'wedge', fill: '#2455a4', on: '#f1efe9' },
-}
-
-/** The flat colour an option letter owns, for bars and fills that follow it. */
-export function letterColour(letter: string): string {
-  return LETTER_SHAPES[letter]?.fill ?? '#151515'
-}
-
-const SHAPE_PATHS: Record<ShapeKind, string> = {
-  circle: 'M20 2.5a17.5 17.5 0 1 1 0 35a17.5 17.5 0 1 1 0-35z',
-  square: 'M3 3h34v34H3z',
-  triangle: 'M20 2.5L38 36.5H2z',
-  diamond: 'M20 1.5L38.5 20L20 38.5L1.5 20z',
-  dome: 'M2.5 34.5a17.5 17.5 0 0 1 35 0z',
-  wedge: 'M2.5 5.5h35L20 37z',
-}
-
-// Where the letter sits inside each shape, so it lands at the optical centre.
-const LETTER_Y: Record<ShapeKind, number> = {
-  circle: 26,
-  square: 26,
-  triangle: 31,
-  diamond: 26,
-  dome: 31,
-  wedge: 21,
-}
-
-/**
- * The shape an option's letter sits in.
+ * An answer option's marker: the same plain square on every row.
  *
- * Idle is the outline in the letter's colour; chosen and correct fill it, so the
- * choice shows as the shape becoming solid. A wrong answer fills too: the row's
- * words ("Correct", "Your answer") carry right and wrong, never the colour.
- * Muted keeps the letter's own colour — a letter owns it everywhere — and is
- * only drawn fainter, for options out of play.
+ * Options used to carry a letter, each with its own shape and colour (A a red
+ * circle, B a blue square…). But every student's options are shuffled, so a
+ * letter, a shape or a colour named a different answer on every phone — and on
+ * the projector, which lists them in authored order. "The answer is C" was
+ * wrong for most of the room. So nothing about an option tells it from another
+ * except its text, which is the one thing that reads the same everywhere.
+ *
+ * Idle is an ink outline; chosen fills it Bauhaus Blue with a paper tick.
  */
-export function LetterCell({
-  letter,
-  state = 'idle',
-  size = 'md',
-}: {
-  letter: string
-  state?: CellState
-  size?: 'sm' | 'md' | 'lg'
-}) {
-  const spec = LETTER_SHAPES[letter] ?? { kind: 'square' as ShapeKind, fill: '#151515', on: '#f1efe9' }
-  const px = { sm: 26, md: 42, lg: 72 }[size]
-  const filled = state === 'chosen' || state === 'correct' || state === 'wrong'
-  const stroke = spec.fill
-  const letterColour = filled ? spec.on : '#151515'
-  const fontSize = spec.kind === 'triangle' || spec.kind === 'dome' || spec.kind === 'wedge' ? 15 : 17
+/**
+ * A list row's mark: the brand's circle, square and triangle in turn, solid,
+ * with no letter. Decoration only — it identifies nothing, so it cannot be
+ * mistaken for an answer the way the old A, B, C markers could.
+ */
+export function RowMark({ index, size = 22 }: { index: number; size?: number }) {
+  const marks = [
+    { kind: 'circle', colour: 'red' },
+    { kind: 'square', colour: 'blue' },
+    { kind: 'triangle', colour: 'yellow' },
+  ] as const
+  const mark = marks[index % marks.length]!
+  return <Shape kind={mark.kind} colour={mark.colour} size={size} className="shrink-0" />
+}
 
+export function TickBox({
+  chosen = false,
+  size = 'md',
+  onDark = false,
+}: {
+  chosen?: boolean
+  size?: 'md' | 'lg'
+  /** On an ink row: the idle outline is drawn in paper. */
+  onDark?: boolean
+}) {
+  const px = { md: 30, lg: 44 }[size]
+  const outline = onDark ? '#f1efe9' : '#151515'
   return (
     <svg
       viewBox="0 0 40 40"
@@ -217,28 +189,24 @@ export function LetterCell({
       height={px}
       aria-hidden="true"
       className="block shrink-0 overflow-visible"
-      style={state === 'muted' ? { opacity: 0.55 } : undefined}
     >
       <path
-        d={SHAPE_PATHS[spec.kind]}
-        fill={filled ? spec.fill : 'transparent'}
-        stroke={stroke}
+        d="M3 3h34v34H3z"
+        fill={chosen ? '#2455a4' : 'transparent'}
+        stroke={chosen ? '#2455a4' : outline}
         strokeWidth={3}
         strokeLinejoin="miter"
         style={{ transition: 'fill 200ms cubic-bezier(0.16, 1, 0.3, 1)' }}
       />
-      <text
-        x="20"
-        y={LETTER_Y[spec.kind]}
-        textAnchor="middle"
-        fontFamily="'Jost Variable', Jost, sans-serif"
-        fontWeight={700}
-        fontSize={fontSize}
-        fill={letterColour}
-        style={{ transition: 'fill 200ms cubic-bezier(0.16, 1, 0.3, 1)' }}
-      >
-        {letter}
-      </text>
+      {chosen && (
+        <path
+          d="M10.5 20.5l6.5 6.5L30 13.5"
+          fill="none"
+          stroke="#f1efe9"
+          strokeWidth={4}
+          strokeLinecap="square"
+        />
+      )}
     </svg>
   )
 }

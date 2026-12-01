@@ -6,8 +6,11 @@
  * phone or be illegible at 15 metres — and you find that out during the lecture
  * otherwise.
  *
- * Per-question time limit and base points each inherit a bank default;
- * overriding one question affects no other (§9.2).
+ * Each question carries its own time limit, set by its author — a harder one
+ * gets longer — and an optional explanation, shown only once the answer is out.
+ *
+ * Most banks arrive as a spreadsheet (QuestionSheetPanel); this editor is for
+ * the question that needs a fix, or a bank small enough to type in place.
  */
 
 import { useEffect, useMemo, useState } from 'react'
@@ -17,13 +20,20 @@ import {
   createQuestion,
   deleteQuestion,
   getBankCourseId,
+  getBankSummary,
   listQuestions,
   listVersions,
   publishBank,
   reorderQuestions,
   updateQuestion,
 } from '@data/banks.ts'
-import { validateQuestion, MAX_OPTIONS, MIN_OPTIONS } from '@core/validation.ts'
+import {
+  validateQuestion,
+  MAX_OPTIONS,
+  MAX_TIME_LIMIT_MS,
+  MIN_OPTIONS,
+  MIN_TIME_LIMIT_MS,
+} from '@core/validation.ts'
 import type { QuestionDraft } from '@core/types.ts'
 import {
   Badge,
@@ -31,6 +41,7 @@ import {
   Card,
   EmptyState,
   Field,
+  Input,
   Notice,
   Select,
   Textarea,
@@ -41,6 +52,7 @@ import { LoadingScreen } from '../auth/AuthProvider.tsx'
 import { NotAuthorised, RequireCourseCapability } from '../auth/RequireStaff.tsx'
 import { Icon } from '../components/board.tsx'
 import { describeError } from '../errors.ts'
+import { QuestionSheetPanel } from './panels/QuestionSheetPanel.tsx'
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
 
@@ -74,8 +86,10 @@ function BankWorkspace({ bankId }: { bankId: string }) {
   const queryClient = useQueryClient()
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null)
   const [editing, setEditing] = useState<QuestionDraft | 'new' | null>(null)
+  const [sheetOpen, setSheetOpen] = useState(false)
 
   const versions = useQuery({ queryKey: ['versions', bankId], queryFn: () => listVersions(bankId) })
+  const summary = useQuery({ queryKey: ['bank-summary', bankId], queryFn: () => getBankSummary(bankId) })
 
   const versionId =
     selectedVersionId ?? versions.data?.find((v) => !v.isPublished)?.id ?? versions.data?.[0]?.id ?? null
@@ -127,7 +141,17 @@ function BankWorkspace({ bankId }: { bankId: string }) {
             {readOnly && ' · this version is published and read-only'}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            onClick={() => {
+              setEditing(null)
+              setSheetOpen((open) => !open)
+            }}
+            aria-expanded={sheetOpen}
+          >
+            <Icon name={readOnly ? 'download' : 'upload'} />
+            {readOnly ? 'Download' : 'Import / download'}
+          </Button>
           <Select
             value={versionId ?? ''}
             onChange={(e) => setSelectedVersionId(e.target.value)}
@@ -179,20 +203,36 @@ function BankWorkspace({ bankId }: { bankId: string }) {
         </Notice>
       )}
 
+      {sheetOpen && versionId && (
+        <QuestionSheetPanel
+          versionId={versionId}
+          versionNo={version?.versionNo ?? null}
+          readOnly={readOnly}
+          questions={list}
+          bank={summary.data}
+          onClose={() => setSheetOpen(false)}
+          onImported={invalidate}
+        />
+      )}
+
       <div className="space-y-3">
-        {list.length === 0 && !editing && (
+        {list.length === 0 && !editing && !sheetOpen && (
           <Card>
             <EmptyState
               title="No questions yet"
               action={
                 !readOnly ? (
-                  <Button variant="primary" onClick={() => setEditing('new')}>
-                    Add the first question
-                  </Button>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <Button variant="primary" onClick={() => setSheetOpen(true)}>
+                      <Icon name="upload" /> Import a spreadsheet
+                    </Button>
+                    <Button onClick={() => setEditing('new')}>Add a question here</Button>
+                  </div>
                 ) : undefined
               }
             >
-              Markdown and LaTeX are supported. Wrap maths in <code>$…$</code>.
+              Write the bank in Excel, one question per row, and import it, or add questions one at a
+              time. Markdown and LaTeX are supported. Wrap maths in <code>$…$</code>.
             </EmptyState>
           </Card>
         )}
@@ -204,7 +244,10 @@ function BankWorkspace({ bankId }: { bankId: string }) {
             index={index}
             total={list.length}
             readOnly={readOnly}
-            onEdit={() => setEditing(question)}
+            onEdit={() => {
+              setSheetOpen(false)
+              setEditing(question)
+            }}
             onDelete={() => remove.mutate(question.questionId)}
             onMove={(direction) => {
               const next = [...list]
@@ -222,7 +265,14 @@ function BankWorkspace({ bankId }: { bankId: string }) {
         ))}
 
         {!readOnly && list.length > 0 && !editing && (
-          <Button onClick={() => setEditing('new')}>Add question</Button>
+          <Button
+            onClick={() => {
+              setSheetOpen(false)
+              setEditing('new')
+            }}
+          >
+            Add question
+          </Button>
         )}
       </div>
 
@@ -299,10 +349,15 @@ function QuestionRow({
             ))}
           </ul>
 
-          {/* No timing here any more: the time limit belongs to the quiz that
-              delivers this question, not to the question. A pool question can be
-              delivered by two quizzes with different limits. */}
+          {question.explanationMd && (
+            <div className="mt-3 border-l-[3px] border-ink pl-3 text-sm text-ink-muted">
+              <span className="board-label mr-2">Explanation</span>
+              <MarkdownMath source={question.explanationMd} />
+            </div>
+          )}
+
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-ink-faint">
+            <Badge tone="neutral">{question.timeLimitMs / 1000} s</Badge>
             {issues.length > 0 && (
               <Badge tone="bad">
                 {issues.length} issue{issues.length === 1 ? '' : 's'}
@@ -375,6 +430,9 @@ function QuestionEditor({
   onSaved: () => void
 }) {
   const [textMd, setTextMd] = useState(question?.textMd ?? '')
+  // Seconds, as typed. A new question starts at 30 so the field is never blank.
+  const [timeS, setTimeS] = useState(String((question?.timeLimitMs ?? 30_000) / 1000))
+  const [explanationMd, setExplanationMd] = useState(question?.explanationMd ?? '')
   const [options, setOptions] = useState<OptionDraftState[]>(
     question?.options.map((o) => ({ optionId: o.optionId, textMd: o.textMd, isCorrect: o.isCorrect })) ??
       [
@@ -395,6 +453,8 @@ function QuestionEditor({
       questionId: question?.questionId ?? 'draft',
       orderIndex: question?.orderIndex ?? nextIndex,
       textMd,
+      timeLimitMs: timeS.trim() === '' ? Number.NaN : Number(timeS) * 1000,
+      explanationMd: explanationMd.trim() === '' ? null : explanationMd.trim(),
       options: options.map((o, i) => ({
         optionId: o.optionId ?? `draft-${i}`,
         orderIndex: i,
@@ -402,19 +462,22 @@ function QuestionEditor({
         isCorrect: o.isCorrect,
       })),
     }),
-    [question, nextIndex, textMd, options],
+    [question, nextIndex, textMd, timeS, explanationMd, options],
   )
 
   const issues = validateQuestion(draft, draft.orderIndex + 1)
   const latexErrors = [
     ...findLatexErrors(textMd),
     ...options.flatMap((o) => findLatexErrors(o.textMd)),
+    ...findLatexErrors(explanationMd),
   ]
 
   const save = useMutation({
     mutationFn: async () => {
       const payload = {
         textMd: textMd.trim(),
+        timeLimitMs: draft.timeLimitMs,
+        explanationMd: draft.explanationMd,
         options: options.map((o) => ({ textMd: o.textMd.trim(), isCorrect: o.isCorrect })),
       }
       if (question) {
@@ -513,6 +576,35 @@ function QuestionEditor({
               </Button>
             )}
           </div>
+
+          <Field
+            label="Time (seconds)"
+            hint={`How long this question stays open: ${MIN_TIME_LIMIT_MS / 1000} to ${MAX_TIME_LIMIT_MS / 1000}. Give harder questions longer.`}
+          >
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={MIN_TIME_LIMIT_MS / 1000}
+              max={MAX_TIME_LIMIT_MS / 1000}
+              step={1}
+              value={timeS}
+              onChange={(e) => setTimeS(e.target.value)}
+              className="w-32"
+            />
+          </Field>
+
+          <Field
+            label="Explanation (optional)"
+            hint="Shown with the answers on the projector and on students' phones, and in their breakdown after results are published. A sentence or two fits the projector; the breakdown always shows all of it."
+          >
+            <Textarea
+              rows={3}
+              value={explanationMd}
+              onChange={(e) => setExplanationMd(e.target.value)}
+              placeholder="Why the answer is right"
+              className="font-mono text-sm"
+            />
+          </Field>
 
 
           {issues.length > 0 && (

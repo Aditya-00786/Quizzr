@@ -224,6 +224,20 @@ async function run(
     update.reveal_payload = null
   }
 
+  // A question closing — its deadline, the instructor, or everyone answered —
+  // first turns each student's unsubmitted selection into their answer, so the
+  // scoring and the reveal below count it. A student who chose and ran out of
+  // time before pressing Submit, or whose phone slept, is not left unanswered.
+  let autoSubmitted = 0
+  if (patch.state === 'SHOWING_STATS' && row.current_question_id) {
+    const promoted = await service.rpc('promote_answer_drafts', {
+      p_session_id: payload.sessionId,
+      p_question_id: row.current_question_id as string,
+    })
+    if (promoted.error) return fail('ERR_AUTO_SUBMIT_FAILED', promoted.error.message, 500)
+    autoSubmitted = (promoted.data as number | null) ?? 0
+  }
+
   // Side effects run BEFORE the state write when they must be visible the moment
   // the state flips. A phone that sees SHOWING_STATS with no reveal_payload
   // would render an empty verdict.
@@ -262,7 +276,12 @@ async function run(
       action: `session.${payload.action.toLowerCase()}`,
       courseId: actor.courseId,
       sessionId: payload.sessionId,
-      payload: { from: snapshot.state, to: patch.state, index: patch.currentIndex ?? null },
+      payload: {
+        from: snapshot.state,
+        to: patch.state,
+        index: patch.currentIndex ?? null,
+        ...(autoSubmitted > 0 ? { autoSubmitted } : {}),
+      },
     })
   }
 
@@ -272,6 +291,7 @@ async function run(
     currentIndex: patch.currentIndex ?? snapshot.currentIndex,
     deadlineAt: patch.deadlineAt ?? null,
     nextQuestionStartAt: patch.nextQuestionStartAt ?? null,
+    autoSubmitted,
     ...effectResults,
   })
 }

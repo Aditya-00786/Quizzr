@@ -170,11 +170,17 @@ describe('closing a question', () => {
 
     // A whitelist, not a blacklist: anything new added to this payload has to
     // be justified here, because this is the one write that exposes correctness.
+    //
+    // explanationMd: the author's explanation of the answer. It names no student,
+    // and it rides here precisely because this payload is written only once the
+    // question has closed — so it reaches the phones with the answer, never
+    // before (null when the author wrote none).
     expect(Object.keys(payload).sort()).toEqual(
       [
         'answered',
         'correctOptionIds',
         'distribution',
+        'explanationMd',
         'options',
         'participants',
         'questionId',

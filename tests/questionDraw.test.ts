@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   drawQuestionsForSection,
+  lengthTolerance,
   sectionsBeforeReuse,
+  targetPaperLength,
   type DrawInput,
 } from '../src/core/questionDraw.ts'
 
@@ -205,5 +207,133 @@ describe('telling the instructor whether the pool is big enough', () => {
 
   it('copes with a nonsense count rather than dividing by zero', () => {
     expect(sectionsBeforeReuse(18, 0)).toBe(0)
+  })
+})
+
+describe('matching the length of each section\'s paper', () => {
+  // Twenty questions: ten quick ones (20 s) and ten slow ones (120 s), so a
+  // careless draw of four could run anywhere from 80 s to 480 s.
+  const mixed = Array.from({ length: 20 }, (_, i) => `q${i + 1}`)
+  const timeOf = new Map(mixed.map((id, i) => [id, i < 10 ? 20_000 : 120_000] as const))
+  const lengthOf = (ids: readonly string[]) => ids.reduce((sum, id) => sum + timeOf.get(id)!, 0)
+
+  /** The whole quiz, sections drawn in turn, usage and lengths accumulating. */
+  function runTimed(pool: readonly string[], questionCount: number, sections: number, seed = 200) {
+    const usage = new Map<string, number>()
+    const papers: string[][] = []
+    for (let s = 0; s < sections; s++) {
+      const result = drawQuestionsForSection({
+        pool,
+        questionCount,
+        usageByQuestion: usage,
+        random: seeded(seed + s),
+        timeLimitMsByQuestion: timeOf,
+        otherPapers: papers.map((p) => ({ lengthMs: lengthOf(p), questionCount: p.length })),
+      })
+      if (!result.ok) throw new Error(result.error)
+      papers.push(result.questionIds)
+      for (const id of result.questionIds) usage.set(id, (usage.get(id) ?? 0) + 1)
+    }
+    return { papers, usage }
+  }
+
+  it('aims the first section at the pool\'s average question, times the count', () => {
+    // Average 70 s, four questions: 280 s, within 14 s.
+    for (let seed = 1; seed <= 25; seed++) {
+      const result = drawQuestionsForSection({
+        pool: mixed,
+        questionCount: 4,
+        usageByQuestion: new Map(),
+        random: seeded(seed),
+        timeLimitMsByQuestion: timeOf,
+      })
+      expect(result.ok).toBe(true)
+      if (!result.ok) return
+      expect(result.targetLengthMs).toBe(280_000)
+      expect(Math.abs(result.lengthMs! - 280_000)).toBeLessThanOrEqual(lengthTolerance(280_000))
+      expect(result.lengthMs).toBe(lengthOf(result.questionIds))
+    }
+  })
+
+  it('gives every section a paper of about the same length', () => {
+    // Four sections of four from twenty: all fresh, and all within tolerance of
+    // each other's length.
+    for (let seed = 1; seed <= 10; seed++) {
+      const { papers } = runTimed(mixed, 4, 4, seed * 31)
+      const lengths = papers.map(lengthOf)
+      expect(Math.max(...lengths) - Math.min(...lengths)).toBeLessThanOrEqual(2 * lengthTolerance(280_000))
+      expect(new Set(papers.flat()).size).toBe(16) // still no repeats across sections
+    }
+  })
+
+  it('still leaves the choice to chance among papers of the right length', () => {
+    const firstPapers = new Set(
+      Array.from({ length: 10 }, (_, seed) => {
+        const result = drawQuestionsForSection({
+          pool: mixed,
+          questionCount: 4,
+          usageByQuestion: new Map(),
+          random: seeded(seed + 1),
+          timeLimitMsByQuestion: timeOf,
+        })
+        return result.ok ? [...result.questionIds].sort().join(',') : ''
+      }),
+    )
+    expect(firstPapers.size).toBeGreaterThan(5)
+  })
+
+  it('never trades freshness for length', () => {
+    // Every slow question has been out once; only quick ones are fresh. A paper
+    // of four fresh quick questions is far short of the target, and that is the
+    // paper this section gets: no reused slow question is swapped in.
+    const usage = new Map(mixed.slice(10).map((id) => [id, 1] as const))
+    const result = drawQuestionsForSection({
+      pool: mixed,
+      questionCount: 4,
+      usageByQuestion: usage,
+      random: seeded(5),
+      timeLimitMsByQuestion: timeOf,
+      otherPapers: [{ lengthMs: 480_000, questionCount: 4 }],
+    })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.reusedCount).toBe(0)
+    expect(result.lengthMs).toBe(80_000)
+  })
+
+  it('keeps the same reuse when the pool runs dry, only choosing among equally used questions', () => {
+    // Six sections of four from twenty forces reuse in the last two; balancing
+    // must not raise any question above the least-used tier.
+    const { usage } = runTimed(mixed, 4, 6)
+    const counts = mixed.map((id) => usage.get(id) ?? 0)
+    expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1)
+  })
+
+  it('matches papers per question, so a changed count does not chase the old length', () => {
+    // Another section sat five questions in 350 s: 70 s each. This one sits
+    // four, so it aims at 280 s, not 350 s.
+    expect(
+      targetPaperLength({
+        questionCount: 4,
+        poolTimesMs: [20_000, 120_000],
+        otherPapers: [{ lengthMs: 350_000, questionCount: 5 }],
+      }),
+    ).toBe(280_000)
+  })
+
+  it('leaves a hand-picked section exactly as chosen, and reports its length', () => {
+    const manual = ['q11', 'q12', 'q13', 'q14'] // four slow ones: 480 s
+    const result = drawQuestionsForSection({
+      pool: mixed,
+      questionCount: 4,
+      usageByQuestion: new Map(),
+      random: seeded(9),
+      manual,
+      timeLimitMsByQuestion: timeOf,
+    })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect([...result.questionIds].sort()).toEqual([...manual].sort())
+    expect(result.lengthMs).toBe(480_000)
   })
 })

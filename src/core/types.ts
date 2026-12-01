@@ -59,7 +59,8 @@ export type TransitionAction = (typeof TRANSITION_ACTIONS)[number]
  * Note what is NOT here: correctness. The key stays on question_options, which
  * students hold no privilege on, and published bank versions are immutable — so
  * a snapshot has nothing to gain from carrying it, and everything to lose.
- * get_active_question() serves this object almost verbatim.
+ * get_active_question() serves this object almost verbatim — field by field,
+ * which is what keeps explanationMd off the phones while a question is open.
  */
 export interface SessionQuestionSnapshot {
   textMd: string
@@ -70,6 +71,14 @@ export interface SessionQuestionSnapshot {
     orderIndex: number
     textMd: string
   }>
+  /**
+   * The author's explanation, frozen with the wording. It gives the answer away,
+   * so it is read only where the answer is already out: the projector's stats
+   * screen (staff-only rows), the phones' answer screen (through the reveal
+   * payload, written when the question closes) and a student's breakdown after
+   * publishing. Absent on snapshots dealt before explanations existed.
+   */
+  explanationMd?: string | null
 }
 
 // ---------------------------------------------------------------------------
@@ -240,4 +249,11 @@ export interface QuestionDraft {
   orderIndex: number
   textMd: string
   options: OptionDraft[]
+  /**
+   * How long this question stays open, set by its author: a harder question
+   * gets longer. Copied into the session snapshot when a section is dealt it.
+   */
+  timeLimitMs: number
+  /** Why the answer is right. Shown once the answer is out, never before. */
+  explanationMd: string | null
 }

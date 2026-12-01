@@ -24,7 +24,7 @@
  *     — which it could not read anyway.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { shuffleOptionsForStudent } from '@core/shuffle.ts'
 import {
@@ -43,6 +43,7 @@ import {
   getActiveQuestion,
   getMyAnswers,
   getSessionState,
+  saveAnswerDraft,
   submitAnswer,
   watchSession,
   type ActiveQuestion,
@@ -54,19 +55,25 @@ import {
   ClockDisc,
   Icon,
   Lamp,
-  LetterCell,
   Pedestal,
   Roll,
   Shape,
   Stops,
-  letterColour,
-  type CellState,
+  TickBox,
 } from '../components/board.tsx'
 import { MarkdownMath, preloadMathFonts } from '../components/MarkdownMath.tsx'
 import { formatClock, useCountdown, useServerClock } from '../hooks/useServerClock.ts'
 import { useWide } from '../hooks/useWide.ts'
-
-const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
+import { useFocusGuard } from '../hooks/useFocusGuard.ts'
+import { focusRulesApply } from '@core/focusRules.ts'
+import {
+  AwayOverlay,
+  FullscreenPrompt,
+  LeaveNotice,
+  OtherTab,
+  PreQuizNote,
+  SuspendedView,
+} from './StudentFocus.tsx'
 
 interface Props {
   sessionId: string
@@ -149,15 +156,88 @@ export function StudentSession({
   const { remainingMs } = useCountdown(question?.deadlineAt ?? null, clock)
   const transition = useCountdown(session?.nextQuestionStartAt ?? null, clock)
 
+  // Each selection is kept on the server as it is made, so a choice still on
+  // the phone when the question closes is submitted for the student — even if
+  // the phone has gone to sleep by then. One request at a time per question:
+  // a slow first request must not land after a second tap and overwrite it, so
+  // a tap made while one is in flight is sent when that one returns.
+  const draft = useRef<{ questionId: string; optionId: string; sending: boolean } | null>(null)
+  const saveDraft = useCallback(
+    (questionId: string, optionId: string) => {
+      const current = draft.current
+      if (current && current.questionId === questionId && current.sending) {
+        current.optionId = optionId
+        return
+      }
+      const entry = { questionId, optionId, sending: true }
+      draft.current = entry
+      const send = (option: string): void => {
+        void saveAnswerDraft({ sessionId, questionId, optionId: option })
+          // Best effort: the student can still press Submit, which is final.
+          .catch(() => undefined)
+          .then(() => {
+            if (draft.current !== entry) return
+            if (entry.optionId !== option) send(entry.optionId)
+            else entry.sending = false
+          })
+      }
+      send(optionId)
+    },
+    [sessionId],
+  )
+
   const select = useCallback(
     (optionId: string) => {
       if (!question) return
       setAnswers((a) =>
         applyAnswerEvent(a, { kind: 'selected', questionId: question.questionId, optionId }),
       )
+      saveDraft(question.questionId, optionId)
     },
-    [question],
+    [question, saveDraft],
   )
+
+  // At the reveal, a question with no accepted submission on this phone may
+  // have had the student's selection submitted for them at the close — even
+  // one made before a reload, which this phone no longer remembers. Ask once,
+  // and hold the results screen until the answer is known, so it never flashes
+  // "No answer recorded" first.
+  const revealedQuestionId =
+    session?.state === 'SHOWING_STATS'
+      ? ((session.revealPayload as { questionId?: string } | null)?.questionId ?? null)
+      : null
+  const needsRevealCheck =
+    revealedQuestionId !== null && !(revealedQuestionId in answers.accepted)
+  const revealChecked = useRef(new Set<string>())
+  const [checkingReveal, setCheckingReveal] = useState(false)
+  useEffect(() => {
+    if (!needsRevealCheck || !revealedQuestionId) return
+    if (revealChecked.current.has(revealedQuestionId)) return
+    revealChecked.current.add(revealedQuestionId)
+    setCheckingReveal(true)
+    void getMyAnswers(sessionId)
+      .then((rows) => {
+        const mine = rows.find((r) => r.questionId === revealedQuestionId)
+        if (!mine) return
+        setAnswers((a) =>
+          // Said to be submitted for them only when this phone saw them choose
+          // it; otherwise it is simply their answer, from before a reload or
+          // from another device.
+          mine.questionId in a.selected
+            ? applyAnswerEvent(a, {
+                kind: 'autoSubmitted',
+                questionId: mine.questionId,
+                optionId: mine.optionId,
+              })
+            : applyAnswerEvent(a, {
+                kind: 'hydrated',
+                answers: [{ questionId: mine.questionId, optionId: mine.optionId }],
+              }),
+        )
+      })
+      .catch(() => undefined)
+      .finally(() => setCheckingReveal(false))
+  }, [needsRevealCheck, revealedQuestionId, sessionId])
 
   const submit = useCallback(
     async (optionId: string) => {
@@ -188,112 +268,188 @@ export function StudentSession({
 
   const answerState = answerStateFor(answers, question?.questionId ?? null)
 
-  const frame = { courseCode, quizTitle }
+  // The focus rules: leaving the quiz once it has started can suspend the
+  // student (useFocusGuard, and the server's report_focus).
+  const guard = useFocusGuard(sessionId, session?.state ?? null)
+
+  const frame = {
+    courseCode,
+    quizTitle,
+    banner: guard.notice ? <LeaveNotice text={guard.notice} onDismiss={guard.dismissNotice} /> : null,
+  }
   const wide = useWide()
 
   if (!session) return <Frame {...frame}><Loading label="Connecting" /></Frame>
 
-  switch (session.state) {
-    case 'LOBBY':
+  const rules = guard.status
+  const over = session.state === 'ENDED' || session.state === 'ABANDONED'
+  const ruled = !over && rules !== null && rules.enforced && focusRulesApply(session.state)
+
+  // Before anything else the quiz shows, what the rules ask of this student.
+  if (!over) {
+    if (guard.displaced) {
       return (
         <Frame {...frame}>
-          {/* Waiting is the one screen with time to look at: the composition
-              gets its shapes back, settled at the bottom edge. */}
-          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[150px] overflow-hidden lg:h-[300px]">
-            <Shape kind="square" colour="blue" size={wide ? 300 : 150} className="absolute bottom-0 left-0" />
-            <Shape kind="triangle" colour="yellow" size={wide ? 300 : 150} className="absolute bottom-0 left-[150px] lg:left-[300px]" style={{ height: wide ? 150 : 75 }} />
-            <Shape kind="circle" colour="red" size={wide ? 420 : 180} className="absolute -bottom-[90px] -right-[40px] lg:-bottom-[210px] lg:-right-[80px]" />
-          </div>
-          <BoardMessage lamp title="You're in" detail="Waiting for the instructor to start.">
-            <p className="mt-10 border-t-[3px] border-ink pt-5 text-[16px] text-ink-muted lg:mt-14 lg:pt-6 lg:text-[20px]">
-              You'll appear on the board as{' '}
-              <strong className="font-bold text-ink">{displayName}</strong>.
-            </p>
-          </BoardMessage>
+          <OtherTab onUseThisTab={guard.takeOverTab} />
         </Frame>
       )
+    }
+    if (ruled && rules.suspended) {
+      return (
+        <Frame {...frame}>
+          <SuspendedView reason={rules.reason} awayLimitMs={rules.awayLimitMs} maxLeaves={rules.maxLeaves} />
+        </Frame>
+      )
+    }
+    const note = (variant: 'before' | 'started' | 'reinstated') => (
+      <Frame {...frame}>
+        <PreQuizNote
+          variant={variant}
+          enforced={rules?.enforced ?? false}
+          fullscreenSupported={guard.fullscreenSupported}
+          note={rules?.note ?? null}
+          onReady={guard.enter}
+        />
+      </Frame>
+    )
+    if (session.state === 'LOBBY' && !guard.ready) {
+      if (!guard.checked) return <Frame {...frame}><Loading label="Connecting" /></Frame>
+      return note('before')
+    }
+    if (ruled && guard.reinstated) return note('reinstated')
+    if (ruled && !guard.ready) return note('started')
+  }
 
-    case 'QUESTION_ACTIVE':
-      if (!question) return <Frame {...frame}><Loading label="Loading question" /></Frame>
-      // Submitted: the question goes away and the wait begins. Deciding is over.
-      if (answerState.submitted) {
+  const away =
+    guard.awaySince !== null && rules !== null ? (
+      <AwayOverlay
+        awaySince={guard.awaySince}
+        awayLimitMs={rules.awayLimitMs}
+        fullscreenSupported={guard.fullscreenSupported}
+        inFullscreen={guard.inFullscreen}
+        onReturn={guard.enter}
+      />
+    ) : null
+
+  return (
+    <>
+      {screen()}
+      {away}
+    </>
+  )
+
+  // The screen for where the quiz has got to.
+  function screen() {
+    if (!session) return null
+    switch (session.state) {
+      case 'LOBBY':
         return (
           <Frame {...frame}>
-            <SubmittedView question={question} remainingMs={remainingMs} />
+            {/* Waiting is the one screen with time to look at: the composition
+                gets its shapes back, settled at the bottom edge. */}
+            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[150px] overflow-hidden lg:h-[300px]">
+              <Shape kind="square" colour="blue" size={wide ? 300 : 150} className="absolute bottom-0 left-0" />
+              <Shape kind="triangle" colour="yellow" size={wide ? 300 : 150} className="absolute bottom-0 left-[150px] lg:left-[300px]" style={{ height: wide ? 150 : 75 }} />
+              <Shape kind="circle" colour="red" size={wide ? 420 : 180} className="absolute -bottom-[90px] -right-[40px] lg:-bottom-[210px] lg:-right-[80px]" />
+            </div>
+            <BoardMessage lamp title="You're in" detail="Waiting for the instructor to start.">
+              <p className="mt-10 border-t-[3px] border-ink pt-5 text-[16px] text-ink-muted lg:mt-14 lg:pt-6 lg:text-[20px]">
+                You'll appear on the board as{' '}
+                <strong className="font-bold text-ink">{displayName}</strong>.
+              </p>
+              {rules?.enforced && !guard.inFullscreen && <FullscreenPrompt onReturn={guard.enter} />}
+            </BoardMessage>
           </Frame>
         )
-      }
-      return (
-        <Frame {...frame}>
-          <QuestionView
-            question={question}
-            studentId={studentId}
-            remainingMs={remainingMs}
-            answerState={answerState}
-            onSelect={select}
-            onSubmit={submit}
-          />
-        </Frame>
-      )
 
-    case 'SHOWING_STATS':
-      return (
-        <Frame {...frame}>
-          <RevealView
-            session={session}
-            pickedOptionId={pickedOptionIdFor(session, answers.accepted)}
-            studentId={studentId}
-          />
-        </Frame>
-      )
+      case 'QUESTION_ACTIVE':
+        if (!question) return <Frame {...frame}><Loading label="Loading question" /></Frame>
+        // Submitted: the question goes away and the wait begins. Deciding is over.
+        if (answerState.submitted) {
+          return (
+            <Frame {...frame}>
+              <SubmittedView question={question} remainingMs={remainingMs} />
+            </Frame>
+          )
+        }
+        return (
+          <Frame {...frame}>
+            <QuestionView
+              question={question}
+              studentId={studentId}
+              remainingMs={remainingMs}
+              answerState={answerState}
+              onSelect={select}
+              onSubmit={submit}
+            />
+          </Frame>
+        )
 
-    case 'TRANSITION_COUNTDOWN':
-      return (
-        <Frame {...frame}>
-          <div className="flex flex-1 flex-col items-center justify-center pb-16 text-center">
-            <ClockDisc seconds={formatClock(transition.remainingMs)} size={wide ? 360 : 220} />
-            <p className="mt-6 text-[15px] font-bold uppercase tracking-[0.16em] lg:mt-8 lg:text-[18px]">Until the next question</p>
-          </div>
-        </Frame>
-      )
+      case 'SHOWING_STATS':
+        if (checkingReveal || (needsRevealCheck && !revealChecked.current.has(revealedQuestionId!))) {
+          return <Frame {...frame}><Loading label="Waiting for results" /></Frame>
+        }
+        return (
+          <Frame {...frame}>
+            <RevealView
+              session={session}
+              pickedOptionId={pickedOptionIdFor(session, answers.accepted)}
+              autoSubmitted={
+                revealedQuestionId !== null && revealedQuestionId in answers.autoSubmitted
+              }
+              studentId={studentId}
+            />
+          </Frame>
+        )
 
-    case 'LEADERBOARD':
-      return (
-        <Frame {...frame}>
-          <LeaderboardView sessionId={sessionId} />
-        </Frame>
-      )
+      case 'TRANSITION_COUNTDOWN':
+        return (
+          <Frame {...frame}>
+            <div className="flex flex-1 flex-col items-center justify-center pb-16 text-center">
+              <ClockDisc seconds={formatClock(transition.remainingMs)} size={wide ? 360 : 220} />
+              <p className="mt-6 text-[15px] font-bold uppercase tracking-[0.16em] lg:mt-8 lg:text-[18px]">Until the next question</p>
+            </div>
+          </Frame>
+        )
 
-    case 'PAUSED':
-      return (
-        <Frame {...frame}>
-          <BoardMessage
-            icon="pause"
-            title="Paused"
-            detail="The instructor paused the quiz. Your time is not running."
-          />
-        </Frame>
-      )
+      case 'LEADERBOARD':
+        return (
+          <Frame {...frame}>
+            <LeaderboardView sessionId={sessionId} />
+          </Frame>
+        )
 
-    case 'ENDED':
-      return (
-        <Frame {...frame}>
-          <FinalView sessionId={sessionId} />
-        </Frame>
-      )
+      case 'PAUSED':
+        return (
+          <Frame {...frame}>
+            <BoardMessage
+              icon="pause"
+              title="Paused"
+              detail="The instructor paused the quiz. Your time is not running."
+            />
+          </Frame>
+        )
 
-    case 'ABANDONED':
-      return (
-        <Frame {...frame}>
-          <Notice tone="neutral" title="This session was abandoned">
-            It does not count toward your standing, and it uses none of your dropped-quiz
-            allowance.
-          </Notice>
-        </Frame>
-      )
+      case 'ENDED':
+        return (
+          <Frame {...frame}>
+            <FinalView sessionId={sessionId} />
+          </Frame>
+        )
 
-    default:
-      return <Frame {...frame}><Loading label="Waiting" /></Frame>
+      case 'ABANDONED':
+        return (
+          <Frame {...frame}>
+            <Notice tone="neutral" title="This session was abandoned">
+              It does not count toward your standing, and it uses none of your dropped-quiz
+              allowance.
+            </Notice>
+          </Frame>
+        )
+
+      default:
+        return <Frame {...frame}><Loading label="Waiting" /></Frame>
+    }
   }
 }
 
@@ -349,12 +505,13 @@ function QuestionView({
 
       <div className="flex flex-1 flex-col">
 
-        {/* Rows ruled in heavy black, not four floating tiles. Choosing fills the
-            option's shape and inverts its row to black. */}
+        {/* Rows ruled in heavy black, not four floating tiles. Choosing ticks the
+            row's box and inverts the row to black. Every row has the same plain
+            box: the options are shuffled per student, so a letter, shape or
+            colour would name a different answer on every phone (see TickBox). */}
         <ul className="-mx-3.5 mt-4 border-b-[3px] border-ink">
-          {options.map((option, i) => {
+          {options.map((option) => {
             const isChosen = selectedOptionId === option.optionId
-            const cell: CellState = isChosen ? 'chosen' : locked ? 'muted' : 'idle'
             return (
               <li key={option.optionId} className="border-t-[3px] border-ink">
                 <button
@@ -371,9 +528,7 @@ function QuestionView({
                         : 'active:bg-surface-raised',
                   )}
                 >
-                  {/* The letter's own shape, so options are distinguishable
-                      without colour (§13, WCAG 2.1 AA). */}
-                  <LetterCell letter={OPTION_LETTERS[i] ?? '?'} state={cell} size={wide ? 'lg' : 'md'} />
+                  <TickBox chosen={isChosen} size={wide ? 'lg' : 'md'} />
                   <span className="min-w-0 flex-1">
                     <MarkdownMath source={option.textMd} />
                   </span>
@@ -406,7 +561,9 @@ function QuestionView({
                 {explainSubmitError(refusedReason)}
               </span>
             ) : selectedOptionId && !locked ? (
-              <span className="text-ink-muted">You can change your choice until you submit.</span>
+              <span className="text-ink-muted">
+                You can change it until you submit. If time runs out first, it is submitted for you.
+              </span>
             ) : (
               <span className="text-ink-muted">Choose an answer, then submit.</span>
             )}
@@ -505,10 +662,13 @@ function SubmittedView({
 function RevealView({
   session,
   pickedOptionId,
+  autoSubmitted,
   studentId,
 }: {
   session: PublicSessionState
   pickedOptionId: string | null
+  /** The student chose but did not press Submit; it went in at the close. */
+  autoSubmitted: boolean
   studentId: string
 }) {
   const payload = session.revealPayload as
@@ -523,6 +683,8 @@ function RevealView({
         answered: number
         participants: number
         voided: boolean
+        /** Absent on payloads written before explanations were carried. */
+        explanationMd?: string | null
       }
     | null
 
@@ -551,14 +713,41 @@ function RevealView({
       {/* Verdict first. It is the one thing the student opened this screen to
           learn, and it should not be below a paragraph they have to read past. */}
       <Verdict verdict={verdict} />
+      {autoSubmitted && (
+        <p className="mt-4 flex items-center gap-2 text-[15px] text-ink-muted lg:mt-6 lg:text-[18px]">
+          <Icon name="info" className="shrink-0" />
+          Time ran out before you pressed Submit, so your choice was submitted for you.
+        </p>
+      )}
 
       {/* Then the question. It was withheld while the question was open so that
           being in the room mattered; once closed, that reason is gone and a
           distribution over an unseen question is unreadable. On a laptop the
           question and the room sit side by side under the verdict. */}
-      <div className="lg:mt-12 lg:grid lg:grid-cols-2 lg:items-start lg:gap-16">
+      <div className="lg:mt-12 lg:grid lg:grid-cols-2 lg:grid-rows-[auto,1fr] lg:items-start lg:gap-x-16">
         <QuestionStatement textMd={payload.textMd} className="mt-5 lg:mt-0" />
-        <Distribution payload={payload} pickedOptionId={pickedOptionId} studentId={studentId} />
+        <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <Distribution payload={payload} pickedOptionId={pickedOptionId} studentId={studentId} />
+        </div>
+        {/* Why the answer is right, the same words the room is seeing on the
+            projector. After the room's answers on a phone, so it follows the
+            correct one it explains; under the question on a laptop. It arrives
+            with the reveal and not before: the payload is written only once the
+            question has closed. */}
+        {payload.explanationMd && (
+          <Explanation textMd={payload.explanationMd} className="mt-8 lg:col-start-1 lg:row-start-2" />
+        )}
+      </div>
+    </div>
+  )
+}
+
+function Explanation({ textMd, className = '' }: { textMd: string; className?: string }) {
+  return (
+    <div className={cx('border-l-[6px] border-shape-yellow pl-4 lg:pl-6', className)}>
+      <p className="text-[12px] font-bold uppercase tracking-[0.16em] lg:text-[13px]">Explanation</p>
+      <div className="mt-1.5 text-[16px] leading-relaxed lg:text-[18px]">
+        <MarkdownMath source={textMd} block />
       </div>
     </div>
   )
@@ -649,7 +838,7 @@ function Distribution({
     const counts = payload.distribution
     const options = payload.options
     // Payloads written before the options were carried here. Sessions from
-    // before the change still have to render, so fall back to letters.
+    // before the change still have to render, without their option text.
     if (!options || options.length === 0) {
       return Object.keys(counts).map((optionId) => ({ optionId, textMd: null }))
     }
@@ -658,7 +847,6 @@ function Distribution({
       .map((o) => ({ optionId: o.optionId, textMd: o.textMd }))
   }, [payload.distribution, payload.options, payload.questionId, studentId])
 
-  const wide = useWide()
   const max = Math.max(1, ...Object.values(payload.distribution))
   const participants =
     'participants' in payload ? (payload as { participants: number }).participants : null
@@ -672,7 +860,7 @@ function Distribution({
         </p>
       </div>
       <ul className="border-b-[3px] border-ink">
-        {rows.map((row, i) => {
+        {rows.map((row) => {
           const count = payload.distribution[row.optionId] ?? 0
           const isCorrect = payload.correctOptionIds.includes(row.optionId)
           const isMine = row.optionId === pickedOptionId
@@ -681,8 +869,6 @@ function Distribution({
           // reader to work out by elimination which row was theirs, on the one
           // screen where that is the thing they came to find out.
           const isMyMistake = isMine && !isCorrect
-          const cell: CellState = isCorrect ? 'correct' : isMyMistake ? 'wrong' : 'muted'
-          const letter = OPTION_LETTERS[i] ?? '?'
 
           return (
             <li
@@ -694,8 +880,9 @@ function Distribution({
                 isCorrect || isMyMistake ? 'border-t-[3px] border-ink' : 'border-t-[1.5px] border-line',
               )}
             >
+              {/* No marker: the text is what reads the same here and on the
+                  projector. The words say which row is right and which is theirs. */}
               <div className="flex items-center gap-3.5">
-                <LetterCell letter={letter} state={cell} size={wide ? 'md' : 'sm'} />
                 <span
                   className={cx(
                     'min-w-0 flex-1 text-[17px] leading-snug lg:text-[20px]',
@@ -703,7 +890,7 @@ function Distribution({
                   )}
                 >
                   {row.textMd === null ? (
-                    <span className="text-ink-faint">Option {OPTION_LETTERS[i]}</span>
+                    <span className="text-ink-faint">Option text not recorded</span>
                   ) : (
                     <MarkdownMath source={row.textMd} />
                   )}
@@ -723,14 +910,13 @@ function Distribution({
                   </span>
                 )}
               </div>
-              {/* Indented to sit under the text, past the letter cell and its gap. */}
-              <div className="mt-2 flex items-center gap-3 pl-[40px] lg:pl-[56px]">
-                {/* Each bar in its letter's own colour, the same colour the
-                    projector uses for it. */}
+              <div className="mt-2 flex items-center gap-3">
+                {/* Ink bars, the right answer's in Bauhaus Blue, as on the
+                    projector: colour marks right, never which option is which. */}
                 <span className="h-2.5 flex-1 overflow-hidden bg-line">
                   <span
-                    className="block h-full"
-                    style={{ width: `${(count / max) * 100}%`, background: letterColour(letter) }}
+                    className={cx('block h-full', isCorrect ? 'bg-action' : 'bg-ink')}
+                    style={{ width: `${(count / max) * 100}%` }}
                   />
                 </span>
                 {/* Fixed width for the same reason as the projector's tick:
@@ -882,7 +1068,19 @@ function FinalView({ sessionId }: { sessionId: string }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center pb-16 text-center">
       <p className="display text-[56px] lg:text-[112px]">Quiz finished</p>
-      {own?.rank ? (
+      {own?.suspended ? (
+        // Suspended to the end: no place and no score, said plainly, with the
+        // way it can still change.
+        <div className="mt-10 max-w-md border-t-[3px] border-ink pt-5 lg:mt-14 lg:max-w-xl lg:pt-6">
+          <p className="text-[19px] font-semibold leading-snug lg:text-[26px]">
+            You were suspended, so this quiz does not count for you.
+          </p>
+          <p className="mt-3 text-[16px] leading-relaxed text-ink-muted lg:text-[20px]">
+            If your instructor reinstates you, it will count, with the answers you gave before the
+            suspension.
+          </p>
+        </div>
+      ) : own?.rank ? (
         <>
           <p className="mt-12 text-[13px] font-bold uppercase tracking-[0.16em] lg:text-[15px]">Your place</p>
           <span className="mt-4 flex h-[180px] w-[180px] items-center justify-center rounded-full bg-shape-red lg:h-[280px] lg:w-[280px]">
@@ -939,6 +1137,8 @@ function explainSubmitError(reason: string): string {
       return 'Something went wrong with that option — try again.'
     case 'ERR_NETWORK':
       return 'Could not reach the server — try again.'
+    case 'ERR_SUSPENDED':
+      return 'Your quiz is suspended. Ask your instructor to reinstate you.'
     default:
       return 'Your answer was not accepted — try again.'
   }
@@ -996,10 +1196,13 @@ function BoardMessage({
 function Frame({
   courseCode,
   quizTitle,
+  banner = null,
   children,
 }: {
   courseCode: string
   quizTitle: string
+  /** A passing message across the top, under the header. */
+  banner?: React.ReactNode
   children: React.ReactNode
 }) {
   return (
@@ -1009,6 +1212,7 @@ function Frame({
         <span aria-hidden="true">·</span>
         <span className="min-w-0 truncate text-ink-muted">{quizTitle}</span>
       </header>
+      {banner}
       <main className="flex flex-1 flex-col px-6 pb-6 pt-5 lg:px-16 lg:pb-12">{children}</main>
     </div>
   )

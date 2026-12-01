@@ -25,7 +25,6 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const DOMAIN = 'goa.bits-pilani.ac.in'
 const PASSWORD = 'quizzr123'
 // Delivery settings live on the quiz, not on each question.
-const QUIZ_TIME_LIMIT_MS = 30_000
 const QUIZ_TRANSITION_MS = 5_000
 
 // ---------------------------------------------------------------------------
@@ -117,6 +116,11 @@ const ALL = [...STAFF, ...STUDENTS, ...EXTRAS]
 // larger than the draw, so the two sections get different papers and the
 // exhaustion rule is visible in the demo rather than only in the tests.
 //
+// Each carries its own time — harder ones longer, as an author would set them —
+// so the two sections' papers can differ in length too. Some carry an
+// explanation, so the projector's answer screen and the student breakdown show
+// one and the rest show none.
+//
 // Deliberately mixed shapes: plain text, inline maths, display maths, and a long
 // one, so the phone layout gets tested on more than one.
 const DSA_QUESTIONS = [
@@ -124,21 +128,28 @@ const DSA_QUESTIONS = [
     text: 'What is the worst-case time complexity of inserting into an unsorted array of length $n$, assuming spare capacity?',
     options: ['$O(1)$', '$O(\\log n)$', '$O(n)$', '$O(n \\log n)$'],
     correct: 0,
+    seconds: 30,
+    explanation: 'Appending to an array with spare capacity writes one slot; nothing moves.',
   },
   {
     text: 'A binary heap of $n$ elements is stored as an array. The parent of the node at index $i$ (1-indexed) is at:',
     options: ['$\\lfloor i/2 \\rfloor$', '$2i$', '$2i + 1$', '$i - 1$'],
     correct: 0,
+    seconds: 30,
   },
   {
     text: 'Solve the recurrence\n\n$$T(n) = 2T(n/2) + n$$\n\nwith $T(1) = 1$.',
     options: ['$\\Theta(n)$', '$\\Theta(n \\log n)$', '$\\Theta(n^2)$', '$\\Theta(\\log n)$'],
     correct: 1,
+    seconds: 60,
+    explanation: 'By the master theorem: $a = 2$, $b = 2$, $f(n) = n = \\Theta(n^{\\log_2 2})$, so $T(n) = \\Theta(n \\log n)$.',
   },
   {
     text: 'Which traversal of a **binary search tree** visits keys in ascending order?',
     options: ['Pre-order', 'In-order', 'Post-order', 'Level-order'],
     correct: 1,
+    seconds: 20,
+    explanation: 'In-order visits left subtree, node, right subtree — smallest to largest in a BST.',
   },
   {
     text: 'You are given a linked list and must detect whether it contains a cycle, using $O(1)$ extra space. Which approach works?',
@@ -149,21 +160,27 @@ const DSA_QUESTIONS = [
       'Reverse the list and compare with the original',
     ],
     correct: 1,
+    seconds: 45,
+    explanation: 'Two pointers moving at speeds 1 and 2 meet inside a cycle if there is one, using $O(1)$ space.',
   },
   {
     text: 'What is the height of a complete binary tree with $n$ nodes?',
     options: ['$\\Theta(\\log n)$', '$\\Theta(n)$', '$\\Theta(\\sqrt{n})$', '$\\Theta(1)$'],
     correct: 0,
+    seconds: 30,
   },
   {
     text: 'Which of these is **not** a stable sorting algorithm?',
     options: ['Merge sort', 'Insertion sort', 'Quicksort', 'Counting sort'],
     correct: 2,
+    seconds: 30,
+    explanation: "Quicksort's partitioning can move equal keys past each other.",
   },
   {
     text: 'A hash table with chaining holds $n$ keys in $m$ buckets. What is the expected cost of a lookup under simple uniform hashing?',
     options: ['$\\Theta(1 + n/m)$', '$\\Theta(n)$', '$\\Theta(\\log n)$', '$\\Theta(m)$'],
     correct: 0,
+    seconds: 45,
   },
 ]
 
@@ -174,36 +191,47 @@ const CP_QUESTIONS = [
     text: 'What does `printf("%d", 7 / 2);` print in C?',
     options: ['`3`', '`3.5`', '`4`', '`3.0`'],
     correct: 0,
+    seconds: 30,
+    explanation: 'Both operands are `int`, so `/` is integer division and truncates to `3`.',
   },
   {
     text: 'Which loop always runs its body at least once?',
     options: ['`while`', '`for`', '`do … while`', 'None of them'],
     correct: 2,
+    seconds: 20,
   },
   {
     text: 'In C, `sizeof(char)` is:',
     options: ['Always 1', 'Always 2', 'Always 4', 'Machine-dependent'],
     correct: 0,
+    seconds: 20,
+    explanation: 'The C standard defines `sizeof(char)` as exactly 1.',
   },
   {
     text: 'Given `int a[5];`, what is the index of the last element?',
     options: ['`5`', '`4`', '`6`', '`-1`'],
     correct: 1,
+    seconds: 20,
+    explanation: 'Indexes run from 0, so the last of 5 elements is at index 4.',
   },
   {
     text: 'Which operator gives the remainder of integer division?',
     options: ['`%`', '`/`', '`//`', '`mod`'],
     correct: 0,
+    seconds: 20,
   },
   {
     text: 'How many times does the body of `for (int i = 0; i < 10; i += 3)` run?',
     options: ['3', '4', '9', '10'],
     correct: 1,
+    seconds: 45,
+    explanation: '`i` takes 0, 3, 6, 9: four iterations.',
   },
   {
     text: 'A function that calls itself is called:',
     options: ['Recursive', 'Iterative', 'Inline', 'Static'],
     correct: 0,
+    seconds: 20,
   },
 ]
 
@@ -274,7 +302,7 @@ async function createSessions(ownerEmail, quizId, sections) {
       console.error(`\n  create_session refused for ${name}: ${body.error}\n`)
       return created
     }
-    created.push({ name, joinCode: body.joinCode, reused: body.reusedCount })
+    created.push({ name, joinCode: body.joinCode, reused: body.reusedCount, lengthMs: body.lengthMs })
   }
   return created
 }
@@ -402,30 +430,40 @@ async function seedCourse(spec) {
   // No snapshots built here: create_session freezes them when it deals a
   // section's paper, which is the only place that should decide what a session
   // delivers.
-  for (const [i, q] of spec.questions.entries()) {
-    const question = must(
-      await admin
-        .from('questions')
-        .insert({ bank_version_id: version.id, order_index: i, text_md: q.text })
-        .select('id')
-        .single(),
-      `questions[${i}]`,
-    )
-    must(
-      await admin
-        .from('question_options')
-        .insert(
-          q.options.map((text, j) => ({
-            question_id: question.id,
-            order_index: j,
-            text_md: text,
-            is_correct: j === q.correct,
-          })),
-        )
-        .select('id'),
-      `options[${i}]`,
-    )
+  const insertQuestions = async (versionId) => {
+    for (const [i, q] of spec.questions.entries()) {
+      const question = must(
+        await admin
+          .from('questions')
+          .insert({
+            bank_version_id: versionId,
+            order_index: i,
+            text_md: q.text,
+            time_limit_ms: q.seconds * 1000,
+            explanation_md: q.explanation ?? null,
+          })
+          .select('id')
+          .single(),
+        `questions[${i}]`,
+      )
+      must(
+        await admin
+          .from('question_options')
+          .insert(
+            q.options.map((text, j) => ({
+              question_id: question.id,
+              order_index: j,
+              text_md: text,
+              is_correct: j === q.correct,
+            })),
+          )
+          .select('id'),
+        `options[${i}]`,
+      )
+    }
   }
+
+  await insertQuestions(version.id)
 
   must(
     await admin
@@ -434,6 +472,18 @@ async function seedCourse(spec) {
       .eq('id', version.id),
     'publish bank_version',
   )
+
+  // Publishing opens the next draft with the same questions (publish_bank does
+  // exactly this), so the demo bank has a draft to edit and import into.
+  const draft = must(
+    await admin
+      .from('bank_versions')
+      .insert({ bank_id: bank.id, version_no: 1 })
+      .select('id')
+      .single(),
+    'draft bank_version',
+  )
+  await insertQuestions(draft.id)
 
   // ---- the quiz; its sessions are opened later, once the owner's account exists
   const quiz = must(
@@ -446,7 +496,6 @@ async function seedCourse(spec) {
         scheduled_for: new Date().toISOString(),
         state: 'planned',
         question_count: spec.draw,
-        time_limit_ms: QUIZ_TIME_LIMIT_MS,
         transition_ms: QUIZ_TRANSITION_MS,
       })
       .select('id')
@@ -546,12 +595,16 @@ async function seed() {
 
   for (const spec of COURSES) {
     console.log(`Course     ${spec.code} — ${spec.name}`)
-    console.log(`Quiz       ${spec.quiz} — ${spec.draw} of ${spec.questions.length} in the pool, ${QUIZ_TIME_LIMIT_MS / 1000}s each`)
+    const seconds = spec.questions.map((q) => q.seconds)
+    console.log(
+      `Quiz       ${spec.quiz} — ${spec.draw} of ${spec.questions.length} in the pool, ${Math.min(...seconds)}–${Math.max(...seconds)}s per question`,
+    )
     const opened = sessionsCreated.filter((x) => x.course === spec)
     if (opened.length > 0) {
       for (const s of opened) {
         console.log(
           `           ${pad(s.name, 10)} join code ${s.joinCode}` +
+            (s.lengthMs ? `  ${Math.round(s.lengthMs / 1000)}s of questions` : '') +
             (s.reused > 0 ? `  (${s.reused} question(s) reused from another section)` : '  (all fresh)'),
         )
       }

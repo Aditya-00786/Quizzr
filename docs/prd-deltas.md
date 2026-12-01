@@ -430,6 +430,8 @@ nothing.
 
 ## 32. Per-question timing is gone
 
+*Superseded by delta 35: time is per question again, set in the bank.*
+
 `questions.time_limit_ms` and `questions.base_points` were nullable overrides on
 bank-level defaults, and being asked for them per question was the cumbersome
 part of authoring. Timing is one number on the quiz, plus the gap between
@@ -473,3 +475,113 @@ now a partial unique index over live rows.
 Restoring a deleted session while another is live is refused, which is the right
 way round — the invariant is one live session, not one row.
 
+## 35. Time is per question again, and banks come from spreadsheets
+
+Delta 32 moved timing onto the quiz because asking for it per question, in the
+editor, was the cumbersome part of authoring. Most staff write their banks in
+Excel, and there a time column is the easy part — and the time a question
+needs depends on the question. So `questions.time_limit_ms` is back (5–300 s,
+required), and `create_session` copies each question's own time into its
+snapshot. The quiz's `time_limit_ms` is no longer read; it stays until every
+deployed `create_session` reads the question's time, then a migration drops it.
+
+A bank is imported from `.xlsx` (the default) or `.csv` — Question, Option A–F,
+Correct (the letter), Time (seconds), Explanation — into the draft, after its
+questions or replacing them, in one transaction (`import_questions`), all or
+nothing. Existing questions took the time of the quiz that delivers them, so no
+quiz changed length. Base points stay gone.
+
+## 36. Sections are dealt papers of about one length
+
+With per-question time, delta 31's draw could hand one section a paper twice as
+long as another's. The draw now also matches each paper's total time to the
+other sections' (per question, so a changed count does not chase old papers;
+the pool's average question for the first section), within 5 s or 5%. It never
+trades freshness for it: a swap is only ever fresh-for-fresh, or reused-for-
+equally-reused, so the overlap guarantee of delta 31 is untouched.
+
+## 37. An explanation per question
+
+Optional `questions.explanation_md`. It gives the answer away, so it is shown
+only once the answer is out: on the projector's answer screen, on the phones'
+answer screen (it travels in `reveal_payload`, written only when the question
+closes), and in the student's breakdown after publishing. `get_active_question`
+never returns it.
+
+## 38. Options carry no letter, shape or colour
+
+§13 asked for options distinguishable without colour "by letter and shape", and
+every option letter owned a shape and colour across phone, projector and staff
+screens. But §5.2 shuffles options per student, so "the answer is C" — or "the
+triangle" — named a different option on every phone and on the projector, which
+lists them in authored order. Options are now identified by their text alone,
+the one thing that reads the same everywhere; the phone marks the choice with a
+plain tick box, and colour only ever marks the right answer. Letters remain
+where staff author a bank, which no student sees.
+
+## 39. A selection still on the phone at the close is submitted
+
+§8.2 makes Submit a deliberate second step, and a student who chose and ran out
+of time before pressing it scored as unanswered. The selection is now kept on
+the server as it is made (`save_answer_draft`, held to every check
+`submit_answer` makes), and when the question closes — deadline, instructor, or
+everyone answered — `advance_session` turns each draft with no submitted answer
+into the student's answer before scoring (`promote_answer_drafts`), timed at
+when they made the choice and marked `answers.auto_submitted`. Submit is still
+final and still wins. It is done server-side because the phone cannot be relied
+on at the deadline: the live control closes at zero, and a locked phone runs no
+code.
+
+## 40. Leaving the quiz can suspend a student
+
+The PRD has the phone carry only the options, so that being in the room
+matters (§8.2), but nothing stopped a student reading the projector and
+answering from a search on the same phone. Now, per quiz (on by default):
+from Start until the quiz ends, a student is expected to stay on the quiz page,
+in full screen wherever the device allows it. iPhones cannot put a web page in
+full screen, so there it means staying on the page. Leaving means the page
+hidden, the window losing focus, or full screen exited. A student away longer
+than `focus_away_limit_ms` (10 s), or leaving more than `focus_max_leaves`
+times (3), is suspended: nothing more is accepted from them (`submit_answer`
+and `save_answer_draft` return `ERR_SUSPENDED`, and a selection still on their
+phone is not submitted at the close).
+
+The phone reports each leave and return (`report_focus`), and the server
+applies the rules on its own clock wherever it heard the leave, so a phone that
+stops reporting is still suspended on time (`apply_focus_rules`). Absences
+under 2 s are not counted. Instructors see who is suspended and why on live
+control ("Away more than 10 s", "Left more than 3 times") and reinstate with
+one click (`reinstate_student`, audited as `session.reinstate`), which also
+resets the student's count. It is a deterrent, not proof: a second device or a
+neighbour is beyond any web page, which is why every suspension can be undone.
+
+Before the quiz each phone shows a note: the standard instructions, then the
+quiz's optional `student_note`. It says that leaving can get the quiz
+suspended, but not the limits. "I'm ready" enters full screen and keeps the
+screen awake (Screen Wake Lock); whether a student read it is not recorded.
+Leave counts are working state and are cleared when the session ends; the
+suspension itself is kept, since it explains the missing answers. With the quiz
+open in two tabs, only the newer one reports (the older says so and can take
+over), so a forgotten background tab cannot report a student as gone.
+
+## 41. A suspended student's quiz does not count; a grace period at Start
+
+Suspension now means the quiz is not considered for that student. They are
+left out of the session's ranking (`rankSession`), so they hold no rank, marks
+or score for it, appear on no leaderboard, and the standings treat the quiz as
+missed: 0 correct, ranked below everyone who sat it, and absorbed by
+`drop_lowest_n` like any absence. Their answers are kept and shown to staff
+(the results grid and CSV mark them suspended, with the score columns empty
+rather than zero), and the student is told in their history and breakdown.
+Reinstating — during the quiz or after it — goes through the
+`reinstate_student` Edge Function, which lifts the suspension and ranks the
+session again, so the quiz counts with every answer they gave before the
+suspension. As with a void, the course standings follow on the next recompute.
+The live boards rank the rest of the room among themselves between rankings,
+and "answered n of N" counts only students who can still answer.
+
+The first `focus_start_grace_ms` (10 s, in `app_config`) after Start do not
+count: an absence that begins inside it counts from its end, so a student who
+was not yet in full screen when the quiz started, and gets there in time, has
+not left at all. Their phone shows a calm ink clock and "Go full screen"
+instead of the red countdown until the grace runs out.

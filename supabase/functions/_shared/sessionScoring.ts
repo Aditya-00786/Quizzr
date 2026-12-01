@@ -165,6 +165,13 @@ export interface RevealPayload {
   answered: number
   participants: number
   voided: boolean
+  /**
+   * The author's explanation, if there is one. It gives the answer away, so it
+   * travels here and nowhere earlier: this payload is written only once the
+   * question has closed, and cleared when the next one opens. The phones show
+   * it under the room's answers; the projector reads it from the snapshot.
+   */
+  explanationMd: string | null
 }
 
 /**
@@ -211,6 +218,7 @@ export async function buildRevealPayload(
     answered: (answers.data ?? []).length,
     participants: participants.count ?? 0,
     voided: question.voided_at !== null,
+    explanationMd: question.snapshot.explanationMd ?? null,
   }
 }
 
@@ -230,9 +238,16 @@ export async function rankSession(
 
   const participants = await service
     .from('session_participants')
-    .select('student_id, display_name')
+    .select('student_id, display_name, suspended_at')
     .eq('session_id', sessionId)
   if (participants.error) throw new Error(`rankSession.participants: ${participants.error.message}`)
+
+  // A suspended student's quiz does not count: they are not ranked, and hold
+  // no result, so every board skips them and the standings see a missed quiz.
+  // Their answers are untouched — reinstating them and ranking again counts
+  // every one (reinstate_student).
+  const counted = (participants.data ?? []).filter((p) => p.suspended_at === null)
+  const suspended = (participants.data ?? []).filter((p) => p.suspended_at !== null)
 
   const answers = await service
     .from('answers')
@@ -276,7 +291,7 @@ export async function rankSession(
     voided: q.voided_at !== null,
   }))
 
-  const inputs: ParticipantInput[] = (participants.data ?? []).map((p) => ({
+  const inputs: ParticipantInput[] = counted.map((p) => ({
     studentId: p.student_id as string,
     displayName: p.display_name as string,
   }))
@@ -304,6 +319,21 @@ export async function rankSession(
       .eq('session_id', sessionId)
       .eq('student_id', r.studentId)
     if (written.error) throw new Error(`rankSession.write: ${written.error.message}`)
+  }
+
+  for (const p of suspended) {
+    const cleared = await service
+      .from('session_participants')
+      .update({
+        correct_count: 0,
+        total_points: 0,
+        total_time_ms: 0,
+        session_rank: null,
+        session_marks: null,
+      })
+      .eq('session_id', sessionId)
+      .eq('student_id', p.student_id as string)
+    if (cleared.error) throw new Error(`rankSession.suspended: ${cleared.error.message}`)
   }
 
   return results.length

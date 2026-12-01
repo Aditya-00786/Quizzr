@@ -49,15 +49,11 @@ import {
   ClockDisc,
   CodeCells,
   Icon,
-  LetterCell,
   Pedestal,
   Roll,
   Shape,
   Stops,
-  letterColour,
 } from '../components/board.tsx'
-
-const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
 const IDLE_LOCK_MS = 30 * 60 * 1000
 
 /**
@@ -249,47 +245,46 @@ function ProjectorView({ sessionId }: { sessionId: string }) {
                 textMd={current.snapshot.textMd}
                 className="max-w-[64ch] text-[4.25rem] font-bold leading-[1.1] tracking-[-0.01em]"
                 floorPx={36}
+                // With an explanation below, the question still keeps two lines
+                // at its floor: the explanation gives way first, never it.
+                minHeightClassName={current.snapshot.explanationMd ? 'min-h-[5.5rem]' : 'min-h-0'}
               />
               <ul className="mt-8 shrink-0">
-                {current.snapshot.options.map((option, i) => {
+                {current.snapshot.options.map((option) => {
                   const count = payload?.distribution[option.optionId] ?? 0
                   const isCorrect = payload?.correctOptionIds.includes(option.optionId) ?? false
-                  const letter = OPTION_LETTERS[i] ?? '?'
                   return (
                     <li
                       key={option.optionId}
                       className={cx(
-                        'grid min-h-[5.5rem] grid-cols-[5.5rem,minmax(0,28rem),minmax(0,1fr),7.5rem,14rem] items-center gap-6 py-1.5',
+                        'grid grid-cols-[minmax(0,34rem),minmax(0,1fr),7.5rem,14rem] items-center gap-6 py-1.5',
+                        // A little tighter when an explanation needs the room.
+                        current.snapshot.explanationMd ? 'min-h-[4.75rem]' : 'min-h-[5.5rem]',
                         isCorrect ? 'border-t-[6px] border-ink' : 'border-t-2 border-ink',
                       )}
                     >
-                      <LetterCell
-                        letter={letter}
-                        // Outlined but in full colour, not muted: from the back
-                        // row a faint letter is no letter, and "which one was C"
-                        // is the question the room is asking.
-                        state={isCorrect ? 'correct' : 'idle'}
-                        size="lg"
-                      />
-                      {/* The text, not just the letter. Option order is
-                          per-student (§5.2), so "B won" means nothing to a room
-                          where no two phones agree on what B was — and now that
-                          the options are not on the board during the question
-                          either, this is the room's only sight of them. */}
+                      {/* The text, and only the text: no letter, shape or colour
+                          per option. Option order is per-student (§5.2), so "B
+                          won" or "the triangle won" would name a different answer
+                          on every phone. The text is the one thing that reads the
+                          same on the board and in every hand — and with the
+                          options off the board while the question is open, this
+                          is the room's only sight of them. */}
                       <span className={cx('text-projector-o', isCorrect ? 'font-black' : 'font-medium')}>
                         <MarkdownMath source={option.textMd} />
                       </span>
                       <span className="h-11 bg-surface-raised">
                         <span
-                          className="block h-full transition-[width] duration-500 ease-out"
-                          // Each bar in its letter's own flat colour. The right
-                          // answer is told apart by its row — the heavy rule,
-                          // the bold text and the word Correct — never by
-                          // fading the others into tints the world does not have.
+                          className={cx(
+                            'block h-full transition-[width] duration-500 ease-out',
+                            isCorrect ? 'bg-action' : 'bg-ink',
+                          )}
+                          // Ink bars, the right answer's in Bauhaus Blue — colour
+                          // marks right, never which option is which. The row
+                          // says it too: the heavy rule, the bold text, Correct.
                           style={{
                             width: `${(count / most) * 100}%`,
                             minWidth: count > 0 ? '0.75rem' : 0,
-                            background: letterColour(letter),
                           }}
                         />
                       </span>
@@ -312,6 +307,27 @@ function ProjectorView({ sessionId }: { sessionId: string }) {
                   )
                 })}
               </ul>
+              {/* The author's explanation, for the teacher to talk through. Only
+                  here, once the answer is out: it gives the answer away, so it is
+                  never on the board while the question is open. The phones show
+                  it at the same moment, from the reveal payload. Priority when
+                  the board is full: the answers keep their
+                  rows, the question keeps two lines, and this band gives way —
+                  it shrinks, steps its text down to the floor, and past that is
+                  cut at the bottom. The whole text is in the student's breakdown. */}
+              {current.snapshot.explanationMd && (
+                <div className="mt-6 flex max-h-[13rem] min-h-[5rem] shrink items-baseline gap-10 overflow-hidden border-t-[6px] border-shape-yellow pt-5">
+                  <span className="shrink-0 text-[1.75rem] font-bold uppercase leading-[1.375] tracking-[0.16em]">
+                    Explanation
+                  </span>
+                  <FittedText
+                    textMd={current.snapshot.explanationMd}
+                    className="text-[2.75rem] font-medium leading-[1.375]"
+                    floorPx={32}
+                    boxClassName="max-h-full min-h-0 min-w-0 flex-1 self-stretch"
+                  />
+                </div>
+              )}
             </>
           )}
           <Footer>
@@ -597,13 +613,35 @@ function Stage({ children }: { children: React.ReactNode }) {
  * at the bottom, so it can never paint over the header above it.
  */
 function FittedQuestion({
-  textMd,
-  className,
-  floorPx,
+  minHeightClassName = 'min-h-0',
+  ...props
 }: {
   textMd: string
   className: string
   floorPx: number
+  /** A height the question keeps even when something below wants its room. */
+  minHeightClassName?: string
+}) {
+  return <FittedText {...props} boxClassName={cx(minHeightClassName, 'flex-1')} centred />
+}
+
+/**
+ * Markdown and maths, stepped down from its class's size until it fits its
+ * box, never below floorPx. The box is the question's remaining height, or a
+ * capped band (the explanation) — whichever the caller's classes make it.
+ */
+function FittedText({
+  textMd,
+  className,
+  floorPx,
+  boxClassName,
+  centred = false,
+}: {
+  textMd: string
+  className: string
+  floorPx: number
+  boxClassName: string
+  centred?: boolean
 }) {
   const box = useRef<HTMLDivElement | null>(null)
   const text = useRef<HTMLDivElement | null>(null)
@@ -620,6 +658,10 @@ function FittedQuestion({
         size = Math.max(floorPx, size * 0.92)
         inner.style.fontSize = `${size}px`
       }
+      // Still too long at the floor: it is cut at the bottom, and the last line
+      // fades so the cut reads as "continues", not as the end of the text.
+      const cut = inner.offsetHeight > outer.clientHeight + 1
+      outer.style.maskImage = cut ? 'linear-gradient(to bottom, black 70%, transparent)' : ''
     }
     fitNow()
     // KaTeX and Jost change the measure when they finish loading.
@@ -629,11 +671,11 @@ function FittedQuestion({
   return (
     <div
       ref={box}
-      data-fitted-question
-      className="flex min-h-0 flex-1 flex-col justify-center overflow-hidden"
+      data-fitted-question={centred ? '' : undefined}
+      className={cx('flex flex-col overflow-hidden', centred && 'justify-center', boxClassName)}
       // "safe" keeps a question taller than its box from centring up past the
       // top; a browser without it centres, and overflow-hidden still clips.
-      style={{ justifyContent: 'safe center' }}
+      style={centred ? { justifyContent: 'safe center' } : undefined}
     >
       <div ref={text} className={className}>
         <MarkdownMath source={textMd} block />

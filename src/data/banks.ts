@@ -9,6 +9,7 @@
 import { assertOk, supabase, UserError } from './client.ts'
 import { uuidv7 } from '../core/ids.ts'
 import type { QuestionDraft } from '../core/types.ts'
+import type { ImportedQuestion } from '../core/questionSheet.ts'
 
 export interface Bank {
   id: string
@@ -128,6 +129,22 @@ export async function getBankCourseId(bankId: string): Promise<string | null> {
   return (data?.course_id as string | undefined) ?? null
 }
 
+/** A bank's title and course code, to name its downloads. */
+export async function getBankSummary(
+  bankId: string,
+): Promise<{ title: string; courseCode: string | null }> {
+  const row = assertOk(
+    await supabase
+      .from('question_banks')
+      .select('title, courses(course_code)')
+      .eq('id', bankId)
+      .single(),
+    'getBankSummary',
+  )
+  const course = row.courses as unknown as { course_code: string } | null
+  return { title: row.title as string, courseCode: course?.course_code ?? null }
+}
+
 export async function listVersions(bankId: string): Promise<BankVersion[]> {
   const rows = assertOk(
     await supabase
@@ -190,7 +207,9 @@ export async function listQuestions(versionId: string): Promise<QuestionDraft[]>
   const rows = assertOk(
     await supabase
       .from('questions')
-      .select('id, order_index, text_md, question_options(id, order_index, text_md, is_correct)')
+      .select(
+        'id, order_index, text_md, time_limit_ms, explanation_md, question_options(id, order_index, text_md, is_correct)',
+      )
       .eq('bank_version_id', versionId)
       .order('order_index'),
     'listQuestions',
@@ -200,6 +219,8 @@ export async function listQuestions(versionId: string): Promise<QuestionDraft[]>
     questionId: q.id,
     orderIndex: q.order_index,
     textMd: q.text_md,
+    timeLimitMs: q.time_limit_ms,
+    explanationMd: q.explanation_md ?? null,
     options: ((q.question_options ?? []) as Array<Record<string, unknown>>)
       .map((o) => ({
         optionId: o.id as string,
@@ -222,6 +243,8 @@ export async function createQuestion(input: {
   versionId: string
   orderIndex: number
   textMd: string
+  timeLimitMs: number
+  explanationMd: string | null
   options: Array<{ textMd: string; isCorrect: boolean }>
 }): Promise<string> {
   const questionId = uuidv7()
@@ -233,6 +256,8 @@ export async function createQuestion(input: {
         bank_version_id: input.versionId,
         order_index: input.orderIndex,
         text_md: input.textMd,
+        time_limit_ms: input.timeLimitMs,
+        explanation_md: input.explanationMd,
       })
       .select('id')
       .single(),
@@ -256,40 +281,34 @@ export async function createQuestion(input: {
 export async function updateQuestion(input: {
   questionId: string
   textMd: string
+  timeLimitMs: number
+  explanationMd: string | null
   options: Array<{ optionId?: string; textMd: string; isCorrect: boolean }>
 }): Promise<void> {
-  const updated = await supabase
-    .from('questions')
-    .update({
-      text_md: input.textMd,
-    })
-    .eq('id', input.questionId)
-  if (updated.error) {
-    if (/ERR_VERSION_IMMUTABLE/.test(updated.error.message)) {
+  // One call, one transaction: the question, then its option set replaced
+  // wholesale. Diffing options against their ids would save a few writes and buy
+  // a class of bug where the correct flag lands on the wrong row. It has to be a
+  // single transaction because the "exactly one correct" check is deferred to
+  // commit — as separate requests, the delete committed a question with no
+  // options and was refused, so no edit could ever be saved.
+  const { data, error } = await supabase.rpc('update_question', {
+    p_question_id: input.questionId,
+    p_text_md: input.textMd,
+    p_time_limit_ms: input.timeLimitMs,
+    p_explanation_md: input.explanationMd,
+    p_options: input.options.map((o) => ({ textMd: o.textMd, isCorrect: o.isCorrect })),
+  })
+  if (error) {
+    if (/ERR_VERSION_IMMUTABLE/.test(error.message)) {
       throw new UserError(
         'This version is published and cannot be edited. Edit the current draft instead.',
         'ERR_VERSION_IMMUTABLE',
       )
     }
-    throw new Error(`updateQuestion: ${updated.error.message}`)
+    throw new Error(`updateQuestion: ${error.message}`)
   }
-
-  // Replace the option set wholesale. Diffing options against their ids would
-  // save a few writes and buy a class of bug where the correct flag lands on the
-  // wrong row; the deferred constraint makes the simple path safe.
-  const removed = await supabase.from('question_options').delete().eq('question_id', input.questionId)
-  if (removed.error) throw new Error(`updateQuestion.clearOptions: ${removed.error.message}`)
-
-  const inserted = await supabase.from('question_options').insert(
-    input.options.map((o, i) => ({
-      id: uuidv7(),
-      question_id: input.questionId,
-      order_index: i,
-      text_md: o.textMd,
-      is_correct: o.isCorrect,
-    })),
-  )
-  if (inserted.error) throw new Error(`updateQuestion.options: ${inserted.error.message}`)
+  const result = data as { ok: boolean; error?: string }
+  if (!result.ok) throw new Error(`updateQuestion: ${result.error ?? 'refused'}`)
 }
 
 export async function deleteQuestion(questionId: string): Promise<void> {
@@ -316,6 +335,41 @@ export async function reorderQuestions(
       .eq('id', q.questionId)
     if (error) throw new Error(`reorderQuestions.set: ${error.message}`)
   }
+}
+
+/**
+ * Writes a whole spreadsheet into a draft, in one transaction: after the
+ * draft's questions ('add'), or instead of them ('replace'). All or nothing —
+ * the sheet has already been checked row by row (core/questionSheet.ts), and
+ * the database checks the essentials again before anything lands.
+ */
+export async function importQuestions(input: {
+  versionId: string
+  mode: 'add' | 'replace'
+  questions: ImportedQuestion[]
+}): Promise<{ imported: number; replaced: number }> {
+  const { data, error } = await supabase.rpc('import_questions', {
+    p_version_id: input.versionId,
+    p_mode: input.mode,
+    p_questions: input.questions,
+  })
+  if (error) {
+    const tagged = /ERR_IMPORT_INVALID: (.*)$/.exec(error.message)
+    if (tagged) throw new UserError(`Nothing was imported: ${tagged[1]}.`, 'ERR_IMPORT_INVALID')
+    throw new Error(`importQuestions: ${error.message}`)
+  }
+  const result = data as { ok: boolean; error?: string; imported?: number; replaced?: number }
+  if (!result.ok) {
+    throw new UserError(
+      result.error === 'ERR_VERSION_IMMUTABLE'
+        ? 'This version is published and cannot change. Switch to the draft and import there.'
+        : result.error === 'ERR_NOT_FOUND'
+          ? 'This bank is not available to your account.'
+          : 'Nothing was imported. Check the file and try again.',
+      result.error,
+    )
+  }
+  return { imported: result.imported ?? 0, replaced: result.replaced ?? 0 }
 }
 
 export interface PublishResult {

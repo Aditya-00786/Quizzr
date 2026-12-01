@@ -36,6 +36,7 @@ A graded instrument, not a game. The question appears only on the projector and 
 - Projector: question at least 44px, options at least 32px at 1920x1080, legible at 15 m.
 - Students are shown by full name on the projector and boards.
 - Leaderboard shows correct/total, never points.
+- Focus rules, per quiz and on by default: from Start to the end a student stays on the quiz page, in full screen where the device allows it (not iPhones). The first 10 s after Start are a grace period. Away more than 10 s, or leaving more than 3 times, suspends them: the quiz then does not count for them (treated as missed) unless an instructor reinstates them from live control, during the quiz or after it, which counts it again with the answers they gave. The server applies the rules; a suspension is a deterrent, never a finding. Before the quiz every phone shows the standard instructions and the quiz's optional note to students, without the limits.
 
 ## Brand Commitments
 
@@ -60,4 +61,4 @@ A graded instrument, not a game. The question appears only on the projector and 
 
 ## Accessibility & Inclusion
 
-WCAG 2.1 AA. At least 4.5:1 contrast. Options distinguishable without colour (letter and shape). Status never conveyed by colour alone.
+WCAG 2.1 AA. At least 4.5:1 contrast. Options distinguishable without colour: by their text, which is also the only reference shared between shuffled phones and the projector. Status never conveyed by colour alone.

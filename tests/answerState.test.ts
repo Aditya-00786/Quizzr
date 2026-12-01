@@ -242,3 +242,46 @@ describe('answer progress, per question', () => {
     expect(noAnswers.accepted).toEqual({})
   })
 })
+
+describe('a selection submitted for the student when the question closed', () => {
+  it('becomes their answer, and says so', () => {
+    // Chose B, never pressed Submit; the server submitted it at the close.
+    const chose = applyAnswerEvent(noAnswers, { kind: 'selected', questionId: Q1, optionId: B })
+    const closed = applyAnswerEvent(chose, { kind: 'autoSubmitted', questionId: Q1, optionId: B })
+    const q1 = answerStateFor(closed, Q1)
+
+    expect(q1.acceptedOptionId).toBe(B)
+    expect(q1.submitted).toBe(true)
+    expect(q1.autoSubmitted).toBe(true)
+  })
+
+  it('never overrides an answer the student submitted themselves', () => {
+    const submitted = answer(noAnswers, Q1, A)
+    const late = applyAnswerEvent(submitted, { kind: 'autoSubmitted', questionId: Q1, optionId: B })
+    const q1 = answerStateFor(late, Q1)
+
+    expect(q1.acceptedOptionId).toBe(A)
+    expect(q1.autoSubmitted).toBe(false)
+  })
+
+  it('clears a refusal, such as a Submit pressed too late', () => {
+    // Pressed Submit after the deadline: refused. The selection made in time
+    // was submitted for them anyway.
+    const refused = applyAnswerEvent(
+      applyAnswerEvent(noAnswers, { kind: 'sending', questionId: Q1, optionId: A }),
+      { kind: 'refused', questionId: Q1, reason: 'ERR_LATE' },
+    )
+    const closed = applyAnswerEvent(refused, { kind: 'autoSubmitted', questionId: Q1, optionId: A })
+    const q1 = answerStateFor(closed, Q1)
+
+    expect(q1.refusedReason).toBeNull()
+    expect(q1.sendingOptionId).toBeNull()
+    expect(q1.acceptedOptionId).toBe(A)
+  })
+
+  it('touches only its own question', () => {
+    const closed = applyAnswerEvent(noAnswers, { kind: 'autoSubmitted', questionId: Q1, optionId: A })
+    expect(answerStateFor(closed, Q2).autoSubmitted).toBe(false)
+    expect(answerStateFor(closed, Q2).locked).toBe(false)
+  })
+})

@@ -21,8 +21,17 @@ export interface Quiz {
   state: 'planned' | 'in_progress' | 'complete'
   /** How many of the pool each section sits. */
   questionCount: number
-  timeLimitMs: number
+  /** The gap between questions. Each question's own time is set in the bank. */
   transitionMs: number
+  /** The focus rules (see FocusRules). */
+  focus: FocusRules
+  /** Shown to students before the quiz, under the standard instructions. */
+  studentNote: string | null
+  /**
+   * The time of every question in the pool, so a section's length can be
+   * estimated as the settings change (core/quizDuration.ts).
+   */
+  poolTimesMs: number[]
   /** Questions in the bound version — the pool the draw comes from. */
   poolSize: number
   /**
@@ -33,12 +42,30 @@ export interface Quiz {
   sessions: QuizSession[]
 }
 
+/**
+ * Whether a student who leaves the quiz — switches app or tab, or exits full
+ * screen — is suspended, and when: away longer than awayLimitMs, or more than
+ * maxLeaves times. Applied by the server from Start until the end.
+ */
+export interface FocusRules {
+  enforced: boolean
+  awayLimitMs: number
+  maxLeaves: number
+}
+
+/** A new quiz's rules, and the bounds the server holds them to. */
+export const DEFAULT_FOCUS_RULES: FocusRules = { enforced: true, awayLimitMs: 10_000, maxLeaves: 3 }
+export const FOCUS_AWAY_LIMIT_SECONDS = { min: 3, max: 120 } as const
+export const FOCUS_MAX_LEAVES = { min: 1, max: 20 } as const
+
 export interface QuizSession {
   id: string
   sectionId: string
   sectionName: string
   joinCode: string
   state: string
+  /** The time of each question this section was dealt, as frozen in its paper. */
+  questionTimesMs: number[]
 }
 
 /**
@@ -60,7 +87,7 @@ export async function listQuizzes(courseId: string): Promise<Quiz[]> {
     await supabase
       .from('quizzes')
       .select(
-        'id, course_id, title, bank_version_id, scheduled_for, counts_toward_standings, state, question_count, time_limit_ms, transition_ms, sessions(id, section_id, join_code, state, started_at, deleted_at, sections(name))',
+        'id, course_id, title, bank_version_id, scheduled_for, counts_toward_standings, state, question_count, transition_ms, focus_enforced, focus_away_limit_ms, focus_max_leaves, student_note, sessions(id, section_id, join_code, state, started_at, deleted_at, sections(name), session_questions(time:snapshot->timeLimitMs))',
       )
       .eq('course_id', courseId)
       .is('deleted_at', null)
@@ -68,18 +95,21 @@ export async function listQuizzes(courseId: string): Promise<Quiz[]> {
     'listQuizzes',
   )
 
-  // Pool sizes for every version these quizzes bind, in one query rather than
-  // one per quiz.
+  // Every pool these quizzes draw from — its size and its questions' times — in
+  // one query rather than one per quiz.
   const versionIds = [...new Set(rows.map((q) => q.bank_version_id as string))]
-  const poolByVersion = new Map<string, number>()
+  const timesByVersion = new Map<string, number[]>()
   if (versionIds.length > 0) {
-    const counts = assertOk(
-      await supabase.from('questions').select('bank_version_id').in('bank_version_id', versionIds),
-      'listQuizzes.poolSizes',
+    const pool = assertOk(
+      await supabase
+        .from('questions')
+        .select('bank_version_id, time_limit_ms')
+        .in('bank_version_id', versionIds),
+      'listQuizzes.pools',
     )
-    for (const row of counts) {
+    for (const row of pool) {
       const id = row.bank_version_id as string
-      poolByVersion.set(id, (poolByVersion.get(id) ?? 0) + 1)
+      timesByVersion.set(id, [...(timesByVersion.get(id) ?? []), row.time_limit_ms as number])
     }
   }
 
@@ -92,9 +122,15 @@ export async function listQuizzes(courseId: string): Promise<Quiz[]> {
     countsTowardStandings: q.counts_toward_standings,
     state: q.state,
     questionCount: q.question_count,
-    timeLimitMs: q.time_limit_ms,
     transitionMs: q.transition_ms,
-    poolSize: poolByVersion.get(q.bank_version_id as string) ?? 0,
+    focus: {
+      enforced: q.focus_enforced,
+      awayLimitMs: q.focus_away_limit_ms,
+      maxLeaves: q.focus_max_leaves,
+    },
+    studentNote: q.student_note ?? null,
+    poolTimesMs: timesByVersion.get(q.bank_version_id as string) ?? [],
+    poolSize: timesByVersion.get(q.bank_version_id as string)?.length ?? 0,
     // Derived from the live sessions rather than a second round trip. A deleted
     // session must not hold the settings locked, and must not make its section
     // look opened — that combination left a quiz unstartable with no way back.
@@ -106,6 +142,9 @@ export async function listQuizzes(courseId: string): Promise<Quiz[]> {
         sectionName: (s.sections as { name: string } | null)?.name ?? '',
         joinCode: s.join_code as string,
         state: s.state as string,
+        questionTimesMs: ((s.session_questions ?? []) as Array<{ time: unknown }>).map((q) =>
+          Number(q.time ?? 0),
+        ),
       }))
       .sort((a, b) => a.sectionName.localeCompare(b.sectionName)),
   }))
@@ -119,8 +158,9 @@ export async function createQuiz(input: {
   countsTowardStandings?: boolean
   /** How many of the pool each section sits. Defaults to the whole pool. */
   questionCount?: number
-  timeLimitMs?: number
   transitionMs?: number
+  focus?: FocusRules
+  studentNote?: string | null
 }): Promise<string> {
   const id = uuidv7()
 
@@ -142,8 +182,15 @@ export async function createQuiz(input: {
         scheduled_for: input.scheduledFor,
         counts_toward_standings: input.countsTowardStandings ?? true,
         question_count: input.questionCount ?? Math.max(1, poolSize ?? 1),
-        ...(input.timeLimitMs === undefined ? {} : { time_limit_ms: input.timeLimitMs }),
         ...(input.transitionMs === undefined ? {} : { transition_ms: input.transitionMs }),
+        ...(input.focus === undefined
+          ? {}
+          : {
+              focus_enforced: input.focus.enforced,
+              focus_away_limit_ms: input.focus.awayLimitMs,
+              focus_max_leaves: input.focus.maxLeaves,
+            }),
+        student_note: input.studentNote?.trim() || null,
       })
       .select('id')
       .single(),
@@ -227,15 +274,24 @@ export async function updateQuizSettings(input: {
   quizId: string
   title?: string
   questionCount?: number
-  timeLimitMs?: number
   transitionMs?: number
+  focus?: FocusRules
+  /** A blank note removes it; undefined leaves it as it is. */
+  studentNote?: string | null
 }): Promise<{ staleSessionIds: string[]; poolSize: number }> {
+  const note = input.studentNote === undefined ? undefined : input.studentNote?.trim() || null
   const { data, error } = await supabase.rpc('update_quiz_settings', {
     p_quiz_id: input.quizId,
     p_title: input.title ?? null,
     p_question_count: input.questionCount ?? null,
-    p_time_limit_ms: input.timeLimitMs ?? null,
+    // Time is per question now; the quiz's own column is no longer read.
+    p_time_limit_ms: null,
     p_transition_ms: input.transitionMs ?? null,
+    p_focus_enforced: input.focus?.enforced ?? null,
+    p_focus_away_limit_ms: input.focus?.awayLimitMs ?? null,
+    p_focus_max_leaves: input.focus?.maxLeaves ?? null,
+    p_student_note: note ?? null,
+    p_clear_student_note: note === null,
   })
   if (error) throw new Error(`updateQuizSettings: ${error.message}`)
 

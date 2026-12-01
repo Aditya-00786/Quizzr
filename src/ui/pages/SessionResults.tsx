@@ -17,7 +17,7 @@ import { getLiveSession, listSessionQuestions } from '@data/liveSession.ts'
 import { getSessionResults, type CellState } from '@data/voids.ts'
 import { downloadCsv, exportSessionCsv } from '@data/exports.ts'
 import { myCapabilities } from '@data/courses.ts'
-import { Button, Card, EmptyState, Notice } from '../components/primitives.tsx'
+import { Badge, Button, Card, EmptyState, Notice } from '../components/primitives.tsx'
 import { MarkdownMath } from '../components/MarkdownMath.tsx'
 import { VoidQuestion } from '../components/VoidQuestion.tsx'
 import { AdminShell, NoCapability } from '../components/AdminShell.tsx'
@@ -80,6 +80,7 @@ export function SessionResults() {
   const grid = results.data
   const questionList = questions.data ?? []
   const voidedCount = grid?.questions.filter((q) => q.voided).length ?? 0
+  const suspendedCount = grid?.rows.filter((r) => r.suspended).length ?? 0
   const deliveredCount = grid?.questions.filter((q) => q.delivered && !q.voided).length ?? 0
 
   return (
@@ -107,6 +108,18 @@ export function SessionResults() {
         <Notice tone="warn" title={`${voidedCount} question${voidedCount === 1 ? '' : 's'} voided`} className="mb-4">
           Voided questions score nothing and are excluded from the number of questions marks are out
           of. Students see them as voided in their own results.
+        </Notice>
+      )}
+
+      {suspendedCount > 0 && (
+        <Notice
+          tone="bad"
+          title={`${suspendedCount} student${suspendedCount === 1 ? '' : 's'} suspended`}
+          className="mb-4"
+        >
+          They left the quiz while it ran, so it does not count for them: no marks and no rank,
+          and the standings treat it as missed. Their answers are shown. Reinstating them from live
+          control counts the quiz for them again, with those answers.
         </Notice>
       )}
 
@@ -158,18 +171,22 @@ export function SessionResults() {
                 {grid!.rows.map((row) => (
                   <tr key={row.studentId} className="hover:bg-surface-raised">
                     <td className="sticky left-0 z-10 border-b border-line bg-surface px-4 py-2">
-                      <span className="font-medium">{row.studentName}</span>
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="font-medium">{row.studentName}</span>
+                        {row.suspended && <Badge tone="bad">suspended</Badge>}
+                      </span>
                     </td>
                     {row.cells.map((cell, i) => (
                       <td key={i} className="border-b border-line px-2 py-2 text-center">
                         <Cell state={cell.state} points={cell.pointsAwarded} elapsedMs={cell.elapsedMs} />
                       </td>
                     ))}
+                    {/* Not counted for a suspended student: dashes, not zeros. */}
                     <td className="tabular border-b border-line px-3 py-2 text-right font-medium">
-                      {row.correctCount}
+                      {row.suspended ? '—' : row.correctCount}
                     </td>
                     <td className="tabular border-b border-line px-3 py-2 text-right">
-                      {row.totalPoints}
+                      {row.suspended ? '—' : row.totalPoints}
                     </td>
                     <td className="tabular border-b border-line px-3 py-2 text-right">
                       {row.sessionMarks ?? '—'}
@@ -199,9 +216,11 @@ export function SessionResults() {
               <MarkdownMath source={questionList[selected]!.snapshot.textMd} block />
             </div>
             <ul className="space-y-1.5 text-sm">
-              {questionList[selected]!.snapshot.options.map((o, i) => (
-                <li key={o.optionId} className="flex gap-2">
-                  <span className="w-4 text-xs font-medium text-ink-faint">{'ABCDEF'[i]}</span>
+              {/* A plain bullet, not a letter: students saw these shuffled, so
+                  a letter here would name nothing they could check against. */}
+              {questionList[selected]!.snapshot.options.map((o) => (
+                <li key={o.optionId} className="flex items-baseline gap-2.5">
+                  <span aria-hidden="true" className="h-2 w-2 shrink-0 translate-y-[-1px] bg-ink" />
                   <MarkdownMath source={o.textMd} />
                 </li>
               ))}

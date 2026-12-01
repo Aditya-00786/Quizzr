@@ -21,14 +21,17 @@ import {
   advanceSession,
   getLiveSession,
   getProgress,
+  getSessionSuspensions,
   listParticipants,
   listSessionQuestions,
+  reinstateStudent,
   setEntryLock,
   watchSessionRow,
 } from '@data/liveSession.ts'
 import { supabase } from '@data/client.ts'
 import { myCapabilities } from '@data/courses.ts'
 import type { SessionState, TransitionAction } from '@core/types.ts'
+import { focusRulesApply, suspendReasonLabel } from '@core/focusRules.ts'
 import { Badge, Button, Card, Notice, Table } from '../components/primitives.tsx'
 import { MarkdownMath } from '../components/MarkdownMath.tsx'
 import { VoidQuestion } from '../components/VoidQuestion.tsx'
@@ -37,7 +40,7 @@ import { DeleteWithImpact } from '../components/DeleteWithImpact.tsx'
 import { AdminShell, NoCapability } from '../components/AdminShell.tsx'
 import { LoadingScreen } from '../auth/AuthProvider.tsx'
 import { formatClock, useCountdown, useServerClock } from '../hooks/useServerClock.ts'
-import { ClockDisc, Icon, Lamp, LetterCell, Roll, Stops } from '../components/board.tsx'
+import { ClockDisc, Icon, Lamp, Roll, Stops } from '../components/board.tsx'
 import { describeError } from '../errors.ts'
 
 // Was a constant here. It is a quiz setting now, so two quizzes in the same
@@ -306,7 +309,7 @@ export function LiveControl() {
                   </div>
 
                   <ul className="mt-4 border-b-[1.5px] border-line">
-                    {current.snapshot.options.map((option, i) => {
+                    {current.snapshot.options.map((option) => {
                       const isCorrect =
                         live.revealPayload?.correctOptionIds.includes(option.optionId) ?? false
                       const count = live.revealPayload?.distribution[option.optionId] ?? 0
@@ -321,11 +324,10 @@ export function LiveControl() {
                             live.revealPayload && isCorrect ? 'border-t-[3px] border-ink font-bold' : 'border-t-[1.5px] border-line',
                           ].join(' ')}
                         >
-                          <LetterCell
-                            letter={'ABCDEF'[i] ?? '?'}
-                            size="sm"
-                            state={live.revealPayload ? (isCorrect ? 'correct' : 'muted') : 'idle'}
-                          />
+                          {/* No letters, here or anywhere a student looks:
+                              each phone shuffles the options, so a letter would
+                              teach the instructor to name an answer no one else
+                              sees under that letter. The text is the reference. */}
                           <span className="min-w-0 flex-1">
                             <MarkdownMath source={option.textMd} />
                           </span>
@@ -429,6 +431,8 @@ export function LiveControl() {
             </div>
           </section>
 
+          <SuspendedPanel sessionId={sessionId} state={live.state} />
+
           <Card title={live.state === 'LOBBY' ? 'Joined' : 'Participants'}>
             {(participants.data ?? []).length === 0 ? (
               <p className="px-5 py-6 text-[15px] text-ink-muted">Nobody has joined yet.</p>
@@ -441,6 +445,7 @@ export function LiveControl() {
                   >
                     <span className="truncate">{p.displayName}</span>
                     <span className="flex shrink-0 items-center gap-2">
+                      {p.suspended && <Badge tone="bad">suspended</Badge>}
                       {p.lateJoin && <Badge>late</Badge>}
                       {p.sessionRank !== null && (
                         <span className="text-[13px] text-ink-muted">
@@ -506,6 +511,78 @@ export function LiveControl() {
         </div>
       )}
     </AdminShell>
+  )
+}
+
+/**
+ * Students the focus rules have suspended, each with why and a way back.
+ *
+ * Shown only once someone is suspended. A suspended student's quiz does not
+ * count. A suspension is a deterrent, not a finding — a phone call, a dropped
+ * Wi-Fi, a mis-tap out of full screen all look the same from here — so
+ * reinstating is one click and needs no reason, and stays possible after the
+ * quiz has ended: the session is ranked again and their answers count.
+ */
+function SuspendedPanel({ sessionId, state }: { sessionId: string; state: SessionState }) {
+  const queryClient = useQueryClient()
+  const running = focusRulesApply(state)
+  const suspensions = useQuery({
+    queryKey: ['suspensions', sessionId],
+    queryFn: () => getSessionSuspensions(sessionId),
+    // Asking applies the rules, so a student who never came back appears on time.
+    refetchInterval: running ? 3000 : false,
+  })
+  const reinstate = useMutation({
+    mutationFn: (studentId: string) => reinstateStudent(sessionId, studentId),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['suspensions', sessionId] })
+      // They are back on the roll, and in the ranking.
+      void queryClient.invalidateQueries({ queryKey: ['participants', sessionId] })
+      void queryClient.invalidateQueries({ queryKey: ['progress', sessionId] })
+    },
+  })
+
+  const data = suspensions.data
+  if (!data || data.suspended.length === 0) return null
+  const over = state === 'ENDED' || state === 'ABANDONED'
+
+  return (
+    <section className="border-t-[8px] border-shape-red pt-4" aria-labelledby="suspended-title">
+      <h2 id="suspended-title" className="flex items-baseline gap-3">
+        <span className="led text-[40px] text-shape-red">{data.suspended.length}</span>
+        <span className="text-[22px] font-extrabold uppercase leading-tight">Suspended</span>
+      </h2>
+      <p className="mt-1 text-[13px] text-ink-muted">
+        {over
+          ? 'The quiz does not count for them unless you reinstate them. Reinstating counts the answers they gave before the suspension.'
+          : 'The quiz does not count for them, and nothing more is accepted from them, unless you reinstate them.'}
+      </p>
+      <ul className="mt-3 border-b-[1.5px] border-line">
+        {data.suspended.map((s) => (
+          <li
+            key={s.studentId}
+            className="flex items-center justify-between gap-3 border-t-[1.5px] border-line py-2.5"
+          >
+            <span className="min-w-0">
+              <span className="block truncate text-[15px] font-semibold">{s.displayName}</span>
+              <span className="block text-[13px] text-ink-muted">
+                {suspendReasonLabel(s.reason, data.awayLimitMs, data.maxLeaves)}
+              </span>
+            </span>
+            <Button
+              size="sm"
+              busy={reinstate.isPending && reinstate.variables === s.studentId}
+              onClick={() => reinstate.mutate(s.studentId)}
+            >
+              Reinstate
+            </Button>
+          </li>
+        ))}
+      </ul>
+      {reinstate.isError && (
+        <p className="mt-2 text-[13px] font-semibold text-bad">{describeError(reinstate.error)}</p>
+      )}
+    </section>
   )
 }
 

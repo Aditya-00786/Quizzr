@@ -6,8 +6,9 @@
  * implementations of the state machine and they would disagree.
  */
 
-import { supabase, UserError } from './client.ts'
+import { invokeFunction, supabase, UserError } from './client.ts'
 import type { SessionQuestionSnapshot, SessionState, TransitionAction } from '../core/types.ts'
+import type { SuspendReason } from '../core/focusRules.ts'
 
 export interface LiveSession {
   id: string
@@ -42,6 +43,8 @@ export interface RevealPayload {
   answered: number
   participants: number
   voided: boolean
+  /** Written with the reveal, never before it. Absent on older payloads. */
+  explanationMd?: string | null
 }
 
 export interface SessionQuestion {
@@ -204,11 +207,13 @@ export async function getProgress(sessionId: string): Promise<Progress> {
     return { answered: data.answered_count, participants: data.participants }
   }
 
-  // Before the first answer there is no progress row; fall back to the roll.
+  // Before the first answer there is no progress row; fall back to the roll —
+  // those who can answer, so not anyone suspended.
   const { count } = await supabase
     .from('session_participants')
     .select('student_id', { count: 'exact', head: true })
     .eq('session_id', sessionId)
+    .is('suspended_at', null)
   return { answered: 0, participants: count ?? 0 }
 }
 
@@ -220,13 +225,15 @@ export interface Participant {
   correctCount: number
   totalPoints: number
   sessionRank: number | null
+  /** Suspended for leaving the quiz: not ranked, and the quiz does not count for them. */
+  suspended: boolean
 }
 
 /** The lobby roll and, after ranking, the staff view of results. */
 export async function listParticipants(sessionId: string): Promise<Participant[]> {
   const { data, error } = await supabase
     .from('session_participants')
-    .select('student_id, display_name, joined_at, late_join, correct_count, total_points, session_rank')
+    .select('student_id, display_name, joined_at, late_join, correct_count, total_points, session_rank, suspended_at')
     .eq('session_id', sessionId)
     .order('joined_at')
   if (error) throw new Error(`listParticipants: ${error.message}`)
@@ -239,6 +246,7 @@ export async function listParticipants(sessionId: string): Promise<Participant[]
     correctCount: p.correct_count,
     totalPoints: p.total_points,
     sessionRank: p.session_rank,
+    suspended: p.suspended_at !== null,
   }))
 }
 
@@ -270,6 +278,8 @@ export async function getLeaderboardTop(sessionId: string): Promise<LeaderboardR
 
 export interface OwnStanding {
   ok: boolean
+  /** Suspended for leaving the quiz: it does not count for them, so no place in it. */
+  suspended?: boolean
   rank: number | null
   participants: number
   /** Still the ranking key (§5.1). Not printed on student screens. */
@@ -311,6 +321,57 @@ export async function setEntryLock(sessionId: string, locked: boolean): Promise<
       result.error === 'ERR_FORBIDDEN'
         ? 'Your role on this course does not allow that.'
         : 'Could not change entry. Try again.',
+      result.error,
+    )
+  }
+}
+
+/** A student the focus rules have suspended in this session. */
+export interface Suspension {
+  studentId: string
+  displayName: string
+  reason: SuspendReason
+  suspendedAt: string
+}
+
+export interface Suspensions {
+  awayLimitMs: number
+  maxLeaves: number
+  suspended: Suspension[]
+}
+
+/**
+ * Who is suspended for leaving the quiz, oldest first. Asking also applies the
+ * rules, so a student who left and never came back appears on time.
+ */
+export async function getSessionSuspensions(sessionId: string): Promise<Suspensions> {
+  const { data, error } = await supabase.rpc('session_suspensions', { p_session_id: sessionId })
+  if (error) throw new Error(`getSessionSuspensions: ${error.message}`)
+  const result = data as { ok: boolean } & Partial<Suspensions>
+  if (!result.ok) return { awayLimitMs: 0, maxLeaves: 0, suspended: [] }
+  return {
+    awayLimitMs: result.awayLimitMs ?? 0,
+    maxLeaves: result.maxLeaves ?? 0,
+    suspended: result.suspended ?? [],
+  }
+}
+
+/**
+ * Lift a suspension, during the quiz or after it. The quiz counts for the
+ * student again, with every answer they gave before it: the session is ranked
+ * again on the server. Their count of leaves starts again from zero.
+ */
+export async function reinstateStudent(sessionId: string, studentId: string): Promise<void> {
+  const result = await invokeFunction<{ ok: boolean; error?: string }>('reinstate_student', {
+    sessionId,
+    studentId,
+  })
+  // Already reinstated (by a colleague, or a second click) is the outcome wanted.
+  if (!result.ok && result.error !== 'ERR_NOT_SUSPENDED') {
+    throw new UserError(
+      result.error === 'ERR_FORBIDDEN'
+        ? 'Your role on this course does not allow that.'
+        : 'Could not reinstate the student. Try again.',
       result.error,
     )
   }

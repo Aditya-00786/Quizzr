@@ -81,6 +81,12 @@ export async function exportSessionCsv(sessionId: string): Promise<ExportFile> {
       totalPoints: row.totalPoints,
       totalTimeMs: row.totalTimeMs,
       sessionRank: row.sessionRank,
+      suspended:
+        row.suspended === 'AWAY_TOO_LONG'
+          ? 'away too long'
+          : row.suspended === 'LEFT_TOO_OFTEN'
+            ? 'left too often'
+            : null,
       perQuestion: row.cells.map((c) => ({
         result: c.state,
         points: c.pointsAwarded,

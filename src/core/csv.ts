@@ -68,6 +68,12 @@ export interface SessionExportRow {
   totalPoints: number
   totalTimeMs: number
   sessionRank: number | null
+  /**
+   * Suspended for leaving the quiz, and why ('away too long', 'left too
+   * often'): the quiz does not count for them, so their score columns are left
+   * empty rather than reading as a zero. Their answers are still listed.
+   */
+  suspended?: string | null
   /** One entry per question, in order. */
   perQuestion: Array<{
     result: 'correct' | 'incorrect' | 'unanswered' | 'voided'
@@ -92,6 +98,7 @@ export function buildSessionCsv(
     'total_points',
     'total_time_ms',
     'session_rank',
+    'suspended',
   ]
 
   // §9.6: "with voided questions marked in the header". Marking it in the header
@@ -104,18 +111,20 @@ export function buildSessionCsv(
   }
 
   const body = rows.map((r) => {
+    const scored = !r.suspended
     const cells: unknown[] = [
       r.studentName,
       r.bitsId,
       r.email,
       r.section,
-      r.correctCount,
+      scored ? r.correctCount : null,
       r.attemptedCount,
-      r.accuracyPct,
-      r.sessionMarks,
-      r.totalPoints,
-      r.totalTimeMs,
-      r.sessionRank,
+      scored ? r.accuracyPct : null,
+      scored ? r.sessionMarks : null,
+      scored ? r.totalPoints : null,
+      scored ? r.totalTimeMs : null,
+      scored ? r.sessionRank : null,
+      r.suspended ?? null,
     ]
     for (const q of r.perQuestion) {
       cells.push(q.result, q.points, q.elapsedMs)
